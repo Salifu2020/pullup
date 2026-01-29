@@ -7,13 +7,30 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
+    "scheme": "pullup",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "PullUp needs your location to show nearby sports facilities and enable check-in.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "PullUp needs your location to show nearby sports facilities and enable check-in.",
+        "NSPhotoLibraryUsageDescription": "PullUp needs access to your photos to upload facility images.",
+        "NSCalendarsUsageDescription": "PullUp needs access to your calendar to add your joined games.",
+        "NSSiriUsageDescription": "PullUp uses Siri to help you quickly find games and check in with voice commands."
+      },
+      "associatedDomains": ["applinks:pullup.app"],
+      "notification": {
+        "icon": "./assets/notification-icon.png",
+        "color": "#34C759",
+        "iosDisplayInForeground": true,
+        "androidMode": "default",
+        "androidCollapsedTitle": "PullUp"
+      },
+      "bundleIdentifier": "com.pullup.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -21,10 +38,56 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE",
+        "READ_CALENDAR",
+        "WRITE_CALENDAR",
+        "RECEIVE_BOOT_COMPLETED"
+      ],
+      "package": "com.pullup.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "pullup"
+            },
+            {
+              "scheme": "https",
+              "host": "pullup.app",
+              "pathPrefix": "/"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PullUp needs access to your photos to upload facility images."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#34C759",
+          "sounds": []
+        }
+      ]
+    ]
   }
 }
