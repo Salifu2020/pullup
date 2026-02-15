@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '../src/components/ScreenHeader';
 import { useNotificationCenter } from '../src/contexts/NotificationCenterContext';
 import { Notification } from '../src/types';
 
@@ -30,9 +31,49 @@ export default function NotificationsScreen() {
       await markNotificationAsRead(notification.id);
     }
 
-    // Navigate based on notification type
-    if (notification.data?.run_id) {
-      router.push({ pathname: '/run-details', params: { runId: notification.data.run_id } });
+    // Deep-link to the correct screen based on notification type & data
+    const d = notification.data || {};
+
+    switch (notification.type) {
+      case 'direct_message':
+        if (d.conversation_key) {
+          router.push({ pathname: '/messages/[conversationId]', params: { conversationId: d.conversation_key } });
+        }
+        break;
+
+      case 'run_starting':
+      case 'participant_joined':
+      case 'run_cancelled':
+      case 'check_in_success':
+      case 'run_full':
+      case 'almost_full':
+        if (d.run_id) {
+          router.push({ pathname: '/run-details', params: { runId: d.run_id } });
+        }
+        break;
+
+      case 'comment_reply':
+        if (d.run_id) {
+          router.push({ pathname: '/run-details', params: { runId: d.run_id } });
+        }
+        break;
+
+      case 'weather_alert':
+        if (d.run_id) {
+          router.push({ pathname: '/run-details', params: { runId: d.run_id } });
+        } else if (d.facility_id) {
+          router.push({ pathname: '/facility/[facilityId]', params: { facilityId: d.facility_id } });
+        }
+        break;
+
+      default:
+        // Fallback: try run_id, then facility_id, then do nothing
+        if (d.run_id) {
+          router.push({ pathname: '/run-details', params: { runId: d.run_id } });
+        } else if (d.facility_id) {
+          router.push({ pathname: '/facility/[facilityId]', params: { facilityId: d.facility_id } });
+        }
+        break;
     }
   };
 
@@ -52,6 +93,8 @@ export default function NotificationsScreen() {
         return 'warning-outline';
       case 'comment_reply':
         return 'chatbubble-ellipses-outline';
+      case 'direct_message':
+        return 'chatbubble-outline';
       default:
         return 'notifications-outline';
     }
@@ -73,8 +116,10 @@ export default function NotificationsScreen() {
         return '#FF9500';
       case 'comment_reply':
         return '#5ac8fa';
+      case 'direct_message':
+        return '#34C759';
       default:
-        return '#007AFF';
+        return '#34C759';
     }
   };
 
@@ -111,7 +156,11 @@ export default function NotificationsScreen() {
         </View>
         <View style={styles.content}>
           <Text style={styles.title}>{item.title}</Text>
-          <Text style={styles.message}>{item.message}</Text>
+          <Text style={styles.message}>
+            {item.type === 'direct_message' && item.data?.preview
+              ? item.data.preview
+              : item.message}
+          </Text>
           <Text style={styles.time}>{formatTime(item.created_at)}</Text>
         </View>
         {!item.read && <View style={styles.unreadDot} />}
@@ -121,17 +170,21 @@ export default function NotificationsScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Notifications</Text>
-        {unreadCount > 0 && (
-          <TouchableOpacity onPress={markAllNotificationsAsRead} style={styles.markAllButton}>
-            <Text style={styles.markAllText}>Mark all read</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+      <ScreenHeader
+        title="Notifications"
+        rightElement={
+          <View style={styles.headerActions}>
+            {unreadCount > 0 && (
+              <TouchableOpacity onPress={markAllNotificationsAsRead} style={styles.markAllButton}>
+                <Text style={styles.markAllText}>Mark all read</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity onPress={() => router.push('/notification-preferences')} style={styles.settingsButton}>
+              <Ionicons name="settings-outline" size={20} color="rgba(255,255,255,0.7)" />
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       {loading ? (
         <View style={styles.loadingContainer}>
@@ -167,26 +220,7 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0b1220',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingTop: 54,
-    paddingBottom: 12,
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.08)',
-  },
-  backButton: {
-    marginRight: 12,
-    padding: 8,
-  },
-  headerTitle: {
-    flex: 1,
-    color: '#fff',
-    fontSize: 24,
-    fontWeight: '800',
+    backgroundColor: '#0a1a10',
   },
   markAllButton: {
     paddingVertical: 6,
@@ -196,6 +230,14 @@ const styles = StyleSheet.create({
     color: '#5ac8fa',
     fontSize: 14,
     fontWeight: '600',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  settingsButton: {
+    padding: 8,
   },
   loadingContainer: {
     flex: 1,

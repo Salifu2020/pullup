@@ -265,7 +265,7 @@ export function getPreferenceLevelLabel(level: PreferenceLevel): string {
 export function getPreferenceLevelColor(level: PreferenceLevel): string {
   switch (level) {
     case 1: return '#34C759'; // Green
-    case 2: return '#007AFF'; // Blue
+    case 2: return '#34C759'; // Blue
     case 3: return '#FF9500'; // Orange
     default: return '#999';
   }

@@ -13,8 +13,10 @@ import {
 import MapView, { Region, Marker, PROVIDER_DEFAULT } from 'react-native-maps';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { LocationProvider, useLocation } from '../../src/contexts/LocationContext';
 import * as Location from 'expo-location';
+import { Colors, FontSize, FontWeight } from '../../src/styles/typography';
 
 function PickLocationContent() {
   const router = useRouter();
@@ -34,7 +36,6 @@ function PickLocationContent() {
 
   useEffect(() => {
     const initializeMap = async () => {
-      // Try to use initial coordinates if provided
       if (params.initialLat && params.initialLng) {
         const lat = parseFloat(params.initialLat);
         const lng = parseFloat(params.initialLng);
@@ -51,7 +52,6 @@ function PickLocationContent() {
         }
       }
 
-      // Otherwise use current location
       if (currentLocation) {
         const lat = currentLocation.coords.latitude;
         const lng = currentLocation.coords.longitude;
@@ -63,7 +63,6 @@ function PickLocationContent() {
         });
         setSelectedLocation({ lat, lng });
       } else {
-        // Default to a central location (you can change this)
         setMapRegion({
           latitude: 40.7128,
           longitude: -74.0060,
@@ -116,12 +115,11 @@ function PickLocationContent() {
 
     setSearching(true);
     try {
-      // Using OpenStreetMap Nominatim (free, no API key required)
       const response = await fetch(
         `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}&limit=5`,
         {
           headers: {
-            'User-Agent': 'PullUp App', // Required by Nominatim
+            'User-Agent': 'PullUp App',
           },
         }
       );
@@ -158,8 +156,6 @@ function PickLocationContent() {
       return;
     }
 
-    // Navigate back with the selected coordinates as params
-    // Use router.replace to pass params back to the add-facility screen
     router.replace({
       pathname: '/admin/add-facility',
       params: {
@@ -173,7 +169,7 @@ function PickLocationContent() {
   if (loading || !mapRegion) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
+        <ActivityIndicator size="large" color={Colors.accent} />
         <Text style={styles.loadingText}>Loading map...</Text>
       </View>
     );
@@ -181,21 +177,15 @@ function PickLocationContent() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Pick Location</Text>
-        <View style={{ width: 40 }} />
-      </View>
+      <ScreenHeader title="Pick Location" />
 
       <View style={styles.searchContainer}>
         <View style={styles.searchInputContainer}>
-          <Ionicons name="search" size={20} color="#666" style={styles.searchIcon} />
+          <Ionicons name="search" size={18} color={Colors.textMuted} />
           <TextInput
             style={styles.searchInput}
             placeholder="Search for a location..."
-            placeholderTextColor="#999"
+            placeholderTextColor={Colors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
             onSubmitEditing={handleSearch}
@@ -203,13 +193,13 @@ function PickLocationContent() {
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => { setSearchQuery(''); setSearchResults([]); }}>
-              <Ionicons name="close-circle" size={20} color="#666" />
+              <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
             </TouchableOpacity>
           )}
         </View>
         {searching && (
           <View style={styles.searchingIndicator}>
-            <ActivityIndicator size="small" color="#007AFF" />
+            <ActivityIndicator size="small" color={Colors.accent} />
             <Text style={styles.searchingText}>Searching...</Text>
           </View>
         )}
@@ -223,7 +213,7 @@ function PickLocationContent() {
                 style={styles.searchResultItem}
                 onPress={() => handleSelectSearchResult(item)}
               >
-                <Ionicons name="location" size={18} color="#007AFF" />
+                <Ionicons name="location" size={18} color={Colors.accent} />
                 <Text style={styles.searchResultText} numberOfLines={2}>
                   {item.display_name}
                 </Text>
@@ -259,7 +249,7 @@ function PickLocationContent() {
           style={styles.currentLocationButton}
           onPress={handleUseCurrentLocation}
         >
-          <Ionicons name="locate" size={20} color="#007AFF" />
+          <Ionicons name="locate" size={20} color={Colors.accent} />
           <Text style={styles.currentLocationText}>Use My Location</Text>
         </TouchableOpacity>
 
@@ -298,40 +288,23 @@ export default function PickLocationScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: Colors.bg,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: Colors.bg,
   },
   loadingText: {
     marginTop: 12,
-    fontSize: 16,
-    color: '#666',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    paddingTop: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-    backgroundColor: '#fff',
-  },
-  backButton: {
-    marginRight: 12,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    flex: 1,
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textSecondary,
   },
   searchContainer: {
-    backgroundColor: '#fff',
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    borderBottomColor: Colors.border,
     paddingHorizontal: 16,
     paddingVertical: 12,
     zIndex: 1000,
@@ -339,19 +312,19 @@ const styles = StyleSheet.create({
   searchInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f5f5f5',
-    borderRadius: 10,
-    paddingHorizontal: 12,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 14,
+    paddingHorizontal: 14,
     paddingVertical: 10,
-    gap: 8,
-  },
-  searchIcon: {
-    marginRight: 4,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   searchInput: {
     flex: 1,
-    fontSize: 16,
-    color: '#000',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textPrimary,
   },
   searchingIndicator: {
     flexDirection: 'row',
@@ -360,29 +333,31 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   searchingText: {
-    fontSize: 14,
-    color: '#666',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textSecondary,
   },
   searchResults: {
     maxHeight: 200,
-    backgroundColor: '#fff',
-    borderRadius: 8,
+    backgroundColor: Colors.bgCardElevated,
+    borderRadius: 12,
     marginTop: 8,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: Colors.border,
   },
   searchResultItem: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: Colors.border,
     gap: 10,
   },
   searchResultText: {
     flex: 1,
-    fontSize: 14,
-    color: '#000',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textPrimary,
   },
   mapContainer: {
     flex: 1,
@@ -392,53 +367,58 @@ const styles = StyleSheet.create({
   },
   controls: {
     padding: 16,
-    backgroundColor: '#fff',
     borderTopWidth: 1,
-    borderTopColor: '#eee',
+    borderTopColor: Colors.border,
   },
   currentLocationButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 12,
-    backgroundColor: '#f0f0f0',
-    borderRadius: 8,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 12,
     marginBottom: 12,
     gap: 8,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   currentLocationText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#007AFF',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.accent,
   },
   coordinatesDisplay: {
-    backgroundColor: '#f8f8f8',
+    backgroundColor: Colors.bgCard,
     padding: 12,
-    borderRadius: 8,
+    borderRadius: 12,
     marginBottom: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   coordinatesLabel: {
-    fontSize: 12,
-    color: '#666',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
     marginBottom: 4,
   },
   coordinatesText: {
-    fontSize: 14,
-    color: '#000',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
   },
   confirmButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: Colors.accent,
     padding: 16,
-    borderRadius: 12,
+    borderRadius: 16,
     alignItems: 'center',
   },
   confirmButtonDisabled: {
-    backgroundColor: '#ccc',
+    backgroundColor: 'rgba(255,255,255,0.12)',
   },
   confirmButtonText: {
     color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
   },
 });

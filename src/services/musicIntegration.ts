@@ -167,6 +167,7 @@ export function parsePlaylistUrl(url: string): {
   platform: MusicPlatform | null;
   playlistId: string | null;
 } {
+  if (!url) return { platform: null, playlistId: null };
   for (const [platform, config] of Object.entries(MUSIC_PLATFORMS)) {
     const match = url.match(config.playlistRegex);
     if (match) {
@@ -209,6 +210,10 @@ export async function openPlaylist(
   platform: MusicPlatform,
   playlistUrl: string
 ): Promise<boolean> {
+  if (!playlistUrl) {
+    console.warn('openPlaylist called with undefined URL');
+    return false;
+  }
   const config = MUSIC_PLATFORMS[platform];
   
   try {
@@ -283,7 +288,19 @@ export async function getRunPlaylists(runId: string): Promise<RunPlaylist[]> {
       .order('created_at', { ascending: false });
 
     if (error) throw error;
-    return (data || []) as RunPlaylist[];
+    return (data || []).map((row: any) => ({
+      id: row.id,
+      runId: row.run_id,
+      userId: row.user_id,
+      platform: row.platform,
+      playlistId: row.playlist_id,
+      playlistUrl: row.playlist_url,
+      playlistName: row.playlist_name,
+      playlistImage: row.playlist_image,
+      description: row.description,
+      createdAt: row.created_at,
+      user: row.user,
+    }));
   } catch (error) {
     console.error('Error fetching run playlists:', error);
     return [];
@@ -330,7 +347,20 @@ export async function addPlaylistToRun(
       .single();
 
     if (error) throw error;
-    return data as RunPlaylist;
+    const row = data as any;
+    return {
+      id: row.id,
+      runId: row.run_id,
+      userId: row.user_id,
+      platform: row.platform,
+      playlistId: row.playlist_id,
+      playlistUrl: row.playlist_url,
+      playlistName: row.playlist_name,
+      playlistImage: row.playlist_image,
+      description: row.description,
+      createdAt: row.created_at,
+      user: row.user,
+    };
   } catch (error) {
     console.error('Error adding playlist to run:', error);
     throw error;
@@ -454,7 +484,19 @@ export async function getUserSharedPlaylists(userId: string, limit = 10): Promis
       .limit(limit);
 
     if (error) throw error;
-    return (data || []) as RunPlaylist[];
+    return (data || []).map((row: any) => ({
+      id: row.id,
+      runId: row.run_id,
+      userId: row.user_id,
+      platform: row.platform,
+      playlistId: row.playlist_id,
+      playlistUrl: row.playlist_url,
+      playlistName: row.playlist_name,
+      playlistImage: row.playlist_image,
+      description: row.description,
+      createdAt: row.created_at,
+      user: row.user,
+    }));
   } catch (error) {
     console.error('Error fetching user shared playlists:', error);
     return [];

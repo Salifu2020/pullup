@@ -18,6 +18,10 @@ export interface Facility {
   longitude: number;
   address?: string;
   image_url?: string;
+  image_urls?: string[]; // Multiple photos for gallery
+  description?: string;
+  phone?: string;
+  website?: string;
   amenities?: string[]; // Array of amenity names (e.g., ["parking", "restrooms", "equipment"])
   operating_hours?: OperatingHours; // Operating hours for each day
   average_rating?: number;
@@ -470,4 +474,125 @@ export interface UserReferralStats {
   total_referrals: number;
   unclaimed_rewards: number;
   total_rewards_earned: number;
+}
+
+// Encrypted Data Types
+export interface UserEncryptedData {
+  id: string;
+  user_id: string;
+  phone_number_encrypted?: string;
+  phone_number_iv?: string;
+  address_encrypted?: string;
+  address_iv?: string;
+  date_of_birth_encrypted?: string;
+  date_of_birth_iv?: string;
+  emergency_contact_encrypted?: string;
+  emergency_contact_iv?: string;
+  phone_number_hash?: string;
+  encryption_version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DecryptedUserData {
+  phone_number?: string;
+  address?: string;
+  date_of_birth?: string;
+  emergency_contact?: string;
+}
+
+// Security Audit Types
+export type SecurityEventType =
+  | 'auth_login'
+  | 'auth_logout'
+  | 'auth_failed_login'
+  | 'auth_password_change'
+  | 'auth_password_reset'
+  | 'auth_session_expired'
+  | 'data_access'
+  | 'data_export'
+  | 'data_delete'
+  | 'data_encryption'
+  | 'data_decryption'
+  | 'profile_update'
+  | 'sensitive_field_update'
+  | 'permission_denied'
+  | 'rate_limit_exceeded'
+  | 'suspicious_activity'
+  | 'account_locked'
+  | 'account_unlocked'
+  | 'admin_action'
+  | 'api_key_used'
+  | 'location_access';
+
+export type AuditAction = 
+  | 'create' 
+  | 'read' 
+  | 'update' 
+  | 'delete' 
+  | 'login' 
+  | 'logout' 
+  | 'attempt' 
+  | 'export'
+  | 'deny'
+  | 'grant';
+
+export type AuditStatus = 'success' | 'failure' | 'blocked' | 'warning';
+
+export interface SecurityAuditLog {
+  id: string;
+  event_type: SecurityEventType;
+  user_id: string | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  resource_type: string | null;
+  resource_id: string | null;
+  action: AuditAction;
+  status: AuditStatus;
+  details: Record<string, any> | null;
+  created_at: string;
+}
+
+// Encryption Key Metadata
+export interface EncryptionKeyMetadata {
+  id: string;
+  key_name: string;
+  key_version: number;
+  algorithm: string;
+  is_active: boolean;
+  created_at: string;
+  rotated_at?: string;
+  expires_at?: string;
+}
+
+// Data Retention Policy
+export interface DataRetentionPolicy {
+  id: string;
+  data_type: string;
+  retention_days: number;
+  delete_action: 'hard_delete' | 'anonymize' | 'archive';
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+// Facility Notification Preferences
+export interface FacilityNotificationPreferences {
+  id: string;
+  user_id: string;
+  facility_id: string;
+  notify_new_runs: boolean;
+  notify_run_starting: boolean;
+  notify_spots_available: boolean;
+  created_at: string;
+  updated_at: string;
+  facility?: Facility;
+}
+
+// Facility with extended properties for display
+export interface FacilityWithExtras extends Facility {
+  distance_miles?: number;
+  is_open?: boolean;
+  upcoming_runs_count?: number;
+  next_run_time?: string;
 }

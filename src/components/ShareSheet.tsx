@@ -176,10 +176,10 @@ export function ShareSheet({
               disabled={sharing !== null}
             >
               {sharing === 'native' ? (
-                <ActivityIndicator size="small" color="#007AFF" />
+                <ActivityIndicator size="small" color="#34C759" />
               ) : (
                 <>
-                  <Ionicons name="apps-outline" size={20} color="#007AFF" />
+                  <Ionicons name="apps-outline" size={20} color="#34C759" />
                   <Text style={styles.moreButtonText}>More Options</Text>
                 </>
               )}
@@ -259,14 +259,14 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   hashtagBadge: {
-    backgroundColor: '#007AFF15',
+    backgroundColor: '#34C75915',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
   },
   hashtagText: {
     fontSize: 11,
-    color: '#007AFF',
+    color: '#34C759',
     fontWeight: '600',
   },
   platformsSection: {
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
   moreButtonText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#007AFF',
+    color: '#34C759',
   },
 });
 

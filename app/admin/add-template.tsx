@@ -193,7 +193,7 @@ export default function AddTemplateScreen() {
   if (loading) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color="#007AFF" />
+        <ActivityIndicator size="large" color="#34C759" />
       </View>
     );
   }
@@ -372,7 +372,7 @@ export default function AddTemplateScreen() {
           disabled={saving}
         >
           {saving ? (
-            <ActivityIndicator color="#0b1220" />
+            <ActivityIndicator color="#0a1a10" />
           ) : (
             <Text style={styles.saveText}>
               {templateId ? 'Update Template' : 'Create Template'}
@@ -385,8 +385,8 @@ export default function AddTemplateScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0b1220' },
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0b1220' },
+  container: { flex: 1, backgroundColor: '#0a1a10' },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0a1a10' },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -430,7 +430,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.1)',
     alignItems: 'center',
   },
-  recurrenceOptionActive: { backgroundColor: '#007AFF' },
+  recurrenceOptionActive: { backgroundColor: '#34C759' },
   recurrenceOptionText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   recurrenceOptionTextActive: { color: '#fff' },
   daysContainer: { marginBottom: 16 },
@@ -444,11 +444,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  dayButtonActive: { backgroundColor: '#007AFF' },
+  dayButtonActive: { backgroundColor: '#34C759' },
   dayButtonText: { color: '#fff', fontSize: 12, fontWeight: '600' },
   dayButtonTextActive: { color: '#fff' },
   saveBtn: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     borderRadius: 12,
     padding: 16,
     alignItems: 'center',

@@ -1,0 +1,184 @@
+import React, { useEffect, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Switch,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '../src/components/ScreenHeader';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '../src/contexts/AuthContext';
+import { mediumHaptic } from '../src/utils/haptics';
+
+const PREFS_KEY = 'notification_preferences';
+
+interface NotificationPrefs {
+  run_starting: boolean;
+  participant_joined: boolean;
+  run_cancelled: boolean;
+  check_in_success: boolean;
+  run_full: boolean;
+  almost_full: boolean;
+  comment_reply: boolean;
+  weather_alert: boolean;
+}
+
+const DEFAULT_PREFS: NotificationPrefs = {
+  run_starting: true,
+  participant_joined: true,
+  run_cancelled: true,
+  check_in_success: true,
+  run_full: true,
+  almost_full: true,
+  comment_reply: true,
+  weather_alert: true,
+};
+
+const PREF_META: { key: keyof NotificationPrefs; label: string; description: string; icon: string; color: string }[] = [
+  { key: 'run_starting', label: 'Run Starting Soon', description: 'Get reminded before a run you joined starts', icon: 'time-outline', color: '#5ac8fa' },
+  { key: 'participant_joined', label: 'New Participants', description: 'Someone joins a run you created or joined', icon: 'person-add-outline', color: '#34C759' },
+  { key: 'run_cancelled', label: 'Run Cancelled', description: 'A run you joined has been cancelled', icon: 'close-circle-outline', color: '#FF3B30' },
+  { key: 'check_in_success', label: 'Check-In Confirmed', description: 'Confirmation when you check in to a run', icon: 'checkmark-circle-outline', color: '#34C759' },
+  { key: 'run_full', label: 'Run Full', description: 'A run you were watching is now full', icon: 'lock-closed-outline', color: '#FF9500' },
+  { key: 'almost_full', label: 'Almost Full', description: 'A run at a favorited facility is filling up', icon: 'warning-outline', color: '#FF9500' },
+  { key: 'comment_reply', label: 'Comment Replies', description: 'Someone replied to your comment', icon: 'chatbubble-ellipses-outline', color: '#5ac8fa' },
+  { key: 'weather_alert', label: 'Weather Alerts', description: 'Bad weather expected for an upcoming run', icon: 'rainy-outline', color: '#AF52DE' },
+];
+
+export default function NotificationPreferencesScreen() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_PREFS);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    loadPrefs();
+  }, []);
+
+  const loadPrefs = async () => {
+    try {
+      const stored = await AsyncStorage.getItem(`${PREFS_KEY}_${user?.id}`);
+      if (stored) {
+        setPrefs({ ...DEFAULT_PREFS, ...JSON.parse(stored) });
+      }
+    } catch {
+      // Use defaults
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const togglePref = async (key: keyof NotificationPrefs) => {
+    mediumHaptic();
+    const updated = { ...prefs, [key]: !prefs[key] };
+    setPrefs(updated);
+    try {
+      await AsyncStorage.setItem(`${PREFS_KEY}_${user?.id}`, JSON.stringify(updated));
+    } catch {
+      // Silently fail
+    }
+  };
+
+  const toggleAll = async (value: boolean) => {
+    mediumHaptic();
+    const updated = Object.keys(DEFAULT_PREFS).reduce((acc, key) => {
+      acc[key as keyof NotificationPrefs] = value;
+      return acc;
+    }, {} as NotificationPrefs);
+    setPrefs(updated);
+    try {
+      await AsyncStorage.setItem(`${PREFS_KEY}_${user?.id}`, JSON.stringify(updated));
+    } catch {
+      // Silently fail
+    }
+  };
+
+  const allEnabled = Object.values(prefs).every(Boolean);
+  const allDisabled = Object.values(prefs).every((v) => !v);
+
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#34C759" />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      <ScreenHeader title="Notification Preferences" />
+
+      <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
+        {/* Master Toggle */}
+        <View style={styles.masterToggle}>
+          <View style={styles.masterToggleText}>
+            <Text style={styles.masterLabel}>
+              {allEnabled ? 'All notifications enabled' : allDisabled ? 'All notifications disabled' : 'Some notifications enabled'}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={[styles.toggleAllButton, allEnabled && styles.toggleAllButtonActive]}
+            onPress={() => toggleAll(!allEnabled)}
+          >
+            <Text style={[styles.toggleAllText, allEnabled && styles.toggleAllTextActive]}>
+              {allEnabled ? 'Disable All' : 'Enable All'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Individual Toggles */}
+        {PREF_META.map((item) => (
+          <View key={item.key} style={styles.prefRow}>
+            <View style={[styles.prefIcon, { backgroundColor: item.color + '20' }]}>
+              <Ionicons name={item.icon as any} size={20} color={item.color} />
+            </View>
+            <View style={styles.prefInfo}>
+              <Text style={styles.prefLabel}>{item.label}</Text>
+              <Text style={styles.prefDescription}>{item.description}</Text>
+            </View>
+            <Switch
+              value={prefs[item.key]}
+              onValueChange={() => togglePref(item.key)}
+              trackColor={{ false: 'rgba(255,255,255,0.15)', true: '#34C759' }}
+              thumbColor="#fff"
+            />
+          </View>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#0a1a10' },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0a1a10' },
+  content: { flex: 1 },
+  contentContainer: { padding: 16, paddingBottom: 40 },
+  masterToggle: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14, padding: 16,
+    marginBottom: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
+  },
+  masterToggleText: { flex: 1, marginRight: 12 },
+  masterLabel: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  toggleAllButton: {
+    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  toggleAllButtonActive: { backgroundColor: 'rgba(255,59,48,0.2)' },
+  toggleAllText: { color: '#34C759', fontSize: 13, fontWeight: '700' },
+  toggleAllTextActive: { color: '#FF3B30' },
+  prefRow: {
+    flexDirection: 'row', alignItems: 'center', paddingVertical: 14,
+    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)',
+  },
+  prefIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  prefInfo: { flex: 1, marginRight: 12 },
+  prefLabel: { color: '#fff', fontSize: 15, fontWeight: '600', marginBottom: 2 },
+  prefDescription: { color: 'rgba(255,255,255,0.5)', fontSize: 13, lineHeight: 18 },
+});

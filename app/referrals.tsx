@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '../src/components/ScreenHeader';
 import { useAuth } from '../src/contexts/AuthContext';
 import {
   getUserReferralStats,
@@ -35,6 +36,7 @@ import {
   ReferralMilestone,
 } from '../src/types';
 import { mediumHaptic, successHaptic } from '../src/utils/haptics';
+import { Colors, FontSize, FontWeight } from '../src/styles/typography';
 
 export default function ReferralsScreen() {
   const router = useRouter();
@@ -50,7 +52,6 @@ export default function ReferralsScreen() {
   const [referrer, setReferrer] = useState<Referral | null>(null);
   const [activeTab, setActiveTab] = useState<'overview' | 'referrals' | 'rewards'>('overview');
   
-  // Apply code state
   const [showApplyCode, setShowApplyCode] = useState(false);
   const [applyCodeInput, setApplyCodeInput] = useState('');
   const [applyingCode, setApplyingCode] = useState(false);
@@ -135,7 +136,7 @@ export default function ReferralsScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
+        <ActivityIndicator size="large" color={Colors.accent} />
       </View>
     );
   }
@@ -143,18 +144,12 @@ export default function ReferralsScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color="#000" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Referrals</Text>
-        <View style={styles.headerRight} />
-      </View>
+      <ScreenHeader title="Referrals" />
 
       <ScrollView
         style={styles.content}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={Colors.accent} />
         }
       >
         {/* Referral Card */}
@@ -174,12 +169,12 @@ export default function ReferralsScreen() {
             onPress={() => setActiveTab('rewards')}
           >
             <View style={styles.unclaimedLeft}>
-              <Ionicons name="gift" size={20} color="#34C759" />
+              <Ionicons name="gift" size={20} color={Colors.accent} />
               <Text style={styles.unclaimedText}>
                 You have {unclaimedRewards.length} unclaimed reward{unclaimedRewards.length !== 1 ? 's' : ''}!
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={20} color="#34C759" />
+            <Ionicons name="chevron-forward" size={20} color={Colors.accent} />
           </TouchableOpacity>
         )}
 
@@ -191,6 +186,7 @@ export default function ReferralsScreen() {
                 <TextInput
                   style={styles.applyCodeInput}
                   placeholder="Enter referral code"
+                  placeholderTextColor={Colors.textMuted}
                   value={applyCodeInput}
                   onChangeText={setApplyCodeInput}
                   autoCapitalize="characters"
@@ -198,13 +194,13 @@ export default function ReferralsScreen() {
                 />
                 <View style={styles.applyCodeButtons}>
                   <TouchableOpacity
-                    style={styles.cancelButton}
+                    style={styles.cancelCodeButton}
                     onPress={() => {
                       setShowApplyCode(false);
                       setApplyCodeInput('');
                     }}
                   >
-                    <Text style={styles.cancelButtonText}>Cancel</Text>
+                    <Text style={styles.cancelCodeButtonText}>Cancel</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.applyButton, !applyCodeInput.trim() && styles.applyButtonDisabled]}
@@ -224,7 +220,7 @@ export default function ReferralsScreen() {
                 style={styles.applyCodeTrigger}
                 onPress={() => setShowApplyCode(true)}
               >
-                <Ionicons name="ticket-outline" size={18} color="#007AFF" />
+                <Ionicons name="ticket-outline" size={18} color={Colors.accent} />
                 <Text style={styles.applyCodeTriggerText}>Have a referral code?</Text>
               </TouchableOpacity>
             )}
@@ -234,9 +230,9 @@ export default function ReferralsScreen() {
         {/* Referred By (if applicable) */}
         {referrer && (
           <View style={styles.referredByCard}>
-            <Ionicons name="person-add-outline" size={18} color="#5856D6" />
+            <Ionicons name="person-add-outline" size={18} color={Colors.accent} />
             <Text style={styles.referredByText}>
-              You joined via referral <Ionicons name="checkmark-circle" size={14} color="#34C759" />
+              You joined via referral <Ionicons name="checkmark-circle" size={14} color={Colors.accent} />
             </Text>
           </View>
         )}
@@ -247,7 +243,7 @@ export default function ReferralsScreen() {
             <TouchableOpacity
               key={tab}
               style={[styles.tab, activeTab === tab && styles.tabActive]}
-              onPress={() => setActiveTab(tab)}
+              onPress={() => { mediumHaptic(); setActiveTab(tab); }}
             >
               <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
                 {tab.charAt(0).toUpperCase() + tab.slice(1)}
@@ -263,7 +259,7 @@ export default function ReferralsScreen() {
             {nextMilestone && (
               <View style={styles.milestoneCard}>
                 <View style={styles.milestoneHeader}>
-                  <Ionicons name={nextMilestone.icon as any} size={24} color="#FF9500" />
+                  <Ionicons name={nextMilestone.icon as any} size={24} color={Colors.warning} />
                   <View style={styles.milestoneInfo}>
                     <Text style={styles.milestoneTitle}>Next: {nextMilestone.title}</Text>
                     <Text style={styles.milestoneSubtitle}>
@@ -292,7 +288,7 @@ export default function ReferralsScreen() {
                       <Ionicons
                         name={milestone.icon as any}
                         size={20}
-                        color={achieved ? '#fff' : '#8E8E93'}
+                        color={achieved ? '#fff' : Colors.textMuted}
                       />
                     </View>
                     <View style={styles.milestoneItemInfo}>
@@ -307,7 +303,7 @@ export default function ReferralsScreen() {
                       +{milestone.reward_value}
                     </Text>
                     {achieved && (
-                      <Ionicons name="checkmark-circle" size={20} color="#34C759" style={styles.achievedCheck} />
+                      <Ionicons name="checkmark-circle" size={20} color={Colors.accent} style={styles.achievedCheck} />
                     )}
                   </View>
                 );
@@ -320,7 +316,7 @@ export default function ReferralsScreen() {
           <View style={styles.tabContent}>
             {referrals.length === 0 ? (
               <View style={styles.emptyState}>
-                <Ionicons name="people-outline" size={48} color="#ccc" />
+                <Ionicons name="people-outline" size={48} color={Colors.textMuted} />
                 <Text style={styles.emptyTitle}>No referrals yet</Text>
                 <Text style={styles.emptySubtitle}>Share your code to invite friends!</Text>
               </View>
@@ -330,7 +326,7 @@ export default function ReferralsScreen() {
                 return (
                   <View key={referral.id} style={styles.referralItem}>
                     <View style={styles.referralAvatarPlaceholder}>
-                      <Ionicons name="person" size={20} color="#8E8E93" />
+                      <Ionicons name="person" size={20} color={Colors.textMuted} />
                     </View>
                     <View style={styles.referralInfo}>
                       <Text style={styles.referralName}>Referred Friend</Text>
@@ -355,7 +351,7 @@ export default function ReferralsScreen() {
           <View style={styles.tabContent}>
             {rewards.length === 0 ? (
               <View style={styles.emptyState}>
-                <Ionicons name="gift-outline" size={48} color="#ccc" />
+                <Ionicons name="gift-outline" size={48} color={Colors.textMuted} />
                 <Text style={styles.emptyTitle}>No rewards yet</Text>
                 <Text style={styles.emptySubtitle}>Refer friends to earn rewards!</Text>
               </View>
@@ -400,33 +396,13 @@ export default function ReferralsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: Colors.bg,
   },
   loadingContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 60,
-    paddingBottom: 16,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  backButton: {
-    width: 40,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  headerRight: {
-    width: 40,
+    backgroundColor: Colors.bg,
   },
   content: {
     flex: 1,
@@ -435,11 +411,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#dcfce7',
+    backgroundColor: Colors.accentSubtle,
     marginHorizontal: 16,
     marginTop: 8,
     padding: 12,
-    borderRadius: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.accentBorder,
   },
   unclaimedLeft: {
     flexDirection: 'row',
@@ -447,9 +425,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   unclaimedText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#166534',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.accent,
   },
   applyCodeSection: {
     marginHorizontal: 16,
@@ -461,64 +439,66 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     padding: 12,
-    backgroundColor: '#f0f8ff',
-    borderRadius: 10,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#007AFF30',
+    borderColor: Colors.accentBorder,
     borderStyle: 'dashed',
   },
   applyCodeTriggerText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#007AFF',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.accent,
   },
   applyCodeForm: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: Colors.border,
   },
   applyCodeInput: {
     borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 10,
+    borderColor: Colors.borderLight,
+    borderRadius: 12,
     padding: 14,
-    fontSize: 18,
-    fontWeight: '600',
+    fontSize: FontSize.sectionHeader,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
     textAlign: 'center',
     letterSpacing: 2,
     marginBottom: 12,
+    backgroundColor: 'rgba(255,255,255,0.04)',
   },
   applyCodeButtons: {
     flexDirection: 'row',
     gap: 12,
   },
-  cancelButton: {
+  cancelCodeButton: {
     flex: 1,
     padding: 12,
     alignItems: 'center',
-    borderRadius: 10,
-    backgroundColor: '#f1f1f1',
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
-  cancelButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#666',
+  cancelCodeButtonText: {
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textSecondary,
   },
   applyButton: {
     flex: 1,
     padding: 12,
     alignItems: 'center',
-    borderRadius: 10,
-    backgroundColor: '#007AFF',
+    borderRadius: 12,
+    backgroundColor: Colors.accent,
   },
   applyButtonDisabled: {
     opacity: 0.5,
   },
   applyButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.bold,
     color: '#fff',
   },
   referredByCard: {
@@ -528,57 +508,60 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 12,
     padding: 12,
-    backgroundColor: '#f0f0ff',
-    borderRadius: 10,
+    backgroundColor: Colors.accentSubtle,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.accentBorder,
   },
   referredByText: {
-    fontSize: 14,
-    color: '#5856D6',
-  },
-  referredByName: {
-    fontWeight: '700',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.accent,
   },
   tabs: {
     flexDirection: 'row',
     marginHorizontal: 16,
     marginTop: 16,
-    backgroundColor: '#fff',
-    borderRadius: 10,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 12,
     padding: 4,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   tab: {
     flex: 1,
     paddingVertical: 10,
     alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: 10,
   },
   tabActive: {
-    backgroundColor: '#007AFF',
+    backgroundColor: Colors.accent,
   },
   tabText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#666',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
   },
   tabTextActive: {
     color: '#fff',
+    fontWeight: FontWeight.bold,
   },
   tabContent: {
     padding: 16,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
     marginTop: 16,
     marginBottom: 12,
-    color: '#333',
+    color: Colors.textPrimary,
   },
   milestoneCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: Colors.border,
   },
   milestoneHeader: {
     flexDirection: 'row',
@@ -590,29 +573,30 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   milestoneTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#333',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
   },
   milestoneSubtitle: {
-    fontSize: 12,
-    color: '#666',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
     marginTop: 2,
   },
   milestoneReward: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FF9500',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.bold,
+    color: Colors.warning,
   },
   progressBar: {
     height: 6,
-    backgroundColor: '#eee',
+    backgroundColor: 'rgba(255,255,255,0.08)',
     borderRadius: 3,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    backgroundColor: '#FF9500',
+    backgroundColor: Colors.warning,
     borderRadius: 3,
   },
   milestonesList: {
@@ -622,50 +606,51 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#fff',
-    borderRadius: 10,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: Colors.border,
   },
   milestoneItemAchieved: {
-    backgroundColor: '#f0fdf4',
-    borderColor: '#bbf7d0',
+    backgroundColor: Colors.accentSubtle,
+    borderColor: Colors.accentBorder,
   },
   milestoneIcon: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#f1f1f1',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   milestoneIconAchieved: {
-    backgroundColor: '#34C759',
+    backgroundColor: Colors.accent,
   },
   milestoneItemInfo: {
     flex: 1,
   },
   milestoneItemTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#333',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
   },
   milestoneItemTitleAchieved: {
-    color: '#166534',
+    color: Colors.accent,
   },
   milestoneItemDesc: {
-    fontSize: 12,
-    color: '#666',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
     marginTop: 2,
   },
   milestoneItemReward: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#8E8E93',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.bold,
+    color: Colors.textMuted,
   },
   milestoneItemRewardAchieved: {
-    color: '#34C759',
+    color: Colors.accent,
   },
   achievedCheck: {
     marginLeft: 4,
@@ -675,38 +660,33 @@ const styles = StyleSheet.create({
     padding: 32,
   },
   emptyTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.textSecondary,
     marginTop: 12,
   },
   emptySubtitle: {
-    fontSize: 14,
-    color: '#666',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
     marginTop: 4,
   },
   referralItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#fff',
-    borderRadius: 10,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 12,
     padding: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#eee',
-  },
-  referralAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#f1f1f1',
+    borderColor: Colors.border,
   },
   referralAvatarPlaceholder: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#f1f1f1',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -714,13 +694,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   referralName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#333',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
   },
   referralDate: {
-    fontSize: 12,
-    color: '#666',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
     marginTop: 2,
   },
   statusBadge: {
@@ -732,19 +713,19 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   statusText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.semiBold,
   },
   rewardItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#fff',
-    borderRadius: 10,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 12,
     padding: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: Colors.border,
   },
   rewardIcon: {
     width: 40,
@@ -757,13 +738,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   rewardTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#333',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
   },
   rewardDesc: {
-    fontSize: 12,
-    color: '#666',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
     marginTop: 2,
   },
   rewardRight: {
@@ -771,23 +753,24 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   rewardValue: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#34C759',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.bold,
+    color: Colors.accent,
   },
   claimButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: Colors.accent,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 12,
   },
   claimButtonText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.bold,
     color: '#fff',
   },
   claimedText: {
-    fontSize: 12,
-    color: '#8E8E93',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
   },
 });

@@ -141,10 +141,10 @@ export function PositionSelector({ userId, onPositionsChange }: PositionSelector
     return (
       <View style={styles.container}>
         <View style={styles.header}>
-          <Ionicons name="football" size={20} color="#007AFF" />
+          <Ionicons name="football" size={20} color="#34C759" />
           <Text style={styles.title}>Preferred Positions</Text>
         </View>
-        <ActivityIndicator size="small" color="#007AFF" />
+        <ActivityIndicator size="small" color="#34C759" />
       </View>
     );
   }
@@ -152,7 +152,7 @@ export function PositionSelector({ userId, onPositionsChange }: PositionSelector
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Ionicons name="football" size={20} color="#007AFF" />
+        <Ionicons name="football" size={20} color="#34C759" />
         <Text style={styles.title}>Preferred Positions</Text>
       </View>
 
@@ -205,7 +205,7 @@ export function PositionSelector({ userId, onPositionsChange }: PositionSelector
                 ))}
                 {positions.secondary.map(pos => (
                   <View key={pos.id} style={[styles.positionTag, { backgroundColor: '#E3F2FD' }]}>
-                    <Text style={[styles.positionTagText, { color: '#007AFF' }]}>
+                    <Text style={[styles.positionTagText, { color: '#34C759' }]}>
                       {pos.position_code}
                     </Text>
                   </View>
@@ -254,7 +254,7 @@ export function PositionSelector({ userId, onPositionsChange }: PositionSelector
                     <Text style={styles.legendText}>Primary</Text>
                   </View>
                   <View style={styles.legendItem}>
-                    <View style={[styles.legendDot, { backgroundColor: '#007AFF' }]} />
+                    <View style={[styles.legendDot, { backgroundColor: '#34C759' }]} />
                     <Text style={styles.legendText}>Secondary</Text>
                   </View>
                   <View style={styles.legendItem}>
@@ -376,11 +376,11 @@ const styles = StyleSheet.create({
     color: '#666',
   },
   sportButtonTextActive: {
-    color: '#007AFF',
+    color: '#34C759',
   },
   sportBadge: {
     marginLeft: 6,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     borderRadius: 10,
     minWidth: 20,
     height: 20,
@@ -559,7 +559,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     alignItems: 'center',
   },
   saveButtonDisabled: {

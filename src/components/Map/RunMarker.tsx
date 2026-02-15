@@ -24,7 +24,7 @@ export default function RunMarker({ run, onPress }: RunMarkerProps) {
       coordinate={coordinate}
       title={run.facility.name}
       description={`${run.format} - ${playerCount}/${run.max_players} players`}
-      pinColor={isFull ? 'red' : '#007AFF'}
+      pinColor={isFull ? 'red' : '#34C759'}
     >
       <Callout onPress={onPress}>
         <RunCard run={run} />

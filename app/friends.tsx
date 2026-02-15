@@ -12,6 +12,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/contexts/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '../src/components/ScreenHeader';
 import { User } from '../src/types';
 import {
   getFriends,
@@ -23,6 +24,11 @@ import {
 } from '../src/services/userConnections';
 import { Image as ExpoImage } from 'expo-image';
 import { mediumHaptic, successHaptic } from '../src/utils/haptics';
+import { EmptyState } from '../src/components/EmptyState';
+import { AnimatedPressable } from '../src/components/AnimatedPressable';
+import { AnimatedListItem } from '../src/components/AnimatedList';
+import { PlayersListSkeleton } from '../src/components/SkeletonLoader';
+import { Colors, FontSize, FontWeight } from '../src/styles/typography';
 
 type TabType = 'friends' | 'requests' | 'sent';
 
@@ -123,41 +129,43 @@ export default function FriendsScreen() {
     );
   };
 
-  const renderFriendItem = ({ item }: { item: User }) => (
-    <TouchableOpacity
-      style={styles.friendItem}
-      onPress={() => router.push(`/player/${item.id}`)}
-      disabled={actionLoading === item.id}
-    >
-      <View style={styles.friendInfo}>
-        {item.avatar_url ? (
-          <ExpoImage
-            source={{ uri: item.avatar_url }}
-            style={styles.avatar}
-            contentFit="cover"
-          />
-        ) : (
-          <View style={styles.avatarPlaceholder}>
-            <Ionicons name="person" size={24} color="#666" />
-          </View>
-        )}
-        <View style={styles.friendDetails}>
-          <Text style={styles.friendName}>{item.name || 'Anonymous'}</Text>
-          <Text style={styles.friendEmail}>{item.email}</Text>
-        </View>
-      </View>
-      <TouchableOpacity
-        style={styles.removeButton}
-        onPress={() => handleRemoveFriend(item.id)}
+  const renderFriendItem = ({ item, index }: { item: User; index: number }) => (
+    <AnimatedListItem index={index}>
+      <AnimatedPressable
+        style={styles.friendItem}
+        onPress={() => router.push(`/player/${item.id}`)}
         disabled={actionLoading === item.id}
       >
-        {actionLoading === item.id ? (
-          <ActivityIndicator size="small" color="#FF3B30" />
-        ) : (
-          <Ionicons name="close-circle" size={24} color="#FF3B30" />
-        )}
-      </TouchableOpacity>
-    </TouchableOpacity>
+        <View style={styles.friendInfo}>
+          {item.avatar_url ? (
+            <ExpoImage
+              source={{ uri: item.avatar_url }}
+              style={styles.avatar}
+              contentFit="cover"
+            />
+          ) : (
+            <View style={styles.avatarPlaceholder}>
+              <Ionicons name="person" size={24} color={Colors.textMuted} />
+            </View>
+          )}
+          <View style={styles.friendDetails}>
+            <Text style={styles.friendName}>{item.name || 'Anonymous'}</Text>
+            <Text style={styles.friendEmail}>{item.email}</Text>
+          </View>
+        </View>
+        <TouchableOpacity
+          style={styles.removeButton}
+          onPress={() => handleRemoveFriend(item.id)}
+          disabled={actionLoading === item.id}
+        >
+          {actionLoading === item.id ? (
+            <ActivityIndicator size="small" color={Colors.error} />
+          ) : (
+            <Ionicons name="close-circle" size={24} color={Colors.error} />
+          )}
+        </TouchableOpacity>
+      </AnimatedPressable>
+    </AnimatedListItem>
   );
 
   const renderRequestItem = ({ item }: { item: any }) => (
@@ -174,7 +182,7 @@ export default function FriendsScreen() {
           />
         ) : (
           <View style={styles.avatarPlaceholder}>
-            <Ionicons name="person" size={24} color="#666" />
+            <Ionicons name="person" size={24} color={Colors.textMuted} />
           </View>
         )}
         <View style={styles.friendDetails}>
@@ -222,7 +230,7 @@ export default function FriendsScreen() {
           />
         ) : (
           <View style={styles.avatarPlaceholder}>
-            <Ionicons name="person" size={24} color="#666" />
+            <Ionicons name="person" size={24} color={Colors.textMuted} />
           </View>
         )}
         <View style={styles.friendDetails}>
@@ -236,10 +244,10 @@ export default function FriendsScreen() {
         disabled={actionLoading === item.id}
       >
         {actionLoading === item.id ? (
-          <ActivityIndicator size="small" color="#FF9500" />
+          <ActivityIndicator size="small" color={Colors.warning} />
         ) : (
           <>
-            <Ionicons name="close-circle" size={20} color="#FF9500" />
+            <Ionicons name="close-circle" size={20} color={Colors.warning} />
             <Text style={styles.cancelButtonText}>Cancel</Text>
           </>
         )}
@@ -248,30 +256,33 @@ export default function FriendsScreen() {
   );
 
   const renderEmpty = () => (
-    <View style={styles.emptyContainer}>
-      <Ionicons
-        name={activeTab === 'friends' ? 'people-outline' : 'mail-outline'}
-        size={64}
-        color="#ccc"
-      />
-      <Text style={styles.emptyText}>
-        {activeTab === 'friends'
+    <EmptyState
+      icon={activeTab === 'friends' ? 'people-outline' : activeTab === 'requests' ? 'mail-outline' : 'paper-plane-outline'}
+      title={
+        activeTab === 'friends'
           ? 'No friends yet'
           : activeTab === 'requests'
           ? 'No pending requests'
-          : 'No sent requests'}
-      </Text>
-    </View>
+          : 'No sent requests'
+      }
+      subtitle={
+        activeTab === 'friends'
+          ? 'Discover players and send friend requests to build your squad!'
+          : activeTab === 'requests'
+          ? 'When someone sends you a friend request, it will appear here.'
+          : "You haven't sent any friend requests yet."
+      }
+      action={
+        activeTab === 'friends'
+          ? { label: 'Discover Players', icon: 'search-outline', onPress: () => router.push('/discover-players') }
+          : undefined
+      }
+    />
   );
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Friends</Text>
-      </View>
+      <ScreenHeader title="Friends" />
 
       {/* Tabs */}
       <View style={styles.tabs}>
@@ -317,9 +328,7 @@ export default function FriendsScreen() {
 
       {/* Content */}
       {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#007AFF" />
-        </View>
+        <PlayersListSkeleton />
       ) : (
         <FlatList
           data={
@@ -336,9 +345,7 @@ export default function FriendsScreen() {
               ? renderRequestItem
               : renderSentRequestItem
           }
-          keyExtractor={(item) =>
-            activeTab === 'friends' ? item.id : activeTab === 'requests' ? item.id : item.id
-          }
+          keyExtractor={(item) => item.id}
           ListEmptyComponent={renderEmpty}
           contentContainerStyle={styles.listContent}
         />
@@ -350,54 +357,36 @@ export default function FriendsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    paddingTop: 60,
-    backgroundColor: '#007AFF',
-  },
-  backButton: {
-    marginRight: 12,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#fff',
-    flex: 1,
+    backgroundColor: Colors.bg,
   },
   tabs: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-    backgroundColor: '#fff',
+    borderBottomColor: Colors.border,
   },
   tab: {
     flex: 1,
-    paddingVertical: 16,
+    paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
     gap: 8,
-    position: 'relative',
   },
   tabActive: {
     borderBottomWidth: 2,
-    borderBottomColor: '#007AFF',
+    borderBottomColor: Colors.accent,
   },
   tabText: {
-    fontSize: 16,
-    color: '#666',
-    fontWeight: '500',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
   },
   tabTextActive: {
-    color: '#007AFF',
-    fontWeight: '600',
+    color: Colors.accent,
+    fontWeight: FontWeight.bold,
   },
   badge: {
-    backgroundColor: '#FF3B30',
+    backgroundColor: Colors.error,
     borderRadius: 10,
     minWidth: 20,
     height: 20,
@@ -406,9 +395,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   badgeText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
   },
   listContent: {
     padding: 16,
@@ -417,10 +406,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 12,
-    backgroundColor: '#f8f8f8',
-    borderRadius: 12,
+    padding: 14,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 14,
     marginBottom: 8,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   friendInfo: {
     flexDirection: 'row',
@@ -437,7 +428,7 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: '#e0e0e0',
+    backgroundColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -446,14 +437,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   friendName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#000',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
     marginBottom: 2,
   },
   friendEmail: {
-    fontSize: 14,
-    color: '#666',
+    fontSize: FontSize.bodySmall,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
   },
   removeButton: {
     padding: 8,
@@ -467,49 +459,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: 8,
+    borderRadius: 10,
     gap: 4,
   },
   acceptButton: {
-    backgroundColor: '#34C759',
+    backgroundColor: Colors.accent,
   },
   rejectButton: {
-    backgroundColor: '#FF3B30',
+    backgroundColor: Colors.error,
     paddingHorizontal: 10,
   },
   actionButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
   },
   cancelButton: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: 8,
+    borderRadius: 10,
     gap: 4,
   },
   cancelButtonText: {
-    color: '#FF9500',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 32,
-    minHeight: 400,
-  },
-  emptyText: {
-    fontSize: 16,
-    color: '#999',
-    marginTop: 16,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.warning,
   },
 });

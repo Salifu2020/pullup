@@ -1,6 +1,7 @@
 import React, { Component, ReactNode } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { reportErrorBoundary } from '../services/errorTracking';
 
 interface Props {
   children: ReactNode;
@@ -24,6 +25,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error('ErrorBoundary caught an error:', error, errorInfo);
+    // Report to our free error tracking
+    reportErrorBoundary(error, errorInfo.componentStack || '');
   }
 
   handleReset = () => {
@@ -60,7 +63,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
-    backgroundColor: '#0b1220',
+    backgroundColor: '#0a1a10',
   },
   title: {
     color: '#fff',
@@ -76,7 +79,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   retryButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 12,

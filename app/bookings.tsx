@@ -18,6 +18,11 @@ import { getRunStatus, getRunStatusInfo } from '../src/utils/runStatus';
 import { shareRun } from '../src/utils/shareRun';
 import { addRunToCalendar, getSavedCalendarEventId, removeRunFromCalendar } from '../src/services/calendar';
 import { WeatherBadge } from '../src/components/WeatherBadge';
+import { RunCardSkeleton } from '../src/components/SkeletonLoader';
+import { EmptyState } from '../src/components/EmptyState';
+import { Colors, FontSize, FontWeight } from '../src/styles/typography';
+import { ScreenHeader } from '../src/components/ScreenHeader';
+import { mediumHaptic } from '../src/utils/haptics';
 
 type FilterType = 'all' | 'upcoming' | 'past' | 'cancelled';
 
@@ -40,7 +45,6 @@ export default function BookingsScreen() {
     if (user) {
       fetchBookings();
 
-      // Subscribe to real-time updates
       const subscription = supabase
         .channel('bookings_changes')
         .on(
@@ -75,7 +79,6 @@ export default function BookingsScreen() {
   }, [user]);
 
   useEffect(() => {
-    // Load saved calendar event ids for displayed runs (best-effort)
     (async () => {
       const map: Record<string, string | null> = {};
       for (const r of runs) {
@@ -83,7 +86,6 @@ export default function BookingsScreen() {
       }
       setCalendarIds(map);
     })().catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runs.length]);
 
   const fetchBookings = async () => {
@@ -227,6 +229,7 @@ export default function BookingsScreen() {
       <TouchableOpacity
         style={styles.runCard}
         onPress={() => router.push(`/run-details?runId=${item.id}`)}
+        activeOpacity={0.7}
       >
         <View style={styles.runCardHeader}>
           <View style={styles.runCardInfo}>
@@ -259,7 +262,7 @@ export default function BookingsScreen() {
                 }
               }}
             >
-              <Ionicons name="share-outline" size={16} color="#007AFF" />
+              <Ionicons name="share-outline" size={16} color={Colors.accent} />
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.calendarIconButton}
@@ -267,12 +270,12 @@ export default function BookingsScreen() {
               disabled={isCalendarLoading}
             >
               {isCalendarLoading ? (
-                <ActivityIndicator size="small" color="#5ac8fa" />
+                <ActivityIndicator size="small" color={Colors.info} />
               ) : (
                 <Ionicons
                   name={isInCalendar ? 'calendar' : 'calendar-outline'}
                   size={16}
-                  color="#5ac8fa"
+                  color={Colors.info}
                 />
               )}
             </TouchableOpacity>
@@ -281,14 +284,14 @@ export default function BookingsScreen() {
 
         <View style={styles.runCardDetails}>
           <View style={styles.detailRow}>
-            <Ionicons name="calendar-outline" size={16} color="#666" />
+            <Ionicons name="calendar-outline" size={16} color={Colors.textMuted} />
             <Text style={styles.detailText}>
               {formatDate(item.start_time)} at {formatTime(item.start_time)}
             </Text>
           </View>
           {item.facility ? (
             <View style={styles.detailRow}>
-              <Ionicons name="partly-sunny-outline" size={16} color="#5ac8fa" />
+              <Ionicons name="partly-sunny-outline" size={16} color={Colors.info} />
               <WeatherBadge
                 lat={item.facility.latitude}
                 lon={item.facility.longitude}
@@ -299,15 +302,15 @@ export default function BookingsScreen() {
             </View>
           ) : null}
           <View style={styles.detailRow}>
-            <Ionicons name="people-outline" size={16} color="#666" />
+            <Ionicons name="people-outline" size={16} color={Colors.textMuted} />
             <Text style={styles.detailText}>
               {`${playerCount}/${item.max_players} players`}
             </Text>
           </View>
           {item.participantCheckedIn && (
             <View style={styles.detailRow}>
-              <Ionicons name="checkmark-circle" size={16} color="#34C759" />
-              <Text style={[styles.detailText, { color: '#34C759' }]}>
+              <Ionicons name="checkmark-circle" size={16} color={Colors.accent} />
+              <Text style={[styles.detailText, { color: Colors.accent }]}>
                 Checked in
               </Text>
             </View>
@@ -319,20 +322,21 @@ export default function BookingsScreen() {
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
+      <View style={styles.container}>
+        <ScreenHeader title="My Bookings" />
+        <View style={{ padding: 16 }}>
+          <RunCardSkeleton />
+          <RunCardSkeleton />
+          <RunCardSkeleton />
+          <RunCardSkeleton />
+        </View>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>My Bookings</Text>
-      </View>
+      <ScreenHeader title="My Bookings" />
 
       {/* Filter Tabs */}
       <View style={styles.filters}>
@@ -343,7 +347,7 @@ export default function BookingsScreen() {
               styles.filterButton,
               filter === filterType && styles.filterButtonActive,
             ]}
-            onPress={() => setFilter(filterType)}
+            onPress={() => { mediumHaptic(); setFilter(filterType); }}
           >
             <Text
               style={[
@@ -358,10 +362,16 @@ export default function BookingsScreen() {
       </View>
 
       {filteredRuns.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Ionicons name="calendar-outline" size={64} color="#ccc" />
-          <Text style={styles.emptyText}>No {filter === 'all' ? '' : filter} bookings</Text>
-        </View>
+        <EmptyState
+          icon="calendar-outline"
+          title={filter === 'all' ? 'No bookings yet' : `No ${filter} bookings`}
+          subtitle={
+            filter === 'all'
+              ? 'Join a run to see your bookings here. Browse facilities to find games near you!'
+              : `You don't have any ${filter} bookings right now.`
+          }
+          action={filter === 'all' ? { label: 'Browse Facilities', icon: 'compass-outline', onPress: () => router.push('/(tabs)') } : undefined}
+        />
       ) : (
         <FlatList
           data={filteredRuns}
@@ -369,7 +379,7 @@ export default function BookingsScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={Colors.accent} />
           }
         />
       )}
@@ -380,62 +390,48 @@ export default function BookingsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    paddingTop: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  backButton: {
-    marginRight: 12,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
+    backgroundColor: Colors.bg,
   },
   filters: {
     flexDirection: 'row',
     padding: 12,
     gap: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    borderBottomColor: Colors.border,
   },
   filterButton: {
     flex: 1,
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: '#f0f0f0',
+    borderRadius: 10,
+    backgroundColor: Colors.bgCard,
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   filterButtonActive: {
-    backgroundColor: '#007AFF',
+    backgroundColor: Colors.accent,
+    borderColor: Colors.accent,
   },
   filterText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#666',
+    fontSize: FontSize.bodySmall,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
   },
   filterTextActive: {
     color: '#fff',
+    fontWeight: FontWeight.bold,
   },
   list: {
     padding: 16,
   },
   runCard: {
-    backgroundColor: '#f8f8f8',
-    borderRadius: 12,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 14,
     padding: 16,
     marginBottom: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   runCardHeader: {
     flexDirection: 'row',
@@ -451,14 +447,15 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   facilityName: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#000',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
     marginBottom: 4,
   },
   runFormat: {
-    fontSize: 14,
-    color: '#666',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textSecondary,
   },
   statusBadge: {
     flexDirection: 'row',
@@ -469,14 +466,14 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   statusText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.semiBold,
   },
   shareButton: {
     width: 30,
     height: 30,
     borderRadius: 10,
-    backgroundColor: '#eef4ff',
+    backgroundColor: Colors.accentSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -497,18 +494,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   detailText: {
-    fontSize: 14,
-    color: '#666',
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 32,
-  },
-  emptyText: {
-    fontSize: 16,
-    color: '#999',
-    marginTop: 16,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textSecondary,
   },
 });

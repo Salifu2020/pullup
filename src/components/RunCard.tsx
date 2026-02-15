@@ -118,7 +118,7 @@ export default function RunCard({ run, onJoin }: RunCardProps) {
             }
           }}
         >
-          <Ionicons name="share-outline" size={16} color="#007AFF" />
+          <Ionicons name="share-outline" size={16} color="#34C759" />
         </TouchableOpacity>
       </View>
       <Text style={styles.time}>
@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   button: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     borderRadius: 6,
     padding: 10,
     alignItems: 'center',

@@ -113,7 +113,7 @@ const PLATFORM_CONFIGS = {
   email: {
     name: 'Email',
     icon: 'mail',
-    color: '#007AFF',
+    color: '#34C759',
     urlScheme: 'mailto:?subject=PullUp&body=',
     webUrl: 'mailto:?subject=PullUp&body=',
   },
@@ -127,7 +127,7 @@ const PLATFORM_CONFIGS = {
   native: {
     name: 'More',
     icon: 'share-outline',
-    color: '#007AFF',
+    color: '#34C759',
     urlScheme: '',
     webUrl: '',
   },
@@ -268,9 +268,7 @@ export function generateFacilityShareContent(options: ShareFacilityOptions): Sha
   const { facilityId, facilityName, sportType, address, rating } = options;
   const sportEmoji = getSportEmoji(sportType);
   
-  const url = ExpoLinking.createURL('/facility/[facilityId]', {
-    queryParams: { facilityId },
-  });
+  const url = ExpoLinking.createURL(`/facility/${facilityId}`);
 
   let message = `${sportEmoji} Check out ${facilityName} on PullUp!`;
   if (rating) {

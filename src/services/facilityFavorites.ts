@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { FacilityFavorite } from '../types';
+import { onFacilityFavorited, onFacilityUnfavorited } from './facilityNotifications';
 
 /**
  * Get all favorite facilities for the current user
@@ -62,6 +63,15 @@ export async function addToFavorites(
       });
 
     if (error) throw error;
+    
+    // Auto-enable notifications for this facility
+    try {
+      await onFacilityFavorited(userId, facilityId);
+    } catch (notifError) {
+      // Don't fail the favorite action if notification setup fails
+      console.warn('Failed to enable facility notifications:', notifError);
+    }
+    
     return true;
   } catch (error: any) {
     console.error('Error adding to favorites:', error);
@@ -88,6 +98,15 @@ export async function removeFromFavorites(
       .eq('facility_id', facilityId);
 
     if (error) throw error;
+    
+    // Disable notifications for this facility
+    try {
+      await onFacilityUnfavorited(userId, facilityId);
+    } catch (notifError) {
+      // Don't fail the unfavorite action if notification removal fails
+      console.warn('Failed to disable facility notifications:', notifError);
+    }
+    
     return true;
   } catch (error) {
     console.error('Error removing from favorites:', error);

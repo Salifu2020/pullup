@@ -1,18 +1,87 @@
-import { Slot } from 'expo-router';
-import { AuthProvider } from '../src/contexts/AuthContext';
+import { useEffect } from 'react';
+import { Stack, useRouter, useSegments } from 'expo-router';
+import { AuthProvider, useAuth } from '../src/contexts/AuthContext';
 import { NotificationProvider } from '../src/contexts/NotificationContext';
 import { NotificationCenterProvider } from '../src/contexts/NotificationCenterContext';
 import { StatusBar } from 'expo-status-bar';
+import { ErrorBoundary } from '../src/components/ErrorBoundary';
+import { NotificationSheet } from '../src/components/NotificationSheet';
+import { initErrorTracking } from '../src/services/errorTracking';
+import { startProximityMonitoring } from '../src/services/geofenceCheckIn';
+import { startAnalytics, identifyUser, Analytics } from '../src/services/analytics';
+
+/**
+ * Global auth guard that redirects unauthenticated users away from protected routes.
+ */
+function AuthGuard() {
+  const { user, loading } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (loading) return;
+
+    const inAuthGroup = segments[0] === '(auth)';
+    const isRootIndex = segments.length === 0;
+
+    // If not authenticated and not on auth pages or root index, redirect to login
+    if (!user && !inAuthGroup && !isRootIndex) {
+      router.replace('/(auth)/login');
+    }
+  }, [user, loading, segments]);
+
+  return null;
+}
+
+function GeofenceMonitor() {
+  const { user } = useAuth();
+
+  useEffect(() => {
+    if (user) {
+      // Start proximity monitoring when user is authenticated
+      startProximityMonitoring(user.id).catch((err) => {
+        // Non-critical, don't crash app
+        if (__DEV__) console.warn('Geofence monitoring failed to start:', err);
+      });
+    }
+  }, [user]);
+
+  return null;
+}
+
+function AnalyticsTracker() {
+  const { user } = useAuth();
+
+  useEffect(() => {
+    if (user) {
+      identifyUser(user.id, { email: user.email, name: user.name });
+    }
+  }, [user]);
+
+  return null;
+}
 
 export default function RootLayout() {
+  useEffect(() => {
+    initErrorTracking();
+    startAnalytics();
+    Analytics.appOpened();
+  }, []);
+
   return (
-    <AuthProvider>
-      <NotificationProvider>
-        <NotificationCenterProvider>
-          <StatusBar style="auto" />
-          <Slot />
-        </NotificationCenterProvider>
-      </NotificationProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <NotificationProvider>
+          <NotificationCenterProvider>
+            <StatusBar style="light" />
+            <AuthGuard />
+            <GeofenceMonitor />
+            <AnalyticsTracker />
+            <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />
+            <NotificationSheet />
+          </NotificationCenterProvider>
+        </NotificationProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

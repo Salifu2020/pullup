@@ -163,7 +163,7 @@ export function AddPlaylistModal({
               <Ionicons
                 name="link-outline"
                 size={18}
-                color={activeTab === 'url' ? '#007AFF' : '#666'}
+                color={activeTab === 'url' ? '#34C759' : '#666'}
               />
               <Text style={[styles.tabText, activeTab === 'url' && styles.tabTextActive]}>
                 Paste URL
@@ -176,7 +176,7 @@ export function AddPlaylistModal({
               <Ionicons
                 name="sparkles-outline"
                 size={18}
-                color={activeTab === 'suggestions' ? '#007AFF' : '#666'}
+                color={activeTab === 'suggestions' ? '#34C759' : '#666'}
               />
               <Text style={[styles.tabText, activeTab === 'suggestions' && styles.tabTextActive]}>
                 Suggestions
@@ -288,7 +288,7 @@ export function AddPlaylistModal({
                 {SUGGESTED_PLAYLISTS.map((category) => (
                   <View key={category.category} style={styles.suggestionCategory}>
                     <View style={styles.categoryHeader}>
-                      <Ionicons name={category.icon as any} size={18} color="#007AFF" />
+                      <Ionicons name={category.icon as any} size={18} color="#34C759" />
                       <Text style={styles.categoryTitle}>{category.category}</Text>
                     </View>
                     <View style={styles.suggestionList}>
@@ -324,7 +324,7 @@ export function AddPlaylistModal({
                                 {platformInfo.name}
                               </Text>
                             </View>
-                            <Ionicons name="add-circle" size={24} color="#007AFF" />
+                            <Ionicons name="add-circle" size={24} color="#34C759" />
                           </TouchableOpacity>
                         );
                       })}
@@ -393,7 +393,7 @@ const styles = StyleSheet.create({
     color: '#666',
   },
   tabTextActive: {
-    color: '#007AFF',
+    color: '#34C759',
   },
   modalBody: {
     padding: 16,
@@ -456,7 +456,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     borderRadius: 12,
     paddingVertical: 14,
     marginTop: 20,

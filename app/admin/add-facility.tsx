@@ -33,6 +33,9 @@ export default function AddFacilityScreen() {
   const [name, setName] = useState('');
   const [sportType, setSportType] = useState('');
   const [address, setAddress] = useState('');
+  const [description, setDescription] = useState('');
+  const [phone, setPhone] = useState('');
+  const [website, setWebsite] = useState('');
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
   const [saving, setSaving] = useState(false);
@@ -45,6 +48,8 @@ export default function AddFacilityScreen() {
   const [operatingHours, setOperatingHours] = useState<{ [key: string]: string }>({});
   
   const availableAmenities = ['Parking', 'Restrooms', 'Equipment', 'Water', 'Lighting', 'Seating'];
+  const SPORT_TYPES = ['Basketball', 'Soccer', 'Football', 'Tennis', 'Volleyball', 'Baseball', 'Softball', 'Hockey', 'Pickleball', 'Other'];
+  const [customSportType, setCustomSportType] = useState('');
   const daysOfWeek = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
   const dayLabels: { [key: string]: string } = {
     monday: 'Monday',
@@ -62,6 +67,7 @@ export default function AddFacilityScreen() {
       await SecureStore.setItemAsync('facility_form_state', JSON.stringify({
         name,
         sportType,
+        customSportType,
         address,
         latitude,
         longitude,
@@ -84,6 +90,7 @@ export default function AddFacilityScreen() {
         if (state.facilityId === params.facilityId || (!params.facilityId && !state.facilityId)) {
           if (state.name) setName(state.name);
           if (state.sportType) setSportType(state.sportType);
+          if (state.customSportType) setCustomSportType(state.customSportType);
           if (state.address) setAddress(state.address);
           // Don't restore coordinates if we have new ones from map picker
           if (!params.selectedLat && !params.selectedLng) {
@@ -157,6 +164,49 @@ export default function AddFacilityScreen() {
     })();
   }, [user, params.facilityId, params.selectedLat, params.selectedLng]);
 
+  const geocodeAddress = async () => {
+    const q = address.trim();
+    if (!q) {
+      Alert.alert('No address', 'Enter an address first, then tap Geocode.');
+      return;
+    }
+    setGeocoding(true);
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1`,
+        { headers: { 'User-Agent': 'PullUp/1.0' } }
+      );
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        const r = data[0];
+        const lat = parseFloat(r.lat);
+        const lon = parseFloat(r.lon);
+        if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+          setLatitude(lat.toString());
+          setLongitude(lon.toString());
+        } else {
+          Alert.alert('Geocode failed', 'Could not parse coordinates from result.');
+        }
+      } else {
+        Alert.alert('Not found', 'No location found for that address.');
+      }
+    } catch (e: any) {
+      Alert.alert('Geocode error', e?.message || 'Failed to geocode address.');
+    } finally {
+      setGeocoding(false);
+    }
+  };
+
+  const copyHoursFrom = (sourceDay: string) => {
+    const val = operatingHours[sourceDay]?.trim();
+    if (!val) return;
+    const next: { [key: string]: string } = {};
+    daysOfWeek.forEach((d) => {
+      next[d] = val;
+    });
+    setOperatingHours(next);
+  };
+
   const loadFacility = async (facilityId: string) => {
     try {
       const { data, error } = await supabase
@@ -169,8 +219,24 @@ export default function AddFacilityScreen() {
       
       if (data) {
         setName(data.name || '');
-        setSportType(data.sport_type || '');
+        const dbSport = (data.sport_type || '').trim();
+        const presetMatch = SPORT_TYPES.find(
+          (s) => s.toLowerCase() === dbSport.toLowerCase() && s !== 'Other'
+        );
+        if (presetMatch) {
+          setSportType(presetMatch);
+          setCustomSportType('');
+        } else if (dbSport) {
+          setSportType('Other');
+          setCustomSportType(dbSport);
+        } else {
+          setSportType('');
+          setCustomSportType('');
+        }
         setAddress(data.address || '');
+        setDescription(data.description || '');
+        setPhone(data.phone || '');
+        setWebsite(data.website || '');
         setLatitude(data.latitude?.toString() || '');
         setLongitude(data.longitude?.toString() || '');
         setExistingImageUrl(data.image_url || null);
@@ -234,8 +300,11 @@ export default function AddFacilityScreen() {
           .from('facilities')
           .update({
             name: name.trim(),
-            sport_type: sportType.trim().toLowerCase(),
+            sport_type: effectiveSportType.trim().toLowerCase(),
             address: address.trim() || null,
+            description: description.trim() || null,
+            phone: phone.trim() || null,
+            website: website.trim() || null,
             latitude: lat,
             longitude: lng,
             image_url: imageUrl,
@@ -252,8 +321,11 @@ export default function AddFacilityScreen() {
         console.log('Creating facility with image URL:', imageUrl);
         const { error, data } = await supabase.from('facilities').insert({
           name: name.trim(),
-          sport_type: sportType.trim().toLowerCase(),
+          sport_type: effectiveSportType.trim().toLowerCase(),
           address: address.trim() || null,
+          description: description.trim() || null,
+          phone: phone.trim() || null,
+          website: website.trim() || null,
           latitude: lat,
           longitude: lng,
           image_url: imageUrl,
@@ -279,7 +351,7 @@ export default function AddFacilityScreen() {
   if (loading) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color="#007AFF" />
+        <ActivityIndicator size="large" color="#34C759" />
       </View>
     );
   }
@@ -307,7 +379,7 @@ export default function AddFacilityScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color="#fff" />
         </TouchableOpacity>
-        <Text style={styles.topTitle}>Add Facility</Text>
+        <Text style={styles.topTitle}>{isEditing ? 'Edit Facility' : 'Add Facility'}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -359,7 +431,31 @@ export default function AddFacilityScreen() {
         <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Facility name" placeholderTextColor="rgba(255,255,255,0.5)" />
 
         <Text style={styles.label}>Sport type</Text>
-        <TextInput style={styles.input} value={sportType} onChangeText={setSportType} placeholder="soccer, basketball..." placeholderTextColor="rgba(255,255,255,0.5)" />
+        <View style={styles.sportChipsContainer}>
+          {SPORT_TYPES.map((sport) => (
+            <TouchableOpacity
+              key={sport}
+              style={[styles.sportChip, sportType === sport && styles.sportChipSelected]}
+              onPress={() => {
+                setSportType(sport);
+                if (sport !== 'Other') setCustomSportType('');
+              }}
+            >
+              <Text style={[styles.sportChipText, sportType === sport && styles.sportChipTextSelected]}>
+                {sport}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        {sportType === 'Other' && (
+          <TextInput
+            style={[styles.input, { marginTop: 8 }]}
+            value={customSportType}
+            onChangeText={setCustomSportType}
+            placeholder="Enter sport type..."
+            placeholderTextColor="rgba(255,255,255,0.5)"
+          />
+        )}
 
         <Text style={styles.label}>Address (optional)</Text>
         <TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="123 Main St" placeholderTextColor="rgba(255,255,255,0.5)" />
@@ -453,6 +549,18 @@ export default function AddFacilityScreen() {
 
         {/* Operating Hours Section */}
         <Text style={styles.label}>Operating Hours (optional)</Text>
+        <View style={styles.copyHoursRow}>
+          <Text style={styles.copyHoursLabel}>Copy from:</Text>
+          {daysOfWeek.map((day) => (
+            <TouchableOpacity
+              key={day}
+              style={styles.copyHoursBtn}
+              onPress={() => copyHoursFrom(day)}
+            >
+              <Text style={styles.copyHoursBtnText}>{dayLabels[day].slice(0, 3)}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
         <View style={styles.operatingHoursContainer}>
           {daysOfWeek.map((day) => (
             <View key={day} style={styles.hoursRow}>
@@ -487,7 +595,7 @@ export default function AddFacilityScreen() {
 
         <TouchableOpacity style={styles.saveBtn} onPress={save} disabled={saving || uploadingImage}>
           {saving || uploadingImage ? (
-            <ActivityIndicator color="#0b1220" />
+            <ActivityIndicator color="#0a1a10" />
           ) : (
             <Text style={styles.saveText}>{isEditing ? 'Update Facility' : 'Save Facility'}</Text>
           )}
@@ -498,8 +606,8 @@ export default function AddFacilityScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0b1220' },
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0b1220' },
+  container: { flex: 1, backgroundColor: '#0a1a10' },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0a1a10' },
   topBar: {
     paddingTop: 54,
     paddingBottom: 12,
@@ -523,6 +631,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     color: '#fff',
   },
+  textArea: { minHeight: 80, textAlignVertical: 'top' },
   saveBtn: {
     marginTop: 24,
     backgroundColor: '#34C759',
@@ -530,7 +639,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: 'center',
   },
-  saveText: { color: '#0b1220', fontWeight: '900', fontSize: 16 },
+  saveText: { color: '#0a1a10', fontWeight: '900', fontSize: 16 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   notAllowed: { color: 'rgba(255,255,255,0.75)', fontSize: 16, textAlign: 'center' },
   imagePickerBtn: {
@@ -568,7 +677,7 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   mapPickerButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     borderRadius: 12,
     paddingVertical: 14,
     paddingHorizontal: 16,
@@ -603,11 +712,62 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontStyle: 'italic',
   },
+  addressRow: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'flex-start',
+    marginBottom: 4,
+  },
+  addressInput: {
+    flex: 1,
+  },
+  geocodeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#34C759',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    minWidth: 100,
+  },
+  geocodeBtnDisabled: {
+    opacity: 0.6,
+  },
+  geocodeBtnText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  copyHoursRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 12,
+  },
+  copyHoursLabel: {
+    color: 'rgba(255,255,255,0.6)',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  copyHoursBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  copyHoursBtnText: {
+    color: 'rgba(255,255,255,0.8)',
+    fontSize: 12,
+    fontWeight: '600',
+  },
   changeImageBtn: {
     position: 'absolute',
     bottom: 8,
     right: 8,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -619,6 +779,33 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
+  },
+  sportChipsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 4,
+  },
+  sportChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+  },
+  sportChipSelected: {
+    backgroundColor: 'rgba(52, 199, 89, 0.2)',
+    borderColor: '#34C759',
+  },
+  sportChipText: {
+    color: 'rgba(255,255,255,0.7)',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  sportChipTextSelected: {
+    color: '#34C759',
+    fontWeight: '700',
   },
   amenitiesContainer: {
     flexDirection: 'row',

@@ -13,6 +13,7 @@ import {
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { useAuth } from '../../src/contexts/AuthContext';
 import {
   League,
@@ -33,6 +34,7 @@ import {
   getRankChangeAmount,
 } from '../../src/services/leagues';
 import { mediumHaptic, successHaptic } from '../../src/utils/haptics';
+import { Colors, FontSize, FontWeight } from '../../src/styles/typography';
 
 type TabType = 'standings' | 'runs' | 'members';
 
@@ -169,12 +171,12 @@ export default function LeagueDetailsScreen() {
               <Ionicons
                 name={rankChange === 'up' ? 'caret-up' : 'caret-down'}
                 size={10}
-                color={rankChange === 'up' ? '#34C759' : '#FF3B30'}
+                color={rankChange === 'up' ? Colors.accent : Colors.error}
               />
               <Text
                 style={[
                   styles.rankChangeText,
-                  { color: rankChange === 'up' ? '#34C759' : '#FF3B30' },
+                  { color: rankChange === 'up' ? Colors.accent : Colors.error },
                 ]}
               >
                 {Math.abs(changeAmount)}
@@ -192,7 +194,7 @@ export default function LeagueDetailsScreen() {
             />
           ) : (
             <View style={styles.playerAvatarPlaceholder}>
-              <Ionicons name="person" size={16} color="#999" />
+              <Ionicons name="person" size={16} color={Colors.textMuted} />
             </View>
           )}
           <View style={styles.playerDetails}>
@@ -231,7 +233,7 @@ export default function LeagueDetailsScreen() {
           />
         ) : (
           <View style={styles.memberAvatarPlaceholder}>
-            <Ionicons name="person" size={20} color="#999" />
+            <Ionicons name="person" size={20} color={Colors.textMuted} />
           </View>
         )}
         <Text style={styles.memberName} numberOfLines={1}>
@@ -285,7 +287,9 @@ export default function LeagueDetailsScreen() {
             </View>
           )}
           <View style={[styles.statusBadge, isPast ? styles.statusPast : styles.statusUpcoming]}>
-            <Text style={styles.statusBadgeText}>{isPast ? 'Completed' : 'Upcoming'}</Text>
+            <Text style={[styles.statusBadgeText, isPast ? styles.statusTextPast : styles.statusTextUpcoming]}>
+              {isPast ? 'Completed' : 'Upcoming'}
+            </Text>
           </View>
         </View>
       </TouchableOpacity>
@@ -295,7 +299,7 @@ export default function LeagueDetailsScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
+        <ActivityIndicator size="large" color={Colors.accent} />
       </View>
     );
   }
@@ -317,31 +321,18 @@ export default function LeagueDetailsScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <View style={styles.headerActions}>
-          {membership && (
-            <TouchableOpacity onPress={handleShare} style={styles.headerButton}>
-              <Ionicons name="share-outline" size={22} color="#fff" />
-            </TouchableOpacity>
-          )}
-          {isAdmin && (
-            <TouchableOpacity
-              onPress={() => router.push(`/leagues/edit?leagueId=${league.id}`)}
-              style={styles.headerButton}
-            >
-              <Ionicons name="settings-outline" size={22} color="#fff" />
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
+      <ScreenHeader
+        title={league.name}
+        actions={[
+          ...(membership ? [{ icon: 'share-outline' as const, onPress: handleShare }] : []),
+          ...(isAdmin ? [{ icon: 'settings-outline' as const, onPress: () => router.push(`/leagues/edit?leagueId=${league.id}`) }] : []),
+        ]}
+      />
 
       <ScrollView
         style={styles.content}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />
         }
       >
         {/* League Info */}
@@ -383,7 +374,7 @@ export default function LeagueDetailsScreen() {
 
           {league.season_name && (
             <View style={styles.seasonBadge}>
-              <Ionicons name="calendar" size={14} color="#007AFF" />
+              <Ionicons name="calendar" size={14} color={Colors.accent} />
               <Text style={styles.seasonBadgeText}>{league.season_name}</Text>
             </View>
           )}
@@ -408,7 +399,7 @@ export default function LeagueDetailsScreen() {
 
           {membership && !isOwner && (
             <TouchableOpacity style={styles.leaveButton} onPress={handleLeave}>
-              <Ionicons name="exit-outline" size={20} color="#FF3B30" />
+              <Ionicons name="exit-outline" size={20} color={Colors.error} />
               <Text style={styles.leaveButtonText}>Leave League</Text>
             </TouchableOpacity>
           )}
@@ -434,7 +425,7 @@ export default function LeagueDetailsScreen() {
                     : 'people'
                 }
                 size={18}
-                color={activeTab === tab ? '#007AFF' : '#666'}
+                color={activeTab === tab ? Colors.accent : Colors.textMuted}
               />
               <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
                 {tab.charAt(0).toUpperCase() + tab.slice(1)}
@@ -446,10 +437,10 @@ export default function LeagueDetailsScreen() {
         {/* Tab Content */}
         <View style={styles.tabContent}>
           {activeTab === 'standings' && (
-            <View style={styles.standingsContainer}>
+            <View>
               {standings.length === 0 ? (
                 <View style={styles.emptyTab}>
-                  <Ionicons name="podium-outline" size={48} color="#ccc" />
+                  <Ionicons name="podium-outline" size={48} color={Colors.textMuted} />
                   <Text style={styles.emptyTabText}>No standings yet</Text>
                   <Text style={styles.emptyTabSubtext}>
                     Check in to runs to earn points!
@@ -469,10 +460,10 @@ export default function LeagueDetailsScreen() {
           )}
 
           {activeTab === 'runs' && (
-            <View style={styles.runsContainer}>
+            <View>
               {runs.length === 0 ? (
                 <View style={styles.emptyTab}>
-                  <Ionicons name="basketball-outline" size={48} color="#ccc" />
+                  <Ionicons name="basketball-outline" size={48} color={Colors.textMuted} />
                   <Text style={styles.emptyTabText}>No league runs yet</Text>
                   {isAdmin && (
                     <Text style={styles.emptyTabSubtext}>
@@ -487,10 +478,10 @@ export default function LeagueDetailsScreen() {
           )}
 
           {activeTab === 'members' && (
-            <View style={styles.membersContainer}>
+            <View>
               {members.length === 0 ? (
                 <View style={styles.emptyTab}>
-                  <Ionicons name="people-outline" size={48} color="#ccc" />
+                  <Ionicons name="people-outline" size={48} color={Colors.textMuted} />
                   <Text style={styles.emptyTabText}>No members yet</Text>
                 </View>
               ) : (
@@ -509,50 +500,30 @@ export default function LeagueDetailsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: Colors.bg,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: Colors.bg,
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: Colors.bg,
   },
   errorText: {
-    fontSize: 16,
-    color: '#666',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textSecondary,
     marginBottom: 10,
   },
   errorLink: {
-    fontSize: 16,
-    color: '#007AFF',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 60,
-    paddingBottom: 16,
-    backgroundColor: '#007AFF',
-  },
-  backButton: {
-    padding: 4,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  headerButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.accent,
   },
   content: {
     flex: 1,
@@ -561,7 +532,7 @@ const styles = StyleSheet.create({
     padding: 20,
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    borderBottomColor: Colors.border,
   },
   leagueImageContainer: {
     width: 100,
@@ -569,11 +540,6 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     overflow: 'hidden',
     marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 5,
   },
   leagueImage: {
     width: '100%',
@@ -582,20 +548,21 @@ const styles = StyleSheet.create({
   leagueImagePlaceholder: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#007AFF',
+    backgroundColor: Colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   leagueName: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#000',
+    fontSize: FontSize.pageTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
     textAlign: 'center',
     marginBottom: 8,
   },
   leagueDescription: {
-    fontSize: 14,
-    color: '#666',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 16,
@@ -610,72 +577,73 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   leagueStatValue: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#007AFF',
+    fontSize: FontSize.pageTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.accent,
     textTransform: 'capitalize',
   },
   leagueStatLabel: {
-    fontSize: 12,
-    color: '#666',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
     marginTop: 2,
   },
   leagueStatDivider: {
     width: 1,
     height: 30,
-    backgroundColor: '#eee',
+    backgroundColor: Colors.border,
   },
   seasonBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#007AFF15',
+    backgroundColor: Colors.accentSubtle,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
     marginBottom: 16,
   },
   seasonBadgeText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#007AFF',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.bold,
+    color: Colors.accent,
   },
   joinButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#34C759',
+    backgroundColor: Colors.accent,
     paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 24,
+    paddingVertical: 14,
+    borderRadius: 16,
     width: '100%',
   },
   joinButtonText: {
     color: '#fff',
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
   },
   leaveButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#FF3B3015',
+    backgroundColor: 'rgba(255,59,48,0.12)',
     paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 24,
+    paddingVertical: 14,
+    borderRadius: 16,
     width: '100%',
   },
   leaveButtonText: {
-    color: '#FF3B30',
-    fontSize: 16,
-    fontWeight: '600',
+    color: Colors.error,
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
   },
   tabs: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    borderBottomColor: Colors.border,
   },
   tab: {
     flex: 1,
@@ -687,15 +655,16 @@ const styles = StyleSheet.create({
   },
   tabActive: {
     borderBottomWidth: 2,
-    borderBottomColor: '#007AFF',
+    borderBottomColor: Colors.accent,
   },
   tabText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#666',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
   },
   tabTextActive: {
-    color: '#007AFF',
+    color: Colors.accent,
+    fontWeight: FontWeight.bold,
   },
   tabContent: {
     padding: 16,
@@ -705,29 +674,30 @@ const styles = StyleSheet.create({
     paddingVertical: 40,
   },
   emptyTabText: {
-    fontSize: 16,
-    color: '#666',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textSecondary,
     marginTop: 12,
   },
   emptyTabSubtext: {
-    fontSize: 13,
-    color: '#999',
+    fontSize: FontSize.bodySmall,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
     marginTop: 4,
     textAlign: 'center',
   },
-  standingsContainer: {},
   standingsHeader: {
     flexDirection: 'row',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#f8f8f8',
-    borderRadius: 8,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 10,
     marginBottom: 8,
   },
   standingsHeaderText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#999',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.bold,
+    color: Colors.textMuted,
     textTransform: 'uppercase',
     width: 60,
   },
@@ -735,27 +705,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
-    backgroundColor: '#fff',
-    borderRadius: 12,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 14,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: Colors.border,
   },
   standingRowHighlight: {
-    backgroundColor: '#007AFF08',
-    borderColor: '#007AFF30',
+    backgroundColor: Colors.accentSubtle,
+    borderColor: Colors.accentBorder,
   },
   rankContainer: {
     width: 50,
     alignItems: 'center',
   },
   rank: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#333',
+    fontSize: FontSize.sectionHeader,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
   },
   rankTop: {
-    color: '#FFD700',
+    color: Colors.gold,
   },
   rankChange: {
     flexDirection: 'row',
@@ -763,8 +733,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   rankChangeText: {
-    fontSize: 10,
-    fontWeight: '600',
+    fontSize: FontSize.nano,
+    fontWeight: FontWeight.bold,
   },
   playerInfo: {
     flex: 1,
@@ -781,7 +751,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -789,13 +759,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   playerName: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#000',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
   },
   playerStats: {
-    fontSize: 12,
-    color: '#999',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
     marginTop: 2,
   },
   pointsContainer: {
@@ -803,37 +774,38 @@ const styles = StyleSheet.create({
     width: 50,
   },
   points: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#007AFF',
+    fontSize: FontSize.pageTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.accent,
   },
   pointsLabel: {
-    fontSize: 10,
-    color: '#999',
+    fontSize: FontSize.nano,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
   },
-  runsContainer: {},
   runCard: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
-    backgroundColor: '#fff',
-    borderRadius: 12,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 14,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: Colors.border,
   },
   runDate: {
     width: 50,
     alignItems: 'center',
   },
   runDateDay: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#007AFF',
+    fontSize: FontSize.pageTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.accent,
   },
   runDateMonth: {
-    fontSize: 11,
-    color: '#666',
+    fontSize: FontSize.micro,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
     textTransform: 'uppercase',
   },
   runInfo: {
@@ -841,13 +813,14 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   runTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#000',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
   },
   runSubtitle: {
-    fontSize: 12,
-    color: '#999',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
     marginTop: 2,
   },
   runMeta: {
@@ -861,18 +834,18 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   matchType_playoff: {
-    backgroundColor: '#FF950020',
+    backgroundColor: 'rgba(255,149,0,0.15)',
   },
   matchType_final: {
-    backgroundColor: '#FFD70020',
+    backgroundColor: 'rgba(255,215,0,0.15)',
   },
   matchType_friendly: {
-    backgroundColor: '#34C75920',
+    backgroundColor: Colors.accentSubtle,
   },
   matchTypeBadgeText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#666',
+    fontSize: FontSize.nano,
+    fontWeight: FontWeight.bold,
+    color: Colors.textSecondary,
   },
   statusBadge: {
     paddingHorizontal: 8,
@@ -880,17 +853,21 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   statusUpcoming: {
-    backgroundColor: '#007AFF20',
+    backgroundColor: Colors.accentSubtle,
   },
   statusPast: {
-    backgroundColor: '#f0f0f0',
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   statusBadgeText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#666',
+    fontSize: FontSize.nano,
+    fontWeight: FontWeight.bold,
   },
-  membersContainer: {},
+  statusTextUpcoming: {
+    color: Colors.accent,
+  },
+  statusTextPast: {
+    color: Colors.textMuted,
+  },
   membersGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -900,8 +877,10 @@ const styles = StyleSheet.create({
     width: '47%',
     alignItems: 'center',
     padding: 16,
-    backgroundColor: '#f8f8f8',
-    borderRadius: 12,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   memberAvatar: {
     width: 50,
@@ -913,30 +892,30 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: '#e0e0e0',
+    backgroundColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
   },
   memberName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#000',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
     textAlign: 'center',
   },
   roleBadge: {
     marginTop: 6,
     paddingHorizontal: 10,
     paddingVertical: 3,
-    backgroundColor: '#007AFF20',
+    backgroundColor: Colors.accentSubtle,
     borderRadius: 10,
   },
   roleBadgeOwner: {
-    backgroundColor: '#FFD70030',
+    backgroundColor: 'rgba(255,215,0,0.15)',
   },
   roleBadgeText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#007AFF',
+    fontSize: FontSize.nano,
+    fontWeight: FontWeight.bold,
+    color: Colors.accent,
   },
 });

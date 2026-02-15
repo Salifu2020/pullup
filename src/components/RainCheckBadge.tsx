@@ -169,7 +169,7 @@ export function RainCheckAlertCard({
         {onViewRun && (
           <TouchableOpacity style={styles.viewRunButton} onPress={onViewRun}>
             <Text style={styles.viewRunText}>View Run</Text>
-            <Ionicons name="chevron-forward" size={16} color="#007AFF" />
+            <Ionicons name="chevron-forward" size={16} color="#34C759" />
           </TouchableOpacity>
         )}
       </View>
@@ -277,6 +277,6 @@ const styles = StyleSheet.create({
   viewRunText: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#007AFF',
+    color: '#34C759',
   },
 });

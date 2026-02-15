@@ -9,7 +9,6 @@ import {
   RefreshControl,
   Alert,
 } from 'react-native';
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../src/contexts/AuthContext';
@@ -18,7 +17,10 @@ import { getFavoriteFacilities, removeFromFavorites } from '../src/services/faci
 import { supabase } from '../src/services/supabase';
 import { LocationProvider, useLocation } from '../src/contexts/LocationContext';
 import { calculateDistance } from '../src/utils/distance';
-import { formatDistance } from '../src/utils/formatDistance';
+import { isFacilityOpen } from '../src/services/facilities';
+import { FacilityCardSkeleton } from '../src/components/SkeletonLoader';
+import { FacilityCard } from '../src/components/FacilityCard';
+import { EmptyState } from '../src/components/EmptyState';
 
 interface FacilityWithDistance extends FacilityFavorite {
   distance?: number;
@@ -29,8 +31,31 @@ function FavoritesScreenContent() {
   const { location } = useLocation();
   const router = useRouter();
   const [favorites, setFavorites] = useState<FacilityWithDistance[]>([]);
+  const [runCounts, setRunCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  const fetchRunCounts = async () => {
+    try {
+      const now = new Date().toISOString();
+      const { data, error } = await supabase
+        .from('runs')
+        .select('facility_id')
+        .gte('start_time', now)
+        .neq('status', 'cancelled');
+
+      if (error) throw error;
+      const counts: Record<string, number> = {};
+      (data || []).forEach((r: { facility_id?: string }) => {
+        if (r.facility_id) {
+          counts[r.facility_id] = (counts[r.facility_id] || 0) + 1;
+        }
+      });
+      setRunCounts(counts);
+    } catch (error) {
+      console.error('Error fetching run counts:', error);
+    }
+  };
 
   useEffect(() => {
     if (!user) {
@@ -38,6 +63,7 @@ function FavoritesScreenContent() {
       return;
     }
     fetchFavorites();
+    fetchRunCounts();
 
     // Subscribe to real-time changes
     const subscription = supabase
@@ -65,9 +91,9 @@ function FavoritesScreenContent() {
     if (!user) return;
     try {
       const data = await getFavoriteFacilities(user.id);
-      
+
       // Calculate distances if location is available
-      const withDistances = data.map((fav) => {
+      const withDistances: FacilityWithDistance[] = data.map((fav) => {
         if (location && fav.facility) {
           const distance = calculateDistance(
             location.coords.latitude,
@@ -77,7 +103,7 @@ function FavoritesScreenContent() {
           );
           return { ...fav, distance };
         }
-        return fav;
+        return { ...fav, distance: undefined };
       });
 
       // Sort by distance if available
@@ -103,71 +129,79 @@ function FavoritesScreenContent() {
   const onRefresh = () => {
     setRefreshing(true);
     fetchFavorites();
+    fetchRunCounts();
   };
 
   const handleRemoveFavorite = async (facilityId: string) => {
     if (!user) return;
-    try {
-      await removeFromFavorites(user.id, facilityId);
-      setFavorites(favorites.filter((fav) => fav.facility_id !== facilityId));
-    } catch (error) {
-      console.error('Error removing favorite:', error);
-      Alert.alert('Error', 'Failed to remove favorite');
-    }
+    Alert.alert(
+      'Remove from favorites?',
+      'This facility will be removed from your favorites. You can add it back anytime.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await removeFromFavorites(user.id, facilityId);
+              setFavorites((prev) => prev.filter((fav) => fav.facility_id !== facilityId));
+            } catch (error) {
+              console.error('Error removing favorite:', error);
+              Alert.alert('Error', 'Failed to remove favorite');
+            }
+          },
+        },
+      ]
+    );
   };
 
   const renderFacility = ({ item }: { item: FacilityWithDistance }) => {
     const facility = item.facility;
     if (!facility) return null;
 
+    const enrichedFacility = {
+      ...facility,
+      distance: item.distance,
+      upcoming_runs_count: runCounts[facility.id] ?? 0,
+      is_open: isFacilityOpen(facility),
+    };
+
     return (
-      <TouchableOpacity
-        style={styles.facilityCard}
-        onPress={() => router.push(`/facility/${facility.id}`)}
-      >
-        {facility.image_url ? (
-          <Image
-            source={{ uri: facility.image_url }}
-            style={styles.facilityImage}
-            contentFit="cover"
-            transition={200}
-          />
-        ) : (
-          <View style={styles.facilityImagePlaceholder}>
-            <Ionicons name="image-outline" size={30} color="rgba(255,255,255,0.3)" />
-          </View>
-        )}
-        <View style={styles.facilityInfo}>
-          <View style={styles.facilityHeader}>
-            <Text style={styles.facilityName}>{facility.name}</Text>
-            <TouchableOpacity
-              onPress={() => handleRemoveFavorite(facility.id)}
-              style={styles.unfavoriteBtn}
-            >
-              <Ionicons name="heart" size={20} color="#FF3B30" />
-            </TouchableOpacity>
-          </View>
-          <Text style={styles.facilitySport}>{facility.sport_type}</Text>
-          {facility.address && (
-            <Text style={styles.facilityAddress}>{facility.address}</Text>
-          )}
-          {item.distance !== undefined && (
-            <View style={styles.distanceContainer}>
-              <Ionicons name="location-outline" size={14} color="#5ac8fa" />
-              <Text style={styles.distanceText}>
-                {formatDistance(item.distance)}
-              </Text>
-            </View>
-          )}
-        </View>
-      </TouchableOpacity>
+      <View style={styles.cardWrapper}>
+        <FacilityCard
+          facility={enrichedFacility}
+          variant="list"
+          onPress={() => router.push(`/facility/${facility.id}`)}
+          showUnfavorite
+          onUnfavorite={() => handleRemoveFavorite(facility.id)}
+        />
+        <TouchableOpacity
+          style={styles.removeBtn}
+          onPress={() => handleRemoveFavorite(facility.id)}
+        >
+          <Ionicons name="heart-dislike-outline" size={16} color="rgba(255,59,48,0.9)" />
+          <Text style={styles.removeBtnText}>Remove from favorites</Text>
+        </TouchableOpacity>
+      </View>
     );
   };
 
   if (loading) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator size="large" color="#007AFF" />
+      <View style={styles.container}>
+        <View style={styles.topBar}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+            <Ionicons name="arrow-back" size={22} color="#fff" />
+          </TouchableOpacity>
+          <Text style={styles.topTitle}>Favorites</Text>
+          <View style={{ width: 40 }} />
+        </View>
+        <View style={{ padding: 16 }}>
+          <FacilityCardSkeleton />
+          <FacilityCardSkeleton />
+          <FacilityCardSkeleton />
+        </View>
       </View>
     );
   }
@@ -210,13 +244,13 @@ function FavoritesScreenContent() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
         ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Ionicons name="heart-outline" size={64} color="rgba(255,255,255,0.3)" />
-            <Text style={styles.emptyText}>No favorite facilities yet</Text>
-            <Text style={styles.emptySubtext}>
-              Tap the heart icon on any facility to add it to favorites
-            </Text>
-          </View>
+          <EmptyState
+            icon="heart-outline"
+            iconColor="rgba(255,59,48,0.5)"
+            title="No favorites yet"
+            subtitle="Tap the heart icon on any facility to save it here for quick access."
+            action={{ label: 'Browse Facilities', icon: 'compass-outline', onPress: () => router.push('/browse-facilities') }}
+          />
         }
       />
     </View>
@@ -234,13 +268,13 @@ export default function FavoritesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0b1220',
+    backgroundColor: '#0a1a10',
   },
   loading: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#0b1220',
+    backgroundColor: '#0a1a10',
   },
   topBar: {
     paddingTop: 54,
@@ -272,6 +306,23 @@ const styles = StyleSheet.create({
     fontSize: 16,
     textAlign: 'center',
   },
+  cardWrapper: {
+    marginBottom: 16,
+  },
+  removeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    marginTop: -4,
+    marginHorizontal: 4,
+  },
+  removeBtnText: {
+    color: 'rgba(255,59,48,0.9)',
+    fontSize: 13,
+    fontWeight: '600',
+  },
   listContainer: {
     padding: 16,
   },
@@ -292,69 +343,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginTop: 8,
     textAlign: 'center',
-  },
-  facilityCard: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: 14,
-    marginBottom: 12,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-  },
-  facilityImage: {
-    width: 100,
-    height: 100,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-  },
-  facilityImagePlaceholder: {
-    width: 100,
-    height: 100,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  facilityInfo: {
-    flex: 1,
-    padding: 12,
-    justifyContent: 'space-between',
-  },
-  facilityHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  facilityName: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '800',
-    flex: 1,
-    marginRight: 8,
-  },
-  unfavoriteBtn: {
-    padding: 4,
-  },
-  facilitySport: {
-    color: '#34C759',
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 4,
-    textTransform: 'capitalize',
-  },
-  facilityAddress: {
-    color: 'rgba(255,255,255,0.6)',
-    fontSize: 12,
-    marginTop: 4,
-  },
-  distanceContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 6,
-    gap: 4,
-  },
-  distanceText: {
-    color: '#5ac8fa',
-    fontSize: 12,
-    fontWeight: '600',
   },
 });

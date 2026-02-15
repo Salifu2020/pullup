@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { supabase } from '../../src/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { RunTemplate } from '../../src/types';
 import { getRunTemplates, deleteRunTemplate, generateRunsFromTemplates, cancelTemplateSeries } from '../../src/services/runTemplates';
 import { mediumHaptic, successHaptic } from '../../src/utils/haptics';
@@ -162,7 +163,7 @@ export default function TemplatesScreen() {
   if (loading) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color="#007AFF" />
+        <ActivityIndicator size="large" color="#34C759" />
       </View>
     );
   }
@@ -170,13 +171,7 @@ export default function TemplatesScreen() {
   if (!isAdmin) {
     return (
       <View style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Run Templates</Text>
-          <View style={{ width: 40 }} />
-        </View>
+        <ScreenHeader title="Run Templates" />
         <View style={styles.center}>
           <Text style={styles.notAllowed}>Admin access required.</Text>
         </View>
@@ -186,18 +181,10 @@ export default function TemplatesScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Run Templates</Text>
-        <TouchableOpacity
-          onPress={() => router.push('/admin/add-template')}
-          style={styles.addButton}
-        >
-          <Ionicons name="add" size={24} color="#fff" />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title="Run Templates"
+        actions={[{ icon: 'add', onPress: () => router.push('/admin/add-template') }]}
+      />
 
       <ScrollView
         style={styles.content}
@@ -294,7 +281,7 @@ export default function TemplatesScreen() {
                   style={styles.actionButton}
                   onPress={() => router.push({ pathname: '/admin/add-template', params: { templateId: template.id } })}
                 >
-                  <Ionicons name="pencil" size={18} color="#007AFF" />
+                  <Ionicons name="pencil" size={18} color="#34C759" />
                   <Text style={styles.actionButtonText}>Edit</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -323,37 +310,13 @@ export default function TemplatesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0b1220',
+    backgroundColor: '#0a1a10',
   },
   loading: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#0b1220',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 54,
-    paddingBottom: 12,
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.08)',
-  },
-  backButton: {
-    padding: 8,
-    width: 40,
-  },
-  headerTitle: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  addButton: {
-    padding: 8,
-    width: 40,
-    alignItems: 'flex-end',
+    backgroundColor: '#0a1a10',
   },
   content: {
     flex: 1,
@@ -362,7 +325,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     margin: 16,
     padding: 16,
     borderRadius: 12,
@@ -392,7 +355,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   createButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 12,
@@ -494,7 +457,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   actionButtonText: {
-    color: '#007AFF',
+    color: '#34C759',
     fontSize: 14,
     fontWeight: '600',
   },

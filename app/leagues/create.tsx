@@ -14,9 +14,11 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { createLeague, CreateLeagueInput } from '../../src/services/leagues';
 import { mediumHaptic, successHaptic } from '../../src/utils/haptics';
+import { Colors, FontSize, FontWeight } from '../../src/styles/typography';
 
 const SPORT_TYPES = [
   'Basketball',
@@ -102,13 +104,7 @@ export default function CreateLeagueScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="close" size={24} color="#000" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Create League</Text>
-        <View style={{ width: 32 }} />
-      </View>
+      <ScreenHeader title="Create League" closeIcon />
 
       <ScrollView style={styles.content} keyboardShouldPersistTaps="handled">
         {/* Basic Info */}
@@ -120,7 +116,7 @@ export default function CreateLeagueScreen() {
             <TextInput
               style={styles.input}
               placeholder="e.g., Downtown Basketball League"
-              placeholderTextColor="#999"
+              placeholderTextColor={Colors.textMuted}
               value={name}
               onChangeText={setName}
               maxLength={100}
@@ -132,7 +128,7 @@ export default function CreateLeagueScreen() {
             <TextInput
               style={[styles.input, styles.textArea]}
               placeholder="Describe your league..."
-              placeholderTextColor="#999"
+              placeholderTextColor={Colors.textMuted}
               value={description}
               onChangeText={setDescription}
               multiline
@@ -174,7 +170,7 @@ export default function CreateLeagueScreen() {
             <TextInput
               style={styles.input}
               placeholder="e.g., Spring 2026"
-              placeholderTextColor="#999"
+              placeholderTextColor={Colors.textMuted}
               value={seasonName}
               onChangeText={setSeasonName}
               maxLength={50}
@@ -196,7 +192,8 @@ export default function CreateLeagueScreen() {
             <Switch
               value={isPrivate}
               onValueChange={setIsPrivate}
-              trackColor={{ false: '#e0e0e0', true: '#007AFF' }}
+              trackColor={{ false: 'rgba(255,255,255,0.12)', true: Colors.accent }}
+              thumbColor="#fff"
             />
           </View>
 
@@ -205,7 +202,7 @@ export default function CreateLeagueScreen() {
             <TextInput
               style={styles.input}
               placeholder="50"
-              placeholderTextColor="#999"
+              placeholderTextColor={Colors.textMuted}
               value={maxMembers}
               onChangeText={setMaxMembers}
               keyboardType="number-pad"
@@ -223,7 +220,7 @@ export default function CreateLeagueScreen() {
           <Ionicons
             name={showAdvanced ? 'chevron-up' : 'chevron-down'}
             size={20}
-            color="#007AFF"
+            color={Colors.accent}
           />
         </TouchableOpacity>
 
@@ -284,7 +281,7 @@ export default function CreateLeagueScreen() {
       {/* Create Button */}
       <View style={styles.footer}>
         <TouchableOpacity
-          style={[styles.createButton, creating && styles.createButtonDisabled]}
+          style={[styles.createBtn, creating && styles.createBtnDisabled]}
           onPress={handleCreate}
           disabled={creating}
         >
@@ -293,7 +290,7 @@ export default function CreateLeagueScreen() {
           ) : (
             <>
               <Ionicons name="trophy" size={20} color="#fff" />
-              <Text style={styles.createButtonText}>Create League</Text>
+              <Text style={styles.createBtnText}>Create League</Text>
             </>
           )}
         </TouchableOpacity>
@@ -305,25 +302,7 @@ export default function CreateLeagueScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 60,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  backButton: {
-    padding: 4,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#000',
+    backgroundColor: Colors.bg,
   },
   content: {
     flex: 1,
@@ -331,17 +310,18 @@ const styles = StyleSheet.create({
   section: {
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    borderBottomColor: Colors.border,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#000',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
     marginBottom: 16,
   },
   sectionHint: {
-    fontSize: 13,
-    color: '#666',
+    fontSize: FontSize.bodySmall,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
     marginBottom: 16,
     lineHeight: 18,
   },
@@ -349,20 +329,21 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#333',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.bold,
+    color: Colors.textSecondary,
     marginBottom: 8,
   },
   input: {
-    backgroundColor: '#f8f8f8',
-    borderRadius: 12,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 16,
-    color: '#000',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textPrimary,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: Colors.border,
   },
   textArea: {
     minHeight: 80,
@@ -377,21 +358,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 20,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: Colors.bgCard,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: Colors.borderLight,
   },
   sportChipActive: {
-    backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
+    backgroundColor: Colors.accent,
+    borderColor: Colors.accent,
   },
   sportChipText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#666',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textSecondary,
   },
   sportChipTextActive: {
     color: '#fff',
+    fontWeight: FontWeight.bold,
   },
   settingRow: {
     flexDirection: 'row',
@@ -399,20 +381,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: Colors.border,
     marginBottom: 16,
   },
   settingInfo: {
     flex: 1,
   },
   settingLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#000',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
   },
   settingHint: {
-    fontSize: 13,
-    color: '#999',
+    fontSize: FontSize.bodySmall,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
     marginTop: 2,
   },
   advancedToggle: {
@@ -420,12 +403,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: 16,
-    backgroundColor: '#f8f8f8',
+    backgroundColor: Colors.bgCard,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
   },
   advancedToggleText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#007AFF',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.accent,
   },
   pointsGrid: {
     flexDirection: 'row',
@@ -436,44 +421,44 @@ const styles = StyleSheet.create({
     width: '47%',
   },
   pointsLabel: {
-    fontSize: 13,
-    color: '#666',
+    fontSize: FontSize.bodySmall,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
     marginBottom: 6,
   },
   pointsField: {
-    backgroundColor: '#f8f8f8',
-    borderRadius: 10,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#007AFF',
+    fontSize: FontSize.sectionHeader,
+    fontWeight: FontWeight.bold,
+    color: Colors.accent,
     textAlign: 'center',
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: Colors.border,
   },
   footer: {
     padding: 16,
     paddingBottom: 34,
     borderTopWidth: 1,
-    borderTopColor: '#eee',
-    backgroundColor: '#fff',
+    borderTopColor: Colors.border,
   },
-  createButton: {
+  createBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#007AFF',
+    backgroundColor: Colors.accent,
     paddingVertical: 16,
-    borderRadius: 14,
+    borderRadius: 16,
   },
-  createButtonDisabled: {
+  createBtnDisabled: {
     opacity: 0.6,
   },
-  createButtonText: {
+  createBtnText: {
     color: '#fff',
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: FontSize.sectionHeader,
+    fontWeight: FontWeight.bold,
   },
 });

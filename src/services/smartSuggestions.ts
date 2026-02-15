@@ -396,7 +396,7 @@ export function getSuggestionBadge(suggestion: RunSuggestion): { icon: string; t
     return {
       icon: 'people',
       text: suggestion.friendsGoing.length === 1 ? '1 friend going' : `${suggestion.friendsGoing.length} friends going`,
-      color: '#007AFF',
+      color: '#34C759',
     };
   }
 

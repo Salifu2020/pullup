@@ -94,9 +94,15 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         return;
       }
 
-      // Navigate based on notification type
+      // Deep-link based on notification data
       if (data?.runId && typeof data.runId === 'string') {
         router.push({ pathname: '/run-details', params: { runId: data.runId } });
+      } else if (data?.facilityId && typeof data.facilityId === 'string') {
+        router.push({ pathname: '/facility/[facilityId]', params: { facilityId: data.facilityId } });
+      } else if (data?.conversationId && typeof data.conversationId === 'string') {
+        router.push({ pathname: '/messages/[conversationId]', params: { conversationId: data.conversationId } });
+      } else if (data?.screen && typeof data.screen === 'string') {
+        router.push(data.screen as any);
       }
     });
 

@@ -13,11 +13,16 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/contexts/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '../src/components/ScreenHeader';
 import { getUserRunHistory, RunHistoryItem, formatHour } from '../src/services/userStatistics';
 import { getRunStatus, getRunStatusInfo } from '../src/utils/runStatus';
 import { supabase } from '../src/services/supabase';
 import { shareRun } from '../src/utils/shareRun';
 import { WeatherBadge } from '../src/components/WeatherBadge';
+import { EmptyState } from '../src/components/EmptyState';
+import { AnimatedPressable } from '../src/components/AnimatedPressable';
+import { AnimatedListItem } from '../src/components/AnimatedList';
+import { RunCardSkeleton } from '../src/components/SkeletonLoader';
 
 type FilterType = 'all' | 'upcoming' | 'past' | 'completed' | 'cancelled';
 
@@ -102,7 +107,7 @@ export default function RunHistoryScreen() {
     });
   };
 
-  const renderRunItem = ({ item }: { item: RunHistoryItem }) => {
+  const renderRunItem = ({ item, index }: { item: RunHistoryItem; index: number }) => {
     const status = getRunStatus(item);
     const statusInfo = getRunStatusInfo(status);
     const playerCount = item.participants?.length || 0;
@@ -110,7 +115,8 @@ export default function RunHistoryScreen() {
     const facilityName = item.facility?.name || 'Unknown Facility';
 
     return (
-      <TouchableOpacity
+      <AnimatedListItem index={index}>
+      <AnimatedPressable
         style={styles.runCard}
         onPress={() => router.push({ pathname: '/run-details', params: { runId: item.id } })}
       >
@@ -141,7 +147,7 @@ export default function RunHistoryScreen() {
             }}
             style={styles.shareButton}
           >
-            <Ionicons name="share-outline" size={18} color="#007AFF" />
+            <Ionicons name="share-outline" size={18} color="#34C759" />
           </TouchableOpacity>
           {item.facility?.image_url && (
             <Image
@@ -190,7 +196,8 @@ export default function RunHistoryScreen() {
             </View>
           )}
         </View>
-      </TouchableOpacity>
+      </AnimatedPressable>
+      </AnimatedListItem>
     );
   };
 
@@ -200,21 +207,22 @@ export default function RunHistoryScreen() {
 
   if (loading && !refreshing) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
+      <View style={styles.container}>
+        <ScreenHeader title="Run History" />
+        <View style={{ padding: 16 }}>
+          <RunCardSkeleton />
+          <RunCardSkeleton />
+          <RunCardSkeleton />
+          <RunCardSkeleton />
+          <RunCardSkeleton />
+        </View>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Run History</Text>
-        <View style={{ width: 40 }} />
-      </View>
+      <ScreenHeader title="Run History" />
 
       <View style={styles.filtersContainer}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filtersScroll}>
@@ -271,13 +279,16 @@ export default function RunHistoryScreen() {
         contentContainerStyle={styles.listContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
         ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Ionicons name="calendar-outline" size={64} color="rgba(255,255,255,0.3)" />
-            <Text style={styles.emptyText}>No runs found</Text>
-            <Text style={styles.emptySubtext}>
-              {filter !== 'all' ? `No ${filter} runs` : 'Start joining runs to see your history'}
-            </Text>
-          </View>
+          <EmptyState
+            icon="time-outline"
+            title={filter !== 'all' ? `No ${filter} runs` : 'No run history yet'}
+            subtitle={
+              filter !== 'all'
+                ? `You don't have any ${filter} runs. Try changing your filter.`
+                : 'Your run history will appear here once you start joining games. Get out there!'
+            }
+            action={filter === 'all' ? { label: 'Find a Run', icon: 'search-outline', onPress: () => router.push('/(tabs)') } : undefined}
+          />
         }
       />
     </View>
@@ -287,32 +298,13 @@ export default function RunHistoryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0b1220',
+    backgroundColor: '#0a1a10',
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#0b1220',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 54,
-    paddingBottom: 12,
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.08)',
-  },
-  backButton: {
-    padding: 8,
-    width: 40,
-  },
-  headerTitle: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '700',
+    backgroundColor: '#0a1a10',
   },
   filtersContainer: {
     borderBottomWidth: 1,
@@ -332,8 +324,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.2)',
   },
   filterChipActive: {
-    backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
+    backgroundColor: '#34C759',
+    borderColor: '#34C759',
   },
   filterChipText: {
     color: 'rgba(255,255,255,0.7)',

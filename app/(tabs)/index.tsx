@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import {
   View,
   StyleSheet,
@@ -12,23 +12,28 @@ import {
   ScrollView,
   Animated,
 } from 'react-native';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { LocationProvider, useLocation } from '../../src/contexts/LocationContext';
 import { useNotificationCenter } from '../../src/contexts/NotificationCenterContext';
-import { Facility } from '../../src/types';
+import { Facility, Run } from '../../src/types';
 import { supabase } from '../../src/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
 import { calculateDistance } from '../../src/utils/distance';
 import { formatDistance } from '../../src/utils/formatDistance';
-import { FacilityCardSkeleton } from '../../src/components/SkeletonLoader';
+import { HomeScreenSkeleton } from '../../src/components/SkeletonLoader';
 import { ErrorView } from '../../src/components/ErrorView';
-import { mediumHaptic } from '../../src/utils/haptics';
+import { AnimatedListItem } from '../../src/components/AnimatedList';
+import { mediumHaptic, successHaptic } from '../../src/utils/haptics';
 import { ScrollToTopButton } from '../../src/components/ScrollToTopButton';
 import { SmartSuggestions } from '../../src/components/SmartSuggestions';
+import { RunsNearYou } from '../../src/components/RunsNearYou';
 import { openDirections } from '../../src/utils/directions';
+import { isFacilityOpen } from '../../src/services/facilities';
+import { FacilityCard } from '../../src/components/FacilityCard';
+import { cacheFacilities, getCachedFacilities } from '../../src/services/offlineCache';
+import { T, Colors, FontSize, FontWeight } from '../../src/styles/typography';
 
 type SortOption = 'name' | 'distance';
 
@@ -36,374 +41,189 @@ interface FacilityWithDistance extends Facility {
   distance?: number;
   upcoming_runs_count?: number;
   next_run_time?: string;
+  is_open?: boolean;
 }
 
-// Separate component for facility card to use hooks
-function FacilityCard({ item, router }: { item: FacilityWithDistance; router: any }) {
-  const scaleAnim = useRef(new Animated.Value(1)).current;
+interface QuickJoinRun extends Run {
+  facility?: Facility;
+  participant_count?: number;
+  distance?: number;
+}
 
-  const getTimingBadge = (
-    startTimeISO: string
-  ): { label: 'Live now' | 'Starting soon'; variant: 'live' | 'soon' } | null => {
-    const start = new Date(startTimeISO).getTime();
-    if (Number.isNaN(start)) return null;
-    const now = Date.now();
+// ── Greeting helper ────────────────────────────────────────────
+function getGreeting(): string {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
 
-    const minutesUntil = (start - now) / (1000 * 60);
-    // "Live now" window: from 15 minutes before start up to 90 minutes after start
-    if (minutesUntil <= 15 && minutesUntil >= -90) {
-      return { label: 'Live now', variant: 'live' };
-    }
-    // "Starting soon" window: within the next 60 minutes
-    if (minutesUntil > 15 && minutesUntil <= 60) {
-      return { label: 'Starting soon', variant: 'soon' };
-    }
-    return null;
-  };
+function getGreetingEmoji(): string {
+  const h = new Date().getHours();
+  if (h < 6) return '🌙';
+  if (h < 12) return '☀️';
+  if (h < 17) return '⛅';
+  if (h < 20) return '🌇';
+  return '🌙';
+}
 
-  const formatNextRun = (startTimeISO: string) => {
-    const d = new Date(startTimeISO);
-    const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const startOfTomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+// ── Quick Join Card ────────────────────────────────────────────
+function QuickJoinCard({ run, router }: { run: QuickJoinRun; router: any }) {
+  const start = new Date(run.start_time);
+  const now = new Date();
+  const diffMin = Math.round((start.getTime() - now.getTime()) / 60000);
+  const isLive = diffMin <= 15 && diffMin >= -90;
 
-    const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-    const isToday = d >= startOfToday && d < startOfTomorrow;
-    const isTomorrow = d >= startOfTomorrow && d < new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
+  const timeLabel = isLive
+    ? 'Happening now'
+    : diffMin > 0 && diffMin <= 60
+    ? `Starts in ${diffMin}m`
+    : start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
-    if (isToday) return `Today ${time}`;
-    if (isTomorrow) return `Tomorrow ${time}`;
-
-    const date = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    return `${date} ${time}`;
-  };
-
-  const timingBadge = item.next_run_time ? getTimingBadge(item.next_run_time) : null;
-
-  const handlePressIn = () => {
-    Animated.spring(scaleAnim, {
-      toValue: 0.97,
-      useNativeDriver: true,
-      tension: 300,
-      friction: 10,
-    }).start();
-    mediumHaptic();
-  };
-
-  const handlePressOut = () => {
-    Animated.spring(scaleAnim, {
-      toValue: 1,
-      useNativeDriver: true,
-      tension: 300,
-      friction: 10,
-    }).start();
-  };
+  const spotsLeft = run.max_players - (run.participant_count || 0);
 
   return (
-    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-      <TouchableOpacity
-        style={styles.card}
-        activeOpacity={0.9}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        onPress={() => router.push({ pathname: '/facility/[facilityId]', params: { facilityId: item.id } })}
-        onLongPress={async () => {
-          const ok = await openDirections({
-            latitude: item.latitude,
-            longitude: item.longitude,
-            address: item.address,
-            label: item.name,
-          });
-          if (!ok) Alert.alert('Error', 'Could not open directions');
-        }}
+    <TouchableOpacity
+      style={styles.quickJoinCard}
+      activeOpacity={0.85}
+      onPress={() => router.push({ pathname: '/run-details', params: { runId: run.id } })}
+    >
+      <LinearGradient
+        colors={isLive ? ['rgba(255,59,48,0.15)', 'rgba(255,59,48,0.05)'] : ['rgba(52,199,89,0.15)', 'rgba(52,199,89,0.05)']}
+        style={styles.quickJoinGradient}
       >
-        <View style={styles.imageContainer}>
-          {item.image_url ? (
-            <Image 
-              source={{ uri: item.image_url }} 
-              style={styles.cardImage}
-              contentFit="cover"
-              cachePolicy="memory-disk"
-              transition={200}
-              placeholder={{ blurhash: 'LGF5]+Yk^6#M@-5c,1J5@[or[Q6.' }}
-              recyclingKey={item.id}
-              onError={(error) => {
-                console.error('Image load error for facility:', item.name, 'URL:', item.image_url, 'Error:', error);
-              }}
-              onLoad={() => {
-                console.log('Image loaded successfully for facility:', item.name);
-              }}
-            />
-          ) : (
-            <View style={styles.cardImagePlaceholder}>
-              <Ionicons name="image-outline" size={32} color="rgba(255,255,255,0.3)" />
-            </View>
-          )}
-          {/* Gradient overlay */}
-          <LinearGradient
-            colors={['transparent', 'rgba(11,18,32,0.7)']}
-            style={styles.imageGradient}
-          />
-          {/* Sport badge */}
-          {typeof item.sport_type === 'string' && item.sport_type.trim().length > 0 ? (
-            <View style={styles.sportBadge}>
-              <Text style={styles.sportBadgeText}>{item.sport_type}</Text>
-            </View>
-          ) : null}
-          {/* Rating badge */}
-          {item.average_rating && typeof item.average_rating === 'number' && item.average_rating > 0 ? (
-            <View style={styles.ratingBadge}>
-              <Ionicons name="star" size={10} color="#FFD700" />
-              <Text style={styles.ratingText}>{item.average_rating.toFixed(1)}</Text>
-            </View>
-          ) : null}
-          {/* Timing badge */}
-          {timingBadge ? (
-            <View
-              style={[
-                styles.timingBadge,
-                timingBadge.variant === 'live' ? styles.timingBadgeLive : styles.timingBadgeSoon,
-              ]}
-            >
-              <View style={styles.timingDot} />
-              <Text style={styles.timingBadgeText}>{timingBadge.label}</Text>
-            </View>
-          ) : null}
-        </View>
-        <View style={styles.cardContent}>
-          <Text style={styles.facility} numberOfLines={1}>{item.name && typeof item.name === 'string' ? item.name : 'Unnamed Facility'}</Text>
-          <View style={styles.cardMetaRow}>
-            {item.distance !== undefined && item.distance !== null && !isNaN(item.distance) ? (
-              <View style={styles.distanceBadge}>
-                <Ionicons name="location" size={10} color="#5ac8fa" />
-                <Text style={styles.distanceText}>{formatDistance(item.distance)}</Text>
-              </View>
-            ) : (
-              <View />
+        <View style={styles.quickJoinLeft}>
+          <View style={[styles.quickJoinDot, isLive && styles.quickJoinDotLive]} />
+          <View style={styles.quickJoinInfo}>
+            <Text style={styles.quickJoinTime}>{timeLabel}</Text>
+            <Text style={styles.quickJoinFacility} numberOfLines={1}>
+              {run.facility?.name || 'Unknown Facility'} · {run.format}
+            </Text>
+            {run.distance !== undefined && (
+              <Text style={styles.quickJoinDistance}>{formatDistance(run.distance)} away</Text>
             )}
-
-            <TouchableOpacity
-              style={styles.directionsButton}
-              activeOpacity={0.85}
-              onPress={async () => {
-                const ok = await openDirections({
-                  latitude: item.latitude,
-                  longitude: item.longitude,
-                  address: item.address,
-                  label: item.name,
-                });
-                if (!ok) Alert.alert('Error', 'Could not open directions');
-              }}
-            >
-              <Ionicons name="navigate-outline" size={14} color="rgba(255,255,255,0.85)" />
-              <Text style={styles.directionsButtonText}>Directions</Text>
-            </TouchableOpacity>
-
-            <View style={styles.viewRunsHint}>
-              <Text style={styles.viewRunsText}>View runs</Text>
-              {typeof item.upcoming_runs_count === 'number' ? (
-                <View
-                  style={[
-                    styles.runCountBadge,
-                    item.upcoming_runs_count > 0 ? styles.runCountBadgeActive : styles.runCountBadgeEmpty,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.runCountText,
-                      item.upcoming_runs_count > 0 ? styles.runCountTextActive : styles.runCountTextEmpty,
-                    ]}
-                  >
-                    {item.upcoming_runs_count.toString()}
-                  </Text>
-                </View>
-              ) : null}
-              <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.7)" />
-            </View>
           </View>
-
-          {item.next_run_time ? (
-            <View style={styles.nextRunRow}>
-              <Ionicons name="time-outline" size={12} color="rgba(255,255,255,0.7)" />
-              <Text style={styles.nextRunText}>{`Next run: ${formatNextRun(item.next_run_time)}`}</Text>
-            </View>
-          ) : null}
         </View>
-      </TouchableOpacity>
-    </Animated.View>
+        <View style={styles.quickJoinRight}>
+          <Text style={styles.quickJoinSpots}>{spotsLeft > 0 ? `${spotsLeft} spots` : 'Full'}</Text>
+          <View style={[styles.quickJoinBtn, spotsLeft <= 0 && styles.quickJoinBtnFull]}>
+            <Text style={styles.quickJoinBtnText}>{spotsLeft > 0 ? 'Join' : 'View'}</Text>
+            <Ionicons name="arrow-forward" size={14} color="#fff" />
+          </View>
+        </View>
+      </LinearGradient>
+    </TouchableOpacity>
   );
 }
 
+// ── Main Home Screen ───────────────────────────────────────────
 function HomeScreenContent() {
   const { user } = useAuth();
   const { location } = useLocation();
-  const { unreadCount } = useNotificationCenter();
+  const { unreadCount, openSheet: openNotifications } = useNotificationCenter();
   const router = useRouter();
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [runCountsByFacilityId, setRunCountsByFacilityId] = useState<Record<string, number>>({});
   const [nextRunByFacilityId, setNextRunByFacilityId] = useState<Record<string, string>>({});
+  const [quickJoinRun, setQuickJoinRun] = useState<QuickJoinRun | null>(null);
+  const [userName, setUserName] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [adminCheckLoading, setAdminCheckLoading] = useState(true);
   const [sortBy, setSortBy] = useState<SortOption>('distance');
   const [selectedSportTypes, setSelectedSportTypes] = useState<Set<string>>(new Set());
-  const [userAvatar, setUserAvatar] = useState<string | null>(null);
+  const [openNowFilter, setOpenNowFilter] = useState(false);
   const listRef = useRef<FlatList<FacilityWithDistance> | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
 
   useEffect(() => {
-    if (!user) {
-      setIsAdmin(false);
-      setAdminCheckLoading(false);
-      setUserAvatar(null);
-      return;
-    }
-    
+    if (!user) return;
     let isMounted = true;
-    
     fetchFacilities();
-    checkAdmin();
-    fetchUserProfile();
+    fetchUserName();
+    fetchQuickJoin();
 
     const facilitiesSubscription = supabase
       .channel('facilities_changes')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'facilities',
-        },
-        () => {
-          if (isMounted) {
-            fetchFacilities();
-          }
-        }
-      )
-      .subscribe();
-
-    const userProfileSubscription = supabase
-      .channel('user_profile_changes')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'users',
-          filter: `id=eq.${user.id}`,
-        },
-        () => {
-          if (isMounted) {
-            fetchUserProfile();
-          }
-        }
-      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'facilities' }, () => {
+        if (isMounted) fetchFacilities();
+      })
       .subscribe();
 
     return () => {
       isMounted = false;
       facilitiesSubscription.unsubscribe();
-      userProfileSubscription.unsubscribe();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
-  const fetchUserProfile = async () => {
+  const fetchUserName = async () => {
     if (!user) return;
-    
     try {
-      const { data, error } = await supabase
-        .from('users')
-        .select('avatar_url')
-        .eq('id', user.id)
-        .single();
-      
-      if (error) throw error;
-      setUserAvatar(data?.avatar_url || null);
-    } catch (error) {
-      console.error('Error fetching user profile:', error);
-    }
+      const { data } = await supabase.from('users').select('name').eq('id', user.id).single();
+      if (data?.name) setUserName(data.name);
+    } catch {}
   };
 
-  const checkAdmin = async () => {
-    if (!user) {
-      setIsAdmin(false);
-      setAdminCheckLoading(false);
-      return;
-    }
-    
+  const fetchQuickJoin = async () => {
+    if (!user) return;
     try {
-      setAdminCheckLoading(true);
+      const now = new Date().toISOString();
+      const twoHoursFromNow = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
       const { data, error } = await supabase
-        .from('admins')
-        .select('user_id')
-        .eq('user_id', user.id)
-        .maybeSingle();
-      
-      if (error) {
-        console.error('Admin check error:', error);
-        throw error;
+        .from('runs')
+        .select('*, facility:facilities(*), participants:run_participants(id, user_id)')
+        .gte('start_time', new Date(Date.now() - 90 * 60 * 1000).toISOString())
+        .lte('start_time', twoHoursFromNow)
+        .neq('status', 'cancelled')
+        .order('start_time', { ascending: true })
+        .limit(5);
+
+      if (error || !data || data.length === 0) { setQuickJoinRun(null); return; }
+
+      // Find the best run: prefer live, then soonest with spots
+      let best: QuickJoinRun | null = null;
+      for (const r of data) {
+        const participantCount = Array.isArray(r.participants) ? r.participants.length : 0;
+        const alreadyJoined = Array.isArray(r.participants) && r.participants.some((p: any) => p.user_id === user.id);
+        if (alreadyJoined) continue;
+        const spotsLeft = r.max_players - participantCount;
+        if (spotsLeft <= 0) continue;
+
+        let dist: number | undefined;
+        if (location && r.facility) {
+          dist = calculateDistance(location.coords.latitude, location.coords.longitude, r.facility.latitude, r.facility.longitude);
+        }
+
+        const run: QuickJoinRun = { ...r, participant_count: participantCount, distance: dist };
+        if (!best) { best = run; continue; }
+        // Prefer live runs
+        const bestDiff = new Date(best.start_time).getTime() - Date.now();
+        const thisDiff = new Date(run.start_time).getTime() - Date.now();
+        if (thisDiff < bestDiff) best = run;
       }
-      
-      const isAdminUser = !!data;
-      // Use functional update to ensure we're using the latest state
-      setIsAdmin((prev) => {
-        console.log('Setting isAdmin:', { prev, new: isAdminUser, userId: user.id });
-        return isAdminUser;
-      });
-      setAdminCheckLoading((prev) => {
-        console.log('Setting adminCheckLoading to false, was:', prev);
-        return false;
-      });
-      
-      if (!isAdminUser) {
-        console.log('User is not an admin. To become admin, run this SQL in Supabase:');
-        console.log(`INSERT INTO public.admins (user_id) VALUES ('${user.id}');`);
-      }
-    } catch (error) {
-      console.error('Error checking admin:', error);
-      setIsAdmin(false);
-      setAdminCheckLoading(false);
-    }
+      setQuickJoinRun(best);
+    } catch { setQuickJoinRun(null); }
   };
 
   const fetchFacilities = async () => {
     try {
       setError(null);
-      const { data, error } = await supabase
-        .from('facilities')
-        .select('*')
-        .order('name', { ascending: true });
-
+      const { data, error } = await supabase.from('facilities').select('*').order('name', { ascending: true });
       if (error) throw error;
-      console.log(
-        'Fetched facilities:',
-        data?.map((f) => ({ id: f.id, name: f.name, image_url: f.image_url }))
-      );
       const facilitiesData = (data || []) as Facility[];
       setFacilities(facilitiesData);
+      cacheFacilities(facilitiesData).catch(() => {});
 
-      // Fetch lightweight "upcoming runs" counts so users know where to tap to find games.
       try {
         const ids = facilitiesData.map((f) => f.id).filter(Boolean);
-        if (ids.length === 0) {
-          setRunCountsByFacilityId({});
-          setNextRunByFacilityId({});
-        } else {
+        if (ids.length === 0) { setRunCountsByFacilityId({}); setNextRunByFacilityId({}); }
+        else {
           const now = new Date().toISOString();
           const { data: runsData, error: runsError } = await supabase
-            .from('runs')
-            .select('facility_id,start_time')
-            .in('facility_id', ids)
-            .gte('start_time', now)
-            .neq('status', 'cancelled');
-
+            .from('runs').select('facility_id,start_time').in('facility_id', ids).gte('start_time', now).neq('status', 'cancelled');
           if (runsError) throw runsError;
-
           const counts: Record<string, number> = {};
           const next: Record<string, string> = {};
           (runsData || []).forEach((r: any) => {
@@ -412,9 +232,7 @@ function HomeScreenContent() {
             if (typeof fid === 'string') {
               counts[fid] = (counts[fid] || 0) + 1;
               if (typeof start === 'string') {
-                if (!next[fid] || new Date(start).getTime() < new Date(next[fid]).getTime()) {
-                  next[fid] = start;
-                }
+                if (!next[fid] || new Date(start).getTime() < new Date(next[fid]).getTime()) next[fid] = start;
               }
             }
           });
@@ -423,13 +241,16 @@ function HomeScreenContent() {
         }
       } catch (e) {
         console.warn('Failed to fetch upcoming run counts:', e);
-        // Don't block the Home screen if this fails.
         setRunCountsByFacilityId({});
         setNextRunByFacilityId({});
       }
     } catch (error: any) {
       console.error('Error fetching facilities:', error);
-      setError(error.message || 'Failed to load facilities. Please check your connection and try again.');
+      try {
+        const cached = await getCachedFacilities();
+        if (cached && cached.length > 0) { setFacilities(cached); setError(null); }
+        else { setError(error.message || 'Failed to load facilities.'); }
+      } catch { setError(error.message || 'Failed to load facilities.'); }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -439,176 +260,136 @@ function HomeScreenContent() {
   const onRefresh = () => {
     setRefreshing(true);
     fetchFacilities();
+    fetchQuickJoin();
   };
 
-  // Get unique sport types from facilities
   const availableSportTypes = useMemo(() => {
     const sports = new Set<string>();
-    facilities.forEach((f) => {
-      if (f.sport_type) {
-        sports.add(f.sport_type.toLowerCase());
-      }
-    });
+    facilities.forEach((f) => { if (f.sport_type) sports.add(f.sport_type.toLowerCase()); });
     return Array.from(sports).sort();
   }, [facilities]);
 
-  // Calculate distances and create facilities with distance
   const facilitiesWithDistance = useMemo((): FacilityWithDistance[] => {
-    if (!location) {
-      return facilities.map((f) => ({
+    return facilities.map((f) => {
+      const dist = location
+        ? calculateDistance(location.coords.latitude, location.coords.longitude, f.latitude, f.longitude)
+        : undefined;
+      return {
         ...f,
+        distance: dist,
         upcoming_runs_count: runCountsByFacilityId[f.id],
         next_run_time: nextRunByFacilityId[f.id],
-      }));
-    }
-
-    return facilities.map((facility) => {
-      const distance = calculateDistance(
-        location.coords.latitude,
-        location.coords.longitude,
-        facility.latitude,
-        facility.longitude
-      );
-      return {
-        ...facility,
-        distance,
-        upcoming_runs_count: runCountsByFacilityId[facility.id],
-        next_run_time: nextRunByFacilityId[facility.id],
+        is_open: isFacilityOpen(f),
       };
     });
   }, [facilities, location, runCountsByFacilityId, nextRunByFacilityId]);
 
-  // Filter facilities by search query and sport type
   const filtered = useMemo(() => {
     return facilitiesWithDistance.filter((f) => {
-      // Text search filter
       const q = query.trim().toLowerCase();
-      const matchesSearch =
-        !q ||
-        f.name.toLowerCase().includes(q) ||
-        f.sport_type.toLowerCase().includes(q) ||
-        (f.address || '').toLowerCase().includes(q);
-
-      // Sport type filter
-      const matchesSportType =
-        selectedSportTypes.size === 0 ||
-        selectedSportTypes.has(f.sport_type.toLowerCase());
-
-      return matchesSearch && matchesSportType;
+      const matchesSearch = !q || f.name.toLowerCase().includes(q) || f.sport_type.toLowerCase().includes(q) || (f.address || '').toLowerCase().includes(q);
+      const matchesSportType = selectedSportTypes.size === 0 || selectedSportTypes.has(f.sport_type.toLowerCase());
+      const matchesOpenNow = !openNowFilter || f.is_open;
+      return matchesSearch && matchesSportType && matchesOpenNow;
     });
-  }, [facilitiesWithDistance, query, selectedSportTypes]);
+  }, [facilitiesWithDistance, query, selectedSportTypes, openNowFilter]);
 
-  // Sort facilities
   const sorted = useMemo(() => {
-    const sortedList = [...filtered];
-    if (sortBy === 'distance') {
-      sortedList.sort((a, b) => {
-        // Facilities with distance come first
-        if (a.distance !== undefined && b.distance !== undefined) {
-          return a.distance - b.distance;
-        }
-        if (a.distance !== undefined) return -1;
-        if (b.distance !== undefined) return 1;
-        return 0;
-      });
-    } else if (sortBy === 'name') {
-      sortedList.sort((a, b) => a.name.localeCompare(b.name));
-    }
-    return sortedList;
+    const list = [...filtered];
+    if (sortBy === 'distance') list.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
+    else if (sortBy === 'name') list.sort((a, b) => a.name.localeCompare(b.name));
+    return list;
   }, [filtered, sortBy]);
 
-  // Toggle sport type filter
   const toggleSportType = (sportType: string) => {
     mediumHaptic();
-    const newSet = new Set(selectedSportTypes);
-    if (newSet.has(sportType)) {
-      newSet.delete(sportType);
-    } else {
-      newSet.add(sportType);
-    }
-    setSelectedSportTypes(newSet);
+    const s = new Set(selectedSportTypes);
+    s.has(sportType) ? s.delete(sportType) : s.add(sportType);
+    setSelectedSportTypes(s);
   };
+  const clearFilters = () => { mediumHaptic(); setQuery(''); setSelectedSportTypes(new Set()); setOpenNowFilter(false); };
+  const hasActiveFilters = query.trim().length > 0 || selectedSportTypes.size > 0 || openNowFilter;
 
-  // Clear all filters
-  const clearFilters = () => {
-    mediumHaptic();
-    setQuery('');
-    setSelectedSportTypes(new Set());
-  };
-
-  // Check if any filters are active
-  const hasActiveFilters = query.trim().length > 0 || selectedSportTypes.size > 0;
-
-  const renderItem = ({ item }: { item: FacilityWithDistance }) => {
-    return <FacilityCard item={item} router={router} />;
-  };
+  const renderItem = ({ item, index }: { item: FacilityWithDistance; index: number }) => (
+    <AnimatedListItem index={index}>
+      <FacilityCard
+        facility={item}
+        variant="full"
+        onPress={() => router.push({ pathname: '/facility/[facilityId]', params: { facilityId: item.id } })}
+        onLongPress={async () => {
+          const ok = await openDirections({ latitude: item.latitude, longitude: item.longitude, address: item.address, label: item.name });
+          if (!ok) Alert.alert('Error', 'Could not open directions');
+        }}
+      />
+    </AnimatedListItem>
+  );
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <View style={styles.headerTopRow}>
+            <View style={styles.greetingContainer}>
+              <Text style={styles.greetingText}>{getGreeting()} {getGreetingEmoji()}</Text>
+              <Text style={styles.greetingSubtext}>Find your next game</Text>
+            </View>
+          </View>
+        </View>
+        <HomeScreenSkeleton />
       </View>
     );
   }
 
+  const firstName = userName ? userName.split(' ')[0] : '';
+
   return (
     <View style={styles.container}>
+      {/* ── Header ───────────────────────────────────── */}
       <View style={styles.header}>
         <View style={styles.headerTopRow}>
+          {/* Greeting */}
+          <View style={styles.greetingContainer}>
+            <Text style={styles.greetingText}>
+              {getGreeting()}{firstName ? `, ${firstName}` : ''} {getGreetingEmoji()}
+            </Text>
+            <Text style={styles.greetingSubtext}>Find your next game</Text>
+          </View>
+
+          {/* Action Buttons */}
           <View style={styles.headerRight}>
-            {!adminCheckLoading && isAdmin && (
-              <>
-                <TouchableOpacity
-                  onPress={() => router.push('/admin/dashboard')}
-                  style={styles.adminBtn}
-                  testID="admin-settings-button"
-                >
-                  <Ionicons name="settings" size={18} color="#fff" />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => router.push('/admin/add-facility')}
-                  style={styles.adminBtn}
-                  testID="admin-add-button"
-                >
-                  <Ionicons name="add" size={18} color="#fff" />
-                </TouchableOpacity>
-              </>
-            )}
             <TouchableOpacity
-              onPress={() => router.push('/profile')}
-              style={styles.profileButton}
+              onPress={() => router.push('/browse-facilities')}
+              style={styles.listBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Browse facilities list"
             >
-              {userAvatar ? (
-                <Image
-                  source={{ uri: userAvatar }}
-                  style={styles.profileAvatar}
-                  contentFit="cover"
-                  transition={200}
-                />
-              ) : (
-                <Ionicons name="person-circle-outline" size={20} color="#fff" />
-              )}
+              <Ionicons name="list" size={18} color="#fff" />
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => router.push('/notifications')}
+              onPress={() => router.push('/map-browse')}
+              style={styles.mapBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Browse map"
+            >
+              <Ionicons name="map" size={18} color="#fff" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={openNotifications}
               style={styles.notificationButton}
+              accessibilityRole="button"
+              accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
             >
               <Ionicons name="notifications-outline" size={20} color="#fff" />
               {unreadCount > 0 && (
                 <View style={styles.badge}>
-                  <Text style={styles.badgeText}>
-                    {unreadCount > 9 ? '9+' : unreadCount.toString()}
-                  </Text>
+                  <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount.toString()}</Text>
                 </View>
               )}
             </TouchableOpacity>
           </View>
         </View>
-        <View style={styles.titleRow}>
-          <Text style={styles.title}>Discover</Text>
-        </View>
 
-        {/* Inline Sport Filters, Search, and Sort */}
+        {/* ── Filters Row ──────────────────────────────── */}
         <View style={styles.controlsRow}>
           <ScrollView
             horizontal
@@ -616,99 +397,58 @@ function HomeScreenContent() {
             contentContainerStyle={styles.sportFiltersContainer}
             style={styles.sportFiltersScrollView}
           >
+            <TouchableOpacity
+              style={[styles.openNowChip, openNowFilter && styles.openNowChipSelected]}
+              onPress={() => { mediumHaptic(); setOpenNowFilter(!openNowFilter); }}
+            >
+              <Ionicons name="time" size={14} color={openNowFilter ? '#fff' : '#34C759'} />
+              <Text style={[styles.openNowChipText, openNowFilter && styles.openNowChipTextSelected]}>Open Now</Text>
+            </TouchableOpacity>
             {availableSportTypes.map((sportType) => {
               if (!sportType || typeof sportType !== 'string') return null;
               const isSelected = selectedSportTypes.has(sportType);
               return (
-                <TouchableOpacity
-                  key={sportType}
-                  style={[styles.sportChip, isSelected && styles.sportChipSelected]}
-                  onPress={() => toggleSportType(sportType)}
-                >
-                  <Text
-                    style={[styles.sportChipText, isSelected && styles.sportChipTextSelected]}
-                  >
-                    {`${String(sportType).charAt(0).toUpperCase()}${String(sportType).slice(1)}`}
+                <TouchableOpacity key={sportType} style={[styles.sportChip, isSelected && styles.sportChipSelected]} onPress={() => toggleSportType(sportType)}>
+                  <Text style={[styles.sportChipText, isSelected && styles.sportChipTextSelected]}>
+                    {`${sportType.charAt(0).toUpperCase()}${sportType.slice(1)}`}
                   </Text>
                 </TouchableOpacity>
               );
             })}
           </ScrollView>
-          
-          {/* Compact Search Bar */}
+
           <View style={styles.searchInputContainer}>
             <Ionicons name="search" size={14} color="rgba(255,255,255,0.5)" style={styles.searchIcon} />
-            <TextInput
-              placeholder="Search..."
-              placeholderTextColor="rgba(255,255,255,0.6)"
-              value={query}
-              onChangeText={setQuery}
-              style={styles.search}
-            />
+            <TextInput placeholder="Search..." placeholderTextColor="rgba(255,255,255,0.6)" value={query} onChangeText={setQuery} style={styles.search} />
             {query.length > 0 && (
               <TouchableOpacity onPress={() => setQuery('')} style={styles.clearBtn}>
                 <Ionicons name="close-circle" size={14} color="rgba(255,255,255,0.5)" />
               </TouchableOpacity>
             )}
           </View>
-          
+
           {location && (
             <View style={styles.sortContainer}>
-              <TouchableOpacity
-                style={[styles.sortBtn, sortBy === 'distance' && styles.sortBtnActive]}
-                onPress={() => {
-                  mediumHaptic();
-                  setSortBy('distance');
-                }}
-              >
-                <Ionicons
-                  name="locate"
-                  size={14}
-                  color={sortBy === 'distance' ? '#fff' : 'rgba(255,255,255,0.6)'}
-                />
+              <TouchableOpacity style={[styles.sortBtn, sortBy === 'distance' && styles.sortBtnActive]} onPress={() => { mediumHaptic(); setSortBy('distance'); }}>
+                <Ionicons name="locate" size={14} color={sortBy === 'distance' ? '#fff' : 'rgba(255,255,255,0.6)'} />
               </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.sortBtn, sortBy === 'name' && styles.sortBtnActive]}
-                onPress={() => {
-                  mediumHaptic();
-                  setSortBy('name');
-                }}
-              >
-                <Ionicons
-                  name="text"
-                  size={14}
-                  color={sortBy === 'name' ? '#fff' : 'rgba(255,255,255,0.6)'}
-                />
+              <TouchableOpacity style={[styles.sortBtn, sortBy === 'name' && styles.sortBtnActive]} onPress={() => { mediumHaptic(); setSortBy('name'); }}>
+                <Ionicons name="text" size={14} color={sortBy === 'name' ? '#fff' : 'rgba(255,255,255,0.6)'} />
               </TouchableOpacity>
             </View>
           )}
         </View>
 
-        {/* Clear filters button - only show when filters are active */}
         {hasActiveFilters && (
           <TouchableOpacity onPress={clearFilters} style={styles.clearFiltersButton}>
-            <Ionicons name="close-circle" size={14} color="#5ac8fa" />
+            <Ionicons name="close-circle" size={14} color="#34C759" />
             <Text style={styles.clearFiltersButtonText}>Clear filters</Text>
           </TouchableOpacity>
         )}
       </View>
-      {loading && !refreshing ? (
-        <FlatList
-          ref={listRef as any}
-          data={[1, 2, 3, 4, 5]}
-          keyExtractor={(item) => item.toString()}
-          renderItem={() => <FacilityCardSkeleton />}
-          contentContainerStyle={styles.listContainer}
-          onScroll={(e) => {
-            const y = e.nativeEvent.contentOffset.y;
-            const layoutH = e.nativeEvent.layoutMeasurement.height;
-            const contentH = e.nativeEvent.contentSize.height;
-            setShowScrollTop(y > 400);
-            setShowScrollBottom(contentH - (y + layoutH) > 400);
-          }}
-          scrollEventThrottle={16}
-        />
-      ) : error ? (
+
+      {/* ── Content ──────────────────────────────────── */}
+      {error ? (
         <ErrorView message={error} onRetry={fetchFacilities} />
       ) : (
         <FlatList
@@ -717,9 +457,7 @@ function HomeScreenContent() {
           keyExtractor={(item) => item?.id || String(Math.random())}
           renderItem={renderItem}
           contentContainerStyle={sorted.length === 0 ? styles.emptyContainer : undefined}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-          }
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#34C759" />}
           onScroll={(e) => {
             const y = e.nativeEvent.contentOffset.y;
             const layoutH = e.nativeEvent.layoutMeasurement.height;
@@ -729,38 +467,58 @@ function HomeScreenContent() {
           }}
           scrollEventThrottle={16}
           ListHeaderComponent={
-            user && !hasActiveFilters ? (
-              <View>
+            <View>
+              {/* Quick Join */}
+              {quickJoinRun && !hasActiveFilters && (
+                <View style={styles.sectionBlock}>
+                  <View style={styles.sectionHeaderRow}>
+                    <Ionicons name="flash" size={18} color="#FF9500" />
+                    <Text style={styles.sectionTitle}>Quick Join</Text>
+                  </View>
+                  <QuickJoinCard run={quickJoinRun} router={router} />
+                </View>
+              )}
+
+              {/* Smart Suggestions */}
+              {user && !hasActiveFilters && (
                 <SmartSuggestions
                   userId={user.id}
                   userLocation={location ? { latitude: location.coords.latitude, longitude: location.coords.longitude } : undefined}
                 />
-                {sorted.length > 0 && (
-                  <View style={styles.sectionHeader}>
-                    <Ionicons name="business" size={18} color="#666" />
-                    <Text style={styles.sectionHeaderText}>Facilities</Text>
-                  </View>
-                )}
-              </View>
-            ) : null
+              )}
+
+              {/* Runs Near You */}
+              {user && !hasActiveFilters && (
+                <RunsNearYou
+                  userId={user.id}
+                  userLocation={location ? { latitude: location.coords.latitude, longitude: location.coords.longitude } : undefined}
+                />
+              )}
+
+              {/* Facilities Section Header */}
+              {sorted.length > 0 && (
+                <View style={styles.sectionHeaderRow}>
+                  <Ionicons name="business" size={18} color="#34C759" />
+                  <Text style={styles.sectionTitle}>Facilities</Text>
+                  <Text style={styles.sectionCount}>{sorted.length}</Text>
+                </View>
+              )}
+            </View>
           }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
+              <View style={styles.emptyIconCircle}>
+                <Ionicons name="search-outline" size={48} color="rgba(52,199,89,0.5)" />
+              </View>
               <Text style={styles.emptyText}>
-                {hasActiveFilters
-                  ? 'No facilities match your filters.'
-                  : !adminCheckLoading && isAdmin
-                    ? 'No facilities yet. Tap + to add your first facility.'
-                    : 'No facilities yet. Check back soon.'}
+                {hasActiveFilters ? 'No facilities match your filters.' : 'No facilities yet.'}
               </Text>
-              {!hasActiveFilters ? (
-                <Text style={styles.emptySubtext}>
-                  Facilities are where you’ll find upcoming runs.
-                </Text>
-              ) : null}
+              <Text style={styles.emptySubtext}>
+                {hasActiveFilters ? 'Try adjusting your search or filters.' : 'Facilities are where you\'ll find upcoming runs. Check back soon!'}
+              </Text>
               {hasActiveFilters && (
-                <TouchableOpacity onPress={clearFilters} style={styles.clearFiltersButton}>
-                  <Text style={styles.clearFiltersButtonText}>Clear Filters</Text>
+                <TouchableOpacity onPress={clearFilters} style={styles.emptyButton}>
+                  <Text style={styles.emptyButtonText}>Clear Filters</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -768,502 +526,92 @@ function HomeScreenContent() {
         />
       )}
 
-      <ScrollToTopButton
-        visible={showScrollTop}
-        theme="dark"
-        direction="top"
-        onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
-        style={{ bottom: 76 }}
-      />
-
-      <ScrollToTopButton
-        visible={showScrollBottom}
-        theme="dark"
-        direction="bottom"
-        onPress={() => listRef.current?.scrollToEnd({ animated: true })}
-        style={{ bottom: 24 }}
-      />
+      <ScrollToTopButton visible={showScrollTop} theme="dark" direction="top" onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })} style={{ bottom: 76 }} />
+      <ScrollToTopButton visible={showScrollBottom} theme="dark" direction="bottom" onPress={() => listRef.current?.scrollToEnd({ animated: true })} style={{ bottom: 24 }} />
     </View>
   );
 }
 
+// ── Styles ──────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0b1220',
-    paddingHorizontal: 12,
-    paddingTop: 54,
+  container: { flex: 1, backgroundColor: Colors.bg, paddingHorizontal: 12, paddingTop: 54 },
+  header: { paddingBottom: 8 },
+  headerTopRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 },
+  greetingContainer: { flex: 1, marginRight: 12 },
+  greetingText: { ...T.heroTitle, lineHeight: 28 },
+  greetingSubtext: { ...T.body, color: Colors.textTertiary, fontWeight: FontWeight.medium, marginTop: 2 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0, paddingTop: 2 },
+
+  listBtn: {
+    width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center', justifyContent: 'center', marginRight: 4,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)',
   },
-  header: {
-    paddingBottom: 12,
+  mapBtn: {
+    width: 36, height: 36, borderRadius: 18, backgroundColor: '#34C759',
+    alignItems: 'center', justifyContent: 'center', marginRight: 4,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3.84, elevation: 5,
   },
-  headerTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    marginBottom: 8,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    flexShrink: 0,
-  },
-  sortContainer: {
-    flexDirection: 'row',
-    gap: 6,
-    flexShrink: 0,
-  },
-  sortBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sortBtnActive: {
-    backgroundColor: '#34C759',
-    borderColor: '#34C759',
-  },
-  title: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: '800',
-  },
-  profileButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 4,
-    overflow: 'hidden',
-  },
-  profileAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-  },
-  notificationButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 4,
-    position: 'relative',
-  },
+  notificationButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginRight: 4, position: 'relative' },
   badge: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    backgroundColor: '#FF3B30',
-    borderRadius: 10,
-    minWidth: 20,
-    height: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-    borderWidth: 2,
-    borderColor: '#0b1220',
+    position: 'absolute', top: 4, right: 4, backgroundColor: '#FF3B30', borderRadius: 10,
+    minWidth: 20, height: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 2, borderColor: '#0a1a10',
   },
-  badgeText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  adminBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#34C759',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  controlsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    gap: 8,
-  },
-  sportFiltersScrollView: {
-    flexShrink: 1,
-  },
-  searchInputContainer: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 10,
-    paddingHorizontal: 8,
-    height: 36,
-    minWidth: 120,
-    maxWidth: 200,
-  },
-  searchIcon: {
-    marginRight: 6,
-  },
-  search: {
-    flex: 1,
-    color: '#fff',
-    paddingVertical: 0,
-    fontSize: 13,
-  },
-  clearBtn: {
-    marginLeft: 8,
-    padding: 4,
-  },
-  filterBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  filterBtnActive: {
-    backgroundColor: '#34C759',
-    borderColor: '#34C759',
-  },
-  filterBadge: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    backgroundColor: '#FF3B30',
-    borderRadius: 8,
-    minWidth: 16,
-    height: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-  },
-  filterBadgeText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  filtersPanel: {
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.08)',
-  },
-  filtersHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  filtersTitle: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  clearFiltersBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-  },
-  clearFiltersText: {
-    color: '#5ac8fa',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  sportFiltersContainer: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingRight: 8,
-  },
-  sportChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-  },
-  sportChipSelected: {
-    backgroundColor: '#34C759',
-    borderColor: '#34C759',
-  },
-  sportChipText: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  sportChipTextSelected: {
-    color: '#fff',
-    fontWeight: '700',
-  },
-  clearFiltersButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    marginBottom: 8,
-  },
-  clearFiltersButtonText: {
-    color: '#5ac8fa',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#0b1220',
-  },
-  card: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 16,
-    marginBottom: 12,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  imageContainer: {
-    position: 'relative',
-    height: 120,
-  },
-  cardImage: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: 'rgba(255,255,255,0.06)',
-  },
-  cardImagePlaceholder: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  imageGradient: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 60,
-  },
-  sportBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    backgroundColor: 'rgba(52, 199, 89, 0.9)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  sportBadgeText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  ratingBadge: {
-    position: 'absolute',
-    top: 8,
-    left: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  ratingText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  timingBadge: {
-    position: 'absolute',
-    bottom: 8,
-    left: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.20)',
-  },
-  timingBadgeLive: {
-    backgroundColor: 'rgba(255, 59, 48, 0.92)',
-  },
-  timingBadgeSoon: {
-    backgroundColor: 'rgba(255, 149, 0, 0.92)',
-  },
-  timingDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 999,
-    backgroundColor: '#fff',
-    opacity: 0.95,
-  },
-  timingBadgeText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  cardContent: {
-    padding: 12,
-  },
-  cardMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  facility: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#fff',
-    marginBottom: 6,
-  },
-  distanceBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  distanceText: {
-    fontSize: 12,
-    color: '#5ac8fa',
-    fontWeight: '600',
-  },
-  directionsButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.10)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-  },
-  directionsButtonText: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.85)',
-    fontWeight: '700',
-  },
-  viewRunsHint: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.10)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-  },
-  viewRunsText: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.85)',
-    fontWeight: '700',
-  },
-  nextRunRow: {
-    marginTop: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  nextRunText: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.75)',
-    fontWeight: '600',
-  },
-  runCountBadge: {
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-  },
-  runCountBadgeActive: {
-    backgroundColor: 'rgba(90, 200, 250, 0.25)',
-    borderWidth: 1,
-    borderColor: 'rgba(90, 200, 250, 0.35)',
-  },
-  runCountBadgeEmpty: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-  },
-  runCountText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  runCountTextActive: {
-    color: '#5ac8fa',
-  },
-  runCountTextEmpty: {
-    color: 'rgba(255,255,255,0.7)',
-  },
-  emptyContainer: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyText: {
-    fontSize: 16,
-    color: 'rgba(255,255,255,0.75)',
-  },
-  emptySubtext: {
-    marginTop: 8,
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.55)',
-    textAlign: 'center',
-    paddingHorizontal: 24,
-    lineHeight: 18,
-  },
-  listContainer: {
-    padding: 16,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 12,
-  },
-  sectionHeaderText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.8)',
-  },
+  badgeText: { ...T.micro },
+
+  // ── Filters ────
+  controlsRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 8, gap: 8 },
+  sportFiltersScrollView: { flexShrink: 1 },
+  sportFiltersContainer: { flexDirection: 'row', gap: 8, paddingRight: 8 },
+  sportChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
+  sportChipSelected: { backgroundColor: '#34C759', borderColor: '#34C759' },
+  sportChipText: { ...T.bodySmall, color: 'rgba(255,255,255,0.8)' },
+  sportChipTextSelected: { color: Colors.textPrimary, fontWeight: FontWeight.bold },
+  openNowChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, backgroundColor: 'rgba(52,199,89,0.15)', borderWidth: 1, borderColor: '#34C759' },
+  openNowChipSelected: { backgroundColor: '#34C759', borderColor: '#34C759' },
+  openNowChipText: { color: '#34C759', fontSize: 13, fontWeight: '600' },
+  openNowChipTextSelected: { color: '#fff', fontWeight: '700' },
+  searchInputContainer: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 10, paddingHorizontal: 8, height: 34, minWidth: 100, maxWidth: 180 },
+  searchIcon: { marginRight: 6 },
+  search: { flex: 1, color: '#fff', paddingVertical: 0, fontSize: 13 },
+  clearBtn: { marginLeft: 8, padding: 4 },
+  sortContainer: { flexDirection: 'row', gap: 6, flexShrink: 0 },
+  sortBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+  sortBtnActive: { backgroundColor: '#34C759', borderColor: '#34C759' },
+  clearFiltersButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 16 },
+  clearFiltersButtonText: { color: '#34C759', fontSize: 13, fontWeight: '600' },
+
+  // ── Section Headers ────
+  sectionBlock: { marginBottom: 8 },
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingTop: 12, paddingBottom: 10 },
+  sectionTitle: { ...T.sectionHeader, fontWeight: FontWeight.bold, flex: 1 },
+  sectionCount: { ...T.body, color: Colors.textMuted, marginRight: 4 },
+
+  // ── Quick Join ────
+  quickJoinCard: { borderRadius: 16, overflow: 'hidden', marginBottom: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
+  quickJoinGradient: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, gap: 12 },
+  quickJoinLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  quickJoinDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#34C759' },
+  quickJoinDotLive: { backgroundColor: '#FF3B30' },
+  quickJoinInfo: { flex: 1 },
+  quickJoinTime: { ...T.cardTitle, },
+  quickJoinFacility: { ...T.bodySmall, color: Colors.textSecondary, fontWeight: FontWeight.medium, marginTop: 2 },
+  quickJoinDistance: { ...T.caption, color: 'rgba(255,255,255,0.45)', fontWeight: FontWeight.medium, marginTop: 2 },
+  quickJoinRight: { alignItems: 'flex-end', gap: 6 },
+  quickJoinSpots: { ...T.caption },
+  quickJoinBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#34C759', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20 },
+  quickJoinBtnFull: { backgroundColor: 'rgba(255,255,255,0.12)' },
+  quickJoinBtnText: { ...T.buttonSmall },
+
+  // ── Loading / Empty ────
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.bg },
+  emptyContainer: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 60 },
+  emptyIconCircle: { width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(52,199,89,0.08)', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  emptyText: { ...T.emptyTitle },
+  emptySubtext: { ...T.emptySubtitle, marginTop: 8, paddingHorizontal: 32 },
+  emptyButton: { marginTop: 16, backgroundColor: Colors.accent, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 12 },
+  emptyButtonText: { ...T.button },
+
 });
 
 export default function HomeScreen() {

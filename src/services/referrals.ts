@@ -298,7 +298,7 @@ export function getRewardTypeInfo(type: string): { label: string; icon: string; 
     case 'milestone_bonus':
       return { label: 'Milestone Reward', icon: 'trophy-outline', color: '#FF9500' };
     default:
-      return { label: 'Reward', icon: 'gift-outline', color: '#007AFF' };
+      return { label: 'Reward', icon: 'gift-outline', color: '#34C759' };
   }
 }
 
@@ -312,7 +312,7 @@ export function getReferralStatusInfo(status: ReferralStatus): { label: string; 
     case 'completed':
       return { label: 'Completed', color: '#34C759', icon: 'checkmark-circle-outline' };
     case 'rewarded':
-      return { label: 'Rewarded', color: '#007AFF', icon: 'gift-outline' };
+      return { label: 'Rewarded', color: '#34C759', icon: 'gift-outline' };
     case 'expired':
       return { label: 'Expired', color: '#8E8E93', icon: 'close-circle-outline' };
     default:

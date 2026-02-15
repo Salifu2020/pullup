@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { supabase } from '../../src/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '../../src/components/ScreenHeader';
 
 interface DashboardStats {
   totalFacilities: number;
@@ -26,11 +27,10 @@ interface DashboardStats {
 }
 
 export default function AdminDashboard() {
-  const { user } = useAuth();
+  const { user, isAdmin, adminLoading } = useAuth();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
   const [stats, setStats] = useState<DashboardStats>({
     totalFacilities: 0,
     totalRuns: 0,
@@ -44,29 +44,17 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (user) {
-      checkAdmin();
       fetchStats();
     }
   }, [user]);
 
-  const checkAdmin = async () => {
-    if (!user) return;
-    try {
-      const { data } = await supabase
-        .from('admins')
-        .select('user_id')
-        .eq('user_id', user.id)
-        .maybeSingle();
-      setIsAdmin(!!data);
-      if (!data) {
-        Alert.alert('Access Denied', 'You must be an admin to access this page.');
-        router.back();
-      }
-    } catch (error) {
-      console.error('Error checking admin:', error);
-      setIsAdmin(false);
+  // Redirect non-admins once admin check completes
+  useEffect(() => {
+    if (!adminLoading && !isAdmin) {
+      Alert.alert('Access Denied', 'You must be an admin to access this page.');
+      router.back();
     }
-  };
+  }, [adminLoading, isAdmin]);
 
   const fetchStats = async () => {
     try {
@@ -146,30 +134,30 @@ export default function AdminDashboard() {
     fetchStats();
   };
 
-  if (!isAdmin) {
+  if (adminLoading || !isAdmin || loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
-      </View>
-    );
-  }
-
-  if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
+        <ActivityIndicator size="large" color="#34C759" />
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Admin Dashboard</Text>
-      </View>
+      <ScreenHeader
+        title="Admin Dashboard"
+        rightElement={
+          <TouchableOpacity
+            onPress={() => router.replace('/(tabs)')}
+            style={styles.switchModeButton}
+            accessibilityLabel="Switch to user mode"
+            accessibilityRole="button"
+          >
+            <Ionicons name="person-outline" size={20} color="#fff" />
+            <Text style={styles.switchModeText}>User Mode</Text>
+          </TouchableOpacity>
+        }
+      />
 
       <ScrollView
         style={styles.content}
@@ -180,7 +168,7 @@ export default function AdminDashboard() {
           <Text style={styles.sectionTitle}>Overview</Text>
           <View style={styles.statsGrid}>
             <View style={styles.statCard}>
-              <Ionicons name="location" size={24} color="#007AFF" />
+              <Ionicons name="location" size={24} color="#34C759" />
               <Text style={styles.statValue}>{stats.totalFacilities}</Text>
               <Text style={styles.statLabel}>Facilities</Text>
             </View>
@@ -212,7 +200,7 @@ export default function AdminDashboard() {
               <Text style={styles.infoValue}>{stats.activeRuns}</Text>
             </View>
             <View style={styles.infoRow}>
-              <Ionicons name="today" size={20} color="#007AFF" />
+              <Ionicons name="today" size={20} color="#34C759" />
               <Text style={styles.infoLabel}>Today's Runs</Text>
               <Text style={styles.infoValue}>{stats.todayRuns}</Text>
             </View>
@@ -240,9 +228,9 @@ export default function AdminDashboard() {
             style={styles.actionButton}
             onPress={() => router.push('/admin/add-facility')}
           >
-            <Ionicons name="add-circle" size={24} color="#007AFF" />
+            <Ionicons name="add-circle" size={24} color="#34C759" />
             <Text style={styles.actionButtonText}>Add Facility</Text>
-            <Ionicons name="chevron-forward" size={20} color="#999" />
+            <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.5)" />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionButton}
@@ -250,7 +238,7 @@ export default function AdminDashboard() {
           >
             <Ionicons name="calendar-outline" size={24} color="#34C759" />
             <Text style={styles.actionButtonText}>Create Run</Text>
-            <Ionicons name="chevron-forward" size={20} color="#999" />
+            <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.5)" />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionButton}
@@ -258,7 +246,7 @@ export default function AdminDashboard() {
           >
             <Ionicons name="list" size={24} color="#FF9500" />
             <Text style={styles.actionButtonText}>Manage Facilities</Text>
-            <Ionicons name="chevron-forward" size={20} color="#999" />
+            <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.5)" />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionButton}
@@ -266,7 +254,7 @@ export default function AdminDashboard() {
           >
             <Ionicons name="calendar" size={24} color="#5AC8FA" />
             <Text style={styles.actionButtonText}>Manage Runs</Text>
-            <Ionicons name="chevron-forward" size={20} color="#999" />
+            <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.5)" />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionButton}
@@ -274,7 +262,7 @@ export default function AdminDashboard() {
           >
             <Ionicons name="repeat" size={24} color="#AF52DE" />
             <Text style={styles.actionButtonText}>Run Templates</Text>
-            <Ionicons name="chevron-forward" size={20} color="#999" />
+            <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.5)" />
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -285,27 +273,27 @@ export default function AdminDashboard() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#0a1a10',
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: '#0a1a10',
   },
-  header: {
+  switchModeButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
-    paddingTop: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    gap: 6,
   },
-  backButton: {
-    marginRight: 12,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
+  switchModeText: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '600',
   },
   content: {
     flex: 1,
@@ -313,13 +301,13 @@ const styles = StyleSheet.create({
   section: {
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    borderBottomColor: 'rgba(255,255,255,0.08)',
   },
   sectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
     marginBottom: 16,
-    color: '#000',
+    color: '#fff',
   },
   statsGrid: {
     flexDirection: 'row',
@@ -329,27 +317,31 @@ const styles = StyleSheet.create({
   statCard: {
     flex: 1,
     minWidth: '45%',
-    backgroundColor: '#f8f8f8',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     padding: 16,
     borderRadius: 12,
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
   },
   statValue: {
     fontSize: 32,
     fontWeight: 'bold',
-    color: '#000',
+    color: '#fff',
     marginTop: 8,
     marginBottom: 4,
   },
   statLabel: {
     fontSize: 14,
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
   },
   infoCard: {
-    backgroundColor: '#f8f8f8',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 12,
     padding: 16,
     gap: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
   },
   infoRow: {
     flexDirection: 'row',
@@ -359,27 +351,29 @@ const styles = StyleSheet.create({
   infoLabel: {
     flex: 1,
     fontSize: 16,
-    color: '#666',
+    color: 'rgba(255,255,255,0.7)',
   },
   infoValue: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#000',
+    color: '#fff',
     maxWidth: '50%',
   },
   actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 16,
-    backgroundColor: '#f8f8f8',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 12,
     marginBottom: 12,
     gap: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
   },
   actionButtonText: {
     flex: 1,
     fontSize: 16,
     fontWeight: '600',
-    color: '#000',
+    color: '#fff',
   },
 });

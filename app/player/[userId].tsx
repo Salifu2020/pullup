@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -6,13 +6,15 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
-  FlatList,
   TouchableOpacity,
+  Dimensions,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { supabase } from '../../src/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { User, Run, Facility } from '../../src/types';
 import { getRunStatus, getRunStatusInfo } from '../../src/utils/runStatus';
 import { getSkillLevelLabel, getSkillLevelColor, getSkillLevelIcon } from '../../src/services/skillLevel';
@@ -24,6 +26,7 @@ import {
   rejectFriendRequest,
   removeFriend,
   getConnectionStatus,
+  getFriends,
   UserConnection,
 } from '../../src/services/userConnections';
 import { mediumHaptic, successHaptic } from '../../src/utils/haptics';
@@ -32,12 +35,14 @@ import {
   getPlayerRatingsForUser,
   PlayerRatingSummary,
 } from '../../src/services/playerRatings';
-import { 
-  getUserPositions, 
+import {
+  getUserPositions,
   groupPositionsBySport,
-  getPreferenceLevelColor,
 } from '../../src/services/positions';
 import { UserPositionWithDetails } from '../../src/types';
+import { getOrCreateConversation, MessagingUnavailableError } from '../../src/services/directMessages';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 interface RunWithFacility extends Run {
   facility?: Facility;
@@ -77,6 +82,9 @@ export default function PlayerProfileScreen() {
   });
   const [recentRatings, setRecentRatings] = useState<any[]>([]);
   const [userPositions, setUserPositions] = useState<UserPositionWithDetails[]>([]);
+  const [mutualFriends, setMutualFriends] = useState<User[]>([]);
+  const [sharedRuns, setSharedRuns] = useState<RunWithFacility[]>([]);
+  const [messagingLoading, setMessagingLoading] = useState(false);
 
   const isOwnProfile = currentUser?.id === userId;
 
@@ -89,9 +97,20 @@ export default function PlayerProfileScreen() {
       fetchPositions();
       if (!isOwnProfile && currentUser) {
         fetchConnectionStatus();
+        fetchMutualFriends();
+        fetchSharedRuns();
       }
     }
   }, [userId, currentUser]);
+
+  // Refetch connection when screen gains focus (e.g. after adding/accepting friend elsewhere)
+  useFocusEffect(
+    React.useCallback(() => {
+      if (userId && !isOwnProfile && currentUser) {
+        fetchConnectionStatus();
+      }
+    }, [userId, isOwnProfile, currentUser?.id])
+  );
 
   const fetchPositions = async () => {
     if (!userId) return;
@@ -127,6 +146,58 @@ export default function PlayerProfileScreen() {
     }
   };
 
+  const fetchMutualFriends = async () => {
+    if (!currentUser || !userId) return;
+    try {
+      const [myFriends, theirFriends] = await Promise.all([
+        getFriends(currentUser.id),
+        getFriends(userId),
+      ]);
+      const theirFriendIds = new Set(theirFriends.map(f => f.id));
+      const mutual = myFriends.filter(f => theirFriendIds.has(f.id));
+      setMutualFriends(mutual);
+    } catch (error: any) {
+      console.error('Error fetching mutual friends:', error);
+    }
+  };
+
+  const fetchSharedRuns = async () => {
+    if (!currentUser || !userId) return;
+    try {
+      // Fetch runs where both users participated
+      const { data: myRunIds } = await supabase
+        .from('run_participants')
+        .select('run_id')
+        .eq('user_id', currentUser.id);
+
+      const { data: theirRunIds } = await supabase
+        .from('run_participants')
+        .select('run_id')
+        .eq('user_id', userId);
+
+      if (!myRunIds || !theirRunIds) return;
+
+      const myRunIdSet = new Set(myRunIds.map((r: any) => r.run_id));
+      const sharedRunIds = theirRunIds
+        .map((r: any) => r.run_id)
+        .filter((id: string) => myRunIdSet.has(id));
+
+      if (sharedRunIds.length === 0) return;
+
+      const { data: runs } = await supabase
+        .from('runs')
+        .select('*, facility:facilities(*), participants:run_participants(id)')
+        .in('id', sharedRunIds.slice(0, 5))
+        .order('start_time', { ascending: false });
+
+      if (runs) {
+        setSharedRuns(runs as RunWithFacility[]);
+      }
+    } catch (error: any) {
+      console.error('Error fetching shared runs:', error);
+    }
+  };
+
   const fetchPlayerProfile = async () => {
     try {
       const { data, error } = await supabase
@@ -149,7 +220,6 @@ export default function PlayerProfileScreen() {
     try {
       const now = new Date().toISOString();
 
-      // Fetch all runs the player has joined
       const { data: allRuns, error } = await supabase
         .from('run_participants')
         .select('checked_in, run:runs(id, start_time, status)')
@@ -160,13 +230,10 @@ export default function PlayerProfileScreen() {
       if (allRuns) {
         const totalRuns = allRuns.length;
         const checkIns = allRuns.filter((r: any) => r.checked_in).length;
-
-        // Calculate upcoming and past runs
         const upcomingRuns = allRuns.filter((r: any) => {
           const run = r.run;
           return run && new Date(run.start_time) > new Date(now) && run.status !== 'cancelled';
         });
-
         const pastRuns = allRuns.filter((r: any) => {
           const run = r.run;
           return run && new Date(run.start_time) <= new Date(now);
@@ -258,27 +325,25 @@ export default function PlayerProfileScreen() {
     setConnectionLoading(true);
     try {
       if (!connection) {
-        // Send friend request
-        const newConnection = await sendFriendRequest(currentUser.id, userId);
-        setConnection(newConnection);
+        await sendFriendRequest(currentUser.id, userId);
+        const updated = await getConnectionStatus(currentUser.id, userId);
+        setConnection(updated);
         successHaptic();
-        Alert.alert('Success', 'Friend request sent!');
+        Alert.alert('Success', updated?.status === 'accepted' ? 'You are now friends!' : 'Friend request sent!');
       } else if (connection.status === 'pending') {
         if (connection.user_id === currentUser.id) {
-          // Cancel sent request
           await rejectFriendRequest(connection.id);
           setConnection(null);
           successHaptic();
           Alert.alert('Success', 'Friend request cancelled');
         } else {
-          // Accept incoming request
-          const accepted = await acceptFriendRequest(connection.id);
-          setConnection(accepted);
+          await acceptFriendRequest(connection.id);
+          const updated = await getConnectionStatus(currentUser.id, userId);
+          setConnection(updated);
           successHaptic();
           Alert.alert('Success', 'Friend request accepted!');
         }
       } else if (connection.status === 'accepted') {
-        // Remove friend
         Alert.alert(
           'Remove Friend',
           'Are you sure you want to remove this friend?',
@@ -305,65 +370,81 @@ export default function PlayerProfileScreen() {
     }
   };
 
-  const getFriendButtonText = () => {
-    if (!connection) return 'Add Friend';
-    if (connection.status === 'pending') {
-      return connection.user_id === currentUser?.id ? 'Cancel Request' : 'Accept Request';
+  const handleMessage = async () => {
+    if (!currentUser || !userId) return;
+    setMessagingLoading(true);
+    mediumHaptic();
+    try {
+      const conversation = await getOrCreateConversation(currentUser.id, userId);
+      router.push(`/messages/${conversation.id}`);
+    } catch (error: any) {
+      console.error('Error opening conversation:', error);
+      const message = error instanceof MessagingUnavailableError
+        ? error.message
+        : 'Failed to open conversation';
+      Alert.alert('Cannot open conversation', message);
+    } finally {
+      setMessagingLoading(false);
     }
-    if (connection.status === 'accepted') return 'Remove Friend';
-    return 'Add Friend';
   };
 
-  const renderRunItem = ({ item }: { item: RunWithFacility }) => {
-    const status = getRunStatus(item);
-    const statusInfo = getRunStatusInfo(status);
-    const playerCount = item.participants?.length || 0;
-
-    return (
-      <TouchableOpacity
-        style={styles.runCard}
-        onPress={() => router.push(`/run-details?runId=${item.id}`)}
-      >
-        <View style={styles.runCardHeader}>
-          <View style={styles.runCardInfo}>
-            <Text style={styles.facilityName}>{item.facility?.name || 'Unknown Facility'}</Text>
-            <Text style={styles.runFormat}>{item.format}</Text>
-          </View>
-          <View
-            style={[
-              styles.statusBadge,
-              { backgroundColor: statusInfo.color + '20' },
-            ]}
-          >
-            <Ionicons name={statusInfo.icon as any} size={12} color={statusInfo.color} />
-            <Text style={[styles.statusText, { color: statusInfo.color }]}>
-              {statusInfo.label}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.runCardDetails}>
-          <View style={styles.detailRow}>
-            <Ionicons name="calendar-outline" size={14} color="#666" />
-            <Text style={styles.detailText}>
-              {`${formatDate(item.start_time)} at ${formatTime(item.start_time)}`}
-            </Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Ionicons name="people-outline" size={14} color="#666" />
-            <Text style={styles.detailText}>
-              {`${playerCount}/${item.max_players} players`}
-            </Text>
-          </View>
-        </View>
-      </TouchableOpacity>
+  const handleReport = () => {
+    Alert.alert(
+      'Report Player',
+      'Report this player for inappropriate behavior?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Report',
+          style: 'destructive',
+          onPress: () => {
+            successHaptic();
+            Alert.alert('Reported', 'Thank you. We will review this report.');
+          },
+        },
+      ]
     );
   };
+
+  const getFriendButtonConfig = () => {
+    if (!connection) return { text: 'Add Friend', icon: 'person-add' as const, style: 'primary' as const };
+    if (connection.status === 'pending') {
+      return connection.user_id === currentUser?.id
+        ? { text: 'Cancel Request', icon: 'close-circle' as const, style: 'warning' as const }
+        : { text: 'Accept Request', icon: 'checkmark-circle' as const, style: 'primary' as const };
+    }
+    if (connection.status === 'accepted') return { text: 'Friends', icon: 'checkmark-circle' as const, style: 'accepted' as const };
+    return { text: 'Add Friend', icon: 'person-add' as const, style: 'primary' as const };
+  };
+
+  // Rating bar width calculations
+  const ratingCategories = useMemo(() => [
+    {
+      label: 'Sportsmanship',
+      value: ratingSummary.averageSportsmanship,
+      icon: 'heart' as const,
+      color: '#FF6B6B',
+    },
+    {
+      label: 'Skill',
+      value: ratingSummary.averageSkill,
+      icon: 'flash' as const,
+      color: '#5ac8fa',
+    },
+    {
+      label: 'Punctuality',
+      value: ratingSummary.averagePunctuality,
+      icon: 'time' as const,
+      color: '#FF9500',
+    },
+  ], [ratingSummary]);
+
+  const attendancePct = Math.min(100, Math.max(0, stats.attendanceRate || (stats.totalRuns > 0 ? Math.round((stats.checkIns / stats.totalRuns) * 100) : 0)));
 
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
+        <ActivityIndicator size="large" color="#34C759" />
       </View>
     );
   }
@@ -371,91 +452,306 @@ export default function PlayerProfileScreen() {
   if (!player) {
     return (
       <View style={styles.container}>
-        <View style={styles.header}>
+        <View style={styles.headerBar}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color="#fff" />
+            <Ionicons name="arrow-back" size={22} color="#fff" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Player Profile</Text>
+          <Text style={styles.headerBarTitle}>Player Profile</Text>
+          <View style={{ width: 36 }} />
         </View>
         <View style={styles.emptyContainer}>
+          <Ionicons name="person-outline" size={48} color="#667" />
           <Text style={styles.emptyText}>Player not found</Text>
         </View>
       </View>
     );
   }
 
+  const friendBtnConfig = getFriendButtonConfig();
+
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color="#000" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Player Profile</Text>
-        {isOwnProfile && (
-          <TouchableOpacity
-            onPress={() => router.push('/profile')}
-            style={styles.editButton}
-          >
-            <Ionicons name="settings-outline" size={20} color="#007AFF" />
-          </TouchableOpacity>
-        )}
-      </View>
-
-      <ScrollView style={styles.content}>
-        {/* Profile Section */}
-        <View style={styles.profileSection}>
-          <View style={styles.avatarContainer}>
-            <View style={styles.avatar}>
-              <Ionicons name="person" size={48} color="#666" />
+      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+        {/* ── Hero Section ────────────────────────────── */}
+        <LinearGradient
+          colors={['rgba(52,199,89,0.18)', 'rgba(52,199,89,0.05)', '#0a1a10']}
+          style={styles.heroGradient}
+        >
+          {/* Floating Header */}
+          <View style={styles.heroHeaderRow}>
+            <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+              <Ionicons name="arrow-back" size={22} color="#fff" />
+            </TouchableOpacity>
+            <View style={styles.heroHeaderActions}>
+              {isOwnProfile && (
+                <TouchableOpacity
+                  onPress={() => router.push('/(tabs)/profile')}
+                  style={styles.heroHeaderBtn}
+                >
+                  <Ionicons name="settings-outline" size={18} color="rgba(255,255,255,0.6)" />
+                </TouchableOpacity>
+              )}
+              {!isOwnProfile && currentUser && (
+                <TouchableOpacity onPress={handleReport} style={styles.heroHeaderBtn}>
+                  <Ionicons name="flag-outline" size={18} color="rgba(255,255,255,0.6)" />
+                </TouchableOpacity>
+              )}
             </View>
           </View>
-          <View style={styles.playerHeaderRow}>
-            <View style={styles.playerNameContainer}>
-              <Text style={styles.name}>{player.name || 'Anonymous Player'}</Text>
-              {isOwnProfile && <Text style={styles.email}>{player.email}</Text>}
-            </View>
+
+          {/* Avatar */}
+          <View style={styles.heroAvatarWrap}>
+            {player.avatar_url ? (
+              <Image source={{ uri: player.avatar_url }} style={styles.heroAvatar} contentFit="cover" />
+            ) : (
+              <View style={styles.heroAvatar}>
+                <Ionicons name="person" size={48} color="rgba(255,255,255,0.35)" />
+              </View>
+            )}
+          </View>
+
+          {/* Name + Badges */}
+          <Text style={styles.heroName}>{player.name || 'Anonymous Player'}</Text>
+          {isOwnProfile && <Text style={styles.heroEmail}>{player.email}</Text>}
+
+          <View style={styles.heroBadgesRow}>
             {player.skill_level && (
-              <View style={[styles.skillBadge, { backgroundColor: getSkillLevelColor(player.skill_level) + '20' }]}>
-                <Ionicons name={getSkillLevelIcon(player.skill_level) as any} size={16} color={getSkillLevelColor(player.skill_level)} />
-                <Text style={[styles.skillBadgeText, { color: getSkillLevelColor(player.skill_level) }]}>
+              <View style={[styles.heroBadge, { backgroundColor: getSkillLevelColor(player.skill_level) + '20' }]}>
+                <Ionicons name={getSkillLevelIcon(player.skill_level) as any} size={13} color={getSkillLevelColor(player.skill_level)} />
+                <Text style={[styles.heroBadgeText, { color: getSkillLevelColor(player.skill_level) }]}>
                   {getSkillLevelLabel(player.skill_level)}
                 </Text>
               </View>
             )}
+            {ratingSummary.totalRatings > 0 && (
+              <View style={styles.heroBadge}>
+                <Ionicons name="star" size={13} color="#FFD700" />
+                <Text style={[styles.heroBadgeText, { color: '#FFD700' }]}>
+                  {ratingSummary.averageOverall.toFixed(1)}
+                </Text>
+                <Text style={styles.heroBadgeSubtext}>({ratingSummary.totalRatings})</Text>
+              </View>
+            )}
+            {connection?.status === 'accepted' && (
+              <View style={[styles.heroBadge, { backgroundColor: 'rgba(52,199,89,0.15)' }]}>
+                <Ionicons name="people" size={13} color="#34C759" />
+                <Text style={[styles.heroBadgeText, { color: '#34C759' }]}>Friends</Text>
+              </View>
+            )}
           </View>
+
+          {/* Mutual Friends Badge */}
+          {!isOwnProfile && mutualFriends.length > 0 && (
+            <View style={styles.mutualFriendsRow}>
+              <View style={styles.mutualAvatarStack}>
+                {mutualFriends.slice(0, 3).map((f, i) => (
+                  <View key={f.id} style={[styles.mutualAvatarWrap, { marginLeft: i > 0 ? -8 : 0, zIndex: 3 - i }]}>
+                    {f.avatar_url ? (
+                      <Image source={{ uri: f.avatar_url }} style={styles.mutualAvatarImg} contentFit="cover" />
+                    ) : (
+                      <View style={styles.mutualAvatarPlaceholder}>
+                        <Text style={styles.mutualAvatarInitial}>{(f.name || '?')[0].toUpperCase()}</Text>
+                      </View>
+                    )}
+                  </View>
+                ))}
+              </View>
+              <Text style={styles.mutualFriendsText}>
+                {mutualFriends.length} mutual {mutualFriends.length === 1 ? 'friend' : 'friends'}
+              </Text>
+            </View>
+          )}
+
+          {/* Quick Action Row */}
           {!isOwnProfile && currentUser && (
-            <TouchableOpacity
-              style={[
-                styles.friendButton,
-                connection?.status === 'accepted' && styles.friendButtonAccepted,
-                connection?.status === 'pending' && connection.user_id === currentUser.id && styles.friendButtonPending,
-              ]}
-              onPress={handleFriendAction}
-              disabled={connectionLoading}
-            >
-              {connectionLoading ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <>
-                  <Ionicons
-                    name={
-                      connection?.status === 'accepted'
-                        ? 'checkmark-circle'
-                        : connection?.status === 'pending' && connection.user_id === currentUser.id
-                        ? 'close-circle'
-                        : 'person-add'
-                    }
-                    size={18}
-                    color="#fff"
-                  />
-                  <Text style={styles.friendButtonText}>{getFriendButtonText()}</Text>
-                </>
-              )}
-            </TouchableOpacity>
+            <View style={styles.quickActionRow}>
+              <TouchableOpacity
+                style={styles.quickActionBtn}
+                onPress={handleMessage}
+                disabled={messagingLoading}
+              >
+                {messagingLoading ? (
+                  <ActivityIndicator color="#34C759" size="small" />
+                ) : (
+                  <Ionicons name="chatbubble-outline" size={20} color="#34C759" />
+                )}
+                <Text style={styles.quickActionLabel}>Message</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.quickActionBtnFill,
+                  friendBtnConfig.style === 'warning' && styles.quickActionBtnWarning,
+                  friendBtnConfig.style === 'accepted' && styles.quickActionBtnAccepted,
+                ]}
+                onPress={handleFriendAction}
+                disabled={connectionLoading}
+              >
+                {connectionLoading ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <>
+                    <Ionicons name={friendBtnConfig.icon} size={18} color="#fff" />
+                    <Text style={styles.quickActionFillLabel}>{friendBtnConfig.text}</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.quickActionBtn} onPress={handleReport}>
+                <Ionicons name="flag-outline" size={20} color="#FF3B30" />
+                <Text style={[styles.quickActionLabel, { color: '#FF3B30' }]}>Report</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </LinearGradient>
+
+        {/* ── Stats Overview ───────────────────────────── */}
+        <View style={styles.statsSection}>
+          <View style={styles.statsRow}>
+            <View style={styles.statBox}>
+              <Ionicons name="football-outline" size={20} color="#34C759" />
+              <Text style={styles.statBoxValue}>{stats.totalRuns}</Text>
+              <Text style={styles.statBoxLabel}>Runs</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Ionicons name="checkmark-circle-outline" size={20} color="#FF9500" />
+              <Text style={styles.statBoxValue}>{stats.checkIns}</Text>
+              <Text style={styles.statBoxLabel}>Check-ins</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Ionicons name="flame-outline" size={20} color="#FF3B30" />
+              <Text style={styles.statBoxValue}>{stats.currentStreak}</Text>
+              <Text style={styles.statBoxLabel}>Streak</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Ionicons name="trending-up-outline" size={20} color="#5ac8fa" />
+              <Text style={styles.statBoxValue}>{attendancePct}%</Text>
+              <Text style={styles.statBoxLabel}>Attendance</Text>
+            </View>
+          </View>
+
+          {/* Streaks */}
+          {(stats.currentStreak > 0 || stats.longestStreak > 0) && (
+            <View style={styles.streakRow}>
+              <View style={styles.streakCard}>
+                <Ionicons name="flame" size={22} color="#FF9500" />
+                <Text style={styles.streakCardValue}>{stats.currentStreak}</Text>
+                <Text style={styles.streakCardLabel}>Current</Text>
+              </View>
+              <View style={styles.streakCard}>
+                <Ionicons name="trophy" size={22} color="#FFD700" />
+                <Text style={styles.streakCardValue}>{stats.longestStreak}</Text>
+                <Text style={styles.streakCardLabel}>Best</Text>
+              </View>
+              <View style={styles.streakCard}>
+                <Ionicons name="calendar-outline" size={22} color="#5ac8fa" />
+                <Text style={styles.streakCardValue}>{stats.totalWeeksPlayed}</Text>
+                <Text style={styles.streakCardLabel}>Weeks</Text>
+              </View>
+            </View>
+          )}
+
+          {/* Sport Type Stats */}
+          {stats.sportTypeStats && stats.sportTypeStats.length > 0 && (
+            <View style={styles.sportStatsContainer}>
+              {stats.sportTypeStats.slice(0, 4).map((sport) => (
+                <View key={sport.sportType} style={styles.sportStatItem}>
+                  <Text style={styles.sportStatValue}>{sport.count}</Text>
+                  <Text style={styles.sportStatLabel}>{sport.sportType}</Text>
+                </View>
+              ))}
+            </View>
           )}
         </View>
 
-        {/* Preferred Positions */}
+        {/* ── Rating Cards ─────────────────────────────── */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Ratings</Text>
+
+          {/* Overall Rating */}
+          <View style={styles.overallRatingCard}>
+            <View style={styles.overallRatingLeft}>
+              <Text style={styles.overallRatingBig}>
+                {ratingSummary.totalRatings > 0 ? ratingSummary.averageOverall.toFixed(1) : '—'}
+              </Text>
+              <View style={styles.starsRow}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <Ionicons
+                    key={star}
+                    name={star <= Math.round(ratingSummary.averageOverall) ? 'star' : 'star-outline'}
+                    size={14}
+                    color={star <= Math.round(ratingSummary.averageOverall) ? '#FFD700' : 'rgba(255,255,255,0.15)'}
+                  />
+                ))}
+              </View>
+              <Text style={styles.overallRatingCount}>
+                {ratingSummary.totalRatings > 0 ? `${ratingSummary.totalRatings} ratings` : 'No ratings yet'}
+              </Text>
+            </View>
+            <View style={styles.overallRatingRight}>
+              {ratingCategories.map((cat) => (
+                <View key={cat.label} style={styles.ratingBarRow}>
+                  <View style={styles.ratingBarLabelWrap}>
+                    <Ionicons name={cat.icon} size={13} color={cat.color} />
+                    <Text style={styles.ratingBarLabel}>{cat.label}</Text>
+                  </View>
+                  <View style={styles.ratingBarTrack}>
+                    <View
+                      style={[
+                        styles.ratingBarFill,
+                        {
+                          width: `${cat.value > 0 ? (cat.value / 5) * 100 : 0}%`,
+                          backgroundColor: cat.color,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={styles.ratingBarValue}>
+                    {cat.value > 0 ? cat.value.toFixed(1) : '—'}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+
+          {/* Recent Reviews */}
+          {recentRatings.length > 0 && (
+            <View style={styles.reviewsContainer}>
+              <Text style={styles.subSectionTitle}>Recent Reviews</Text>
+              {recentRatings.map((rating) => (
+                <View key={rating.id} style={styles.reviewCard}>
+                  <View style={styles.reviewHeader}>
+                    <View style={styles.reviewAuthorRow}>
+                      {rating.rater?.avatar_url ? (
+                        <Image source={{ uri: rating.rater.avatar_url }} style={styles.reviewAuthorAvatar} contentFit="cover" />
+                      ) : (
+                        <View style={styles.reviewAuthorAvatarPlaceholder}>
+                          <Text style={styles.reviewAuthorInitial}>
+                            {(rating.rater?.name || '?')[0].toUpperCase()}
+                          </Text>
+                        </View>
+                      )}
+                      <Text style={styles.reviewAuthor}>
+                        {rating.rater?.name || 'Anonymous'}
+                      </Text>
+                    </View>
+                    <View style={styles.reviewRatingBadge}>
+                      <Ionicons name="star" size={11} color="#FFD700" />
+                      <Text style={styles.reviewRatingText}>
+                        {rating.overall_rating?.toFixed(1) || '—'}
+                      </Text>
+                    </View>
+                  </View>
+                  {rating.comment ? (
+                    <Text style={styles.reviewComment}>{rating.comment}</Text>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+
+        {/* ── Preferred Positions ──────────────────────── */}
         {userPositions.length > 0 && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Preferred Positions</Text>
@@ -464,19 +760,19 @@ export default function PlayerProfileScreen() {
                 <Text style={styles.positionSportLabel}>{sport}</Text>
                 <View style={styles.positionTagsRow}>
                   {positions.primary.map(pos => (
-                    <View key={pos.id} style={[styles.positionTag, { backgroundColor: '#E8F5E9', borderColor: '#34C759' }]}>
+                    <View key={pos.id} style={[styles.positionTag, { backgroundColor: 'rgba(52,199,89,0.12)', borderColor: 'rgba(52,199,89,0.3)' }]}>
                       <Text style={[styles.positionTagCode, { color: '#34C759' }]}>{pos.position_code}</Text>
                       <Text style={styles.positionTagName}>{pos.position_name}</Text>
                     </View>
                   ))}
                   {positions.secondary.map(pos => (
-                    <View key={pos.id} style={[styles.positionTag, { backgroundColor: '#E3F2FD', borderColor: '#007AFF' }]}>
-                      <Text style={[styles.positionTagCode, { color: '#007AFF' }]}>{pos.position_code}</Text>
+                    <View key={pos.id} style={[styles.positionTag, { backgroundColor: 'rgba(90,200,250,0.12)', borderColor: 'rgba(90,200,250,0.3)' }]}>
+                      <Text style={[styles.positionTagCode, { color: '#5ac8fa' }]}>{pos.position_code}</Text>
                       <Text style={styles.positionTagName}>{pos.position_name}</Text>
                     </View>
                   ))}
                   {positions.canPlay.map(pos => (
-                    <View key={pos.id} style={[styles.positionTag, { backgroundColor: '#FFF3E0', borderColor: '#FF9500' }]}>
+                    <View key={pos.id} style={[styles.positionTag, { backgroundColor: 'rgba(255,149,0,0.12)', borderColor: 'rgba(255,149,0,0.3)' }]}>
                       <Text style={[styles.positionTagCode, { color: '#FF9500' }]}>{pos.position_code}</Text>
                       <Text style={styles.positionTagName}>{pos.position_name}</Text>
                     </View>
@@ -487,148 +783,86 @@ export default function PlayerProfileScreen() {
           </View>
         )}
 
-        {/* Statistics Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Statistics</Text>
-          <View style={styles.statsGrid}>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{stats.totalRuns}</Text>
-              <Text style={styles.statLabel}>Total Runs</Text>
-            </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{stats.upcomingRuns}</Text>
-              <Text style={styles.statLabel}>Upcoming</Text>
-            </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{stats.pastRuns}</Text>
-              <Text style={styles.statLabel}>Past</Text>
-            </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{stats.checkIns}</Text>
-              <Text style={styles.statLabel}>Check-ins</Text>
-            </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{stats.attendanceRate}%</Text>
-              <Text style={styles.statLabel}>Attendance</Text>
-            </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{stats.currentStreak}</Text>
-              <Text style={styles.statLabel}>Week Streak</Text>
-            </View>
-          </View>
-
-          {/* Streaks */}
-          {(stats.currentStreak > 0 || stats.longestStreak > 0) && (
-            <View style={styles.streakContainer}>
-              <View style={styles.streakItem}>
-                <Ionicons name="flame" size={20} color="#FF9500" />
-                <View style={styles.streakInfo}>
-                  <Text style={styles.streakLabel}>Current Streak</Text>
-                  <Text style={styles.streakValue}>{`${stats.currentStreak} weeks`}</Text>
-                </View>
-              </View>
-              <View style={styles.streakItem}>
-                <Ionicons name="trophy" size={20} color="#FFD700" />
-                <View style={styles.streakInfo}>
-                  <Text style={styles.streakLabel}>Longest Streak</Text>
-                  <Text style={styles.streakValue}>{`${stats.longestStreak} weeks`}</Text>
-                </View>
+        {/* ── Recent Runs Together ─────────────────────── */}
+        {!isOwnProfile && sharedRuns.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeaderRow}>
+              <Ionicons name="git-merge-outline" size={18} color="#34C759" />
+              <Text style={styles.sectionTitle}>Runs Together</Text>
+              <View style={styles.sharedRunsCount}>
+                <Text style={styles.sharedRunsCountText}>{sharedRuns.length}</Text>
               </View>
             </View>
-          )}
-
-          {/* Sport Type Stats */}
-          {stats.sportTypeStats.length > 0 && (
-            <View style={styles.subSection}>
-              <Text style={styles.subSectionTitle}>By Sport</Text>
-              <View style={styles.sportStatsContainer}>
-                {stats.sportTypeStats.slice(0, 4).map((sport) => (
-                  <View key={sport.sportType} style={styles.sportStatItem}>
-                    <Text style={styles.sportStatValue}>{sport.count}</Text>
-                    <Text style={styles.sportStatLabel}>{sport.sportType}</Text>
+            {sharedRuns.map((run) => {
+              const runStatus = getRunStatus(run);
+              const statusInfo = getRunStatusInfo(runStatus);
+              return (
+                <TouchableOpacity
+                  key={run.id}
+                  style={styles.sharedRunCard}
+                  onPress={() => router.push(`/run-details?runId=${run.id}`)}
+                >
+                  <View style={styles.sharedRunLeft}>
+                    <Text style={styles.sharedRunFacility}>{run.facility?.name || 'Unknown'}</Text>
+                    <Text style={styles.sharedRunDate}>
+                      {formatDate(run.start_time)} · {run.format}
+                    </Text>
                   </View>
-                ))}
-              </View>
-            </View>
-          )}
-        </View>
-
-        {/* Ratings Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Ratings</Text>
-          <View style={styles.ratingSummaryCard}>
-            <View style={styles.ratingSummaryHeader}>
-              <Ionicons name="star" size={18} color="#FFD700" />
-              <Text style={styles.ratingSummaryValue}>
-                {ratingSummary.totalRatings > 0 ? ratingSummary.averageOverall.toFixed(1) : '—'}
-              </Text>
-              <Text style={styles.ratingSummaryLabel}>
-                {ratingSummary.totalRatings > 0
-                  ? `${ratingSummary.totalRatings} ratings`
-                  : 'No ratings yet'}
-              </Text>
-            </View>
-            <View style={styles.ratingSummaryDetails}>
-              <View style={styles.ratingDetailItem}>
-                <Text style={styles.ratingDetailLabel}>Sportsmanship</Text>
-                <Text style={styles.ratingDetailValue}>
-                  {ratingSummary.averageSportsmanship > 0 ? ratingSummary.averageSportsmanship.toFixed(1) : '—'}
-                </Text>
-              </View>
-              <View style={styles.ratingDetailItem}>
-                <Text style={styles.ratingDetailLabel}>Skill</Text>
-                <Text style={styles.ratingDetailValue}>
-                  {ratingSummary.averageSkill > 0 ? ratingSummary.averageSkill.toFixed(1) : '—'}
-                </Text>
-              </View>
-              <View style={styles.ratingDetailItem}>
-                <Text style={styles.ratingDetailLabel}>Punctuality</Text>
-                <Text style={styles.ratingDetailValue}>
-                  {ratingSummary.averagePunctuality > 0 ? ratingSummary.averagePunctuality.toFixed(1) : '—'}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          {recentRatings.length > 0 && (
-            <View style={styles.subSection}>
-              <Text style={styles.subSectionTitle}>Recent Reviews</Text>
-              <View style={styles.reviewsList}>
-                {recentRatings.map((rating) => (
-                  <View key={rating.id} style={styles.reviewCard}>
-                    <View style={styles.reviewHeader}>
-                      <Text style={styles.reviewAuthor}>
-                        {rating.rater?.name || 'Anonymous'}
-                      </Text>
-                      <View style={styles.reviewRatingBadge}>
-                        <Ionicons name="star" size={12} color="#FFD700" />
-                        <Text style={styles.reviewRatingText}>
-                          {rating.overall_rating?.toFixed(1) || '—'}
-                        </Text>
-                      </View>
-                    </View>
-                    {rating.comment ? (
-                      <Text style={styles.reviewComment}>{rating.comment}</Text>
-                    ) : null}
+                  <View style={[styles.sharedRunStatusBadge, { backgroundColor: statusInfo.color + '20' }]}>
+                    <Ionicons name={statusInfo.icon as any} size={11} color={statusInfo.color} />
+                    <Text style={[styles.sharedRunStatusText, { color: statusInfo.color }]}>{statusInfo.label}</Text>
                   </View>
-                ))}
-              </View>
-            </View>
-          )}
-        </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
 
-        {/* Recent Runs Section */}
+        {/* ── Recent Runs ──────────────────────────────── */}
         {recentRuns.length > 0 && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Recent Runs</Text>
-            <FlatList
-              data={recentRuns}
-              renderItem={renderRunItem}
-              keyExtractor={(item) => item.id}
-              scrollEnabled={false}
-            />
+            {recentRuns.map((item) => {
+              const status = getRunStatus(item);
+              const statusInfo = getRunStatusInfo(status);
+              const playerCount = item.participants?.length || 0;
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={styles.runCard}
+                  onPress={() => router.push(`/run-details?runId=${item.id}`)}
+                >
+                  <View style={styles.runCardHeader}>
+                    <View style={styles.runCardInfo}>
+                      <Text style={styles.runFacilityName}>{item.facility?.name || 'Unknown Facility'}</Text>
+                      <Text style={styles.runFormat}>{item.format}</Text>
+                    </View>
+                    <View style={[styles.statusBadge, { backgroundColor: statusInfo.color + '20' }]}>
+                      <Ionicons name={statusInfo.icon as any} size={11} color={statusInfo.color} />
+                      <Text style={[styles.statusText, { color: statusInfo.color }]}>{statusInfo.label}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.runCardDetails}>
+                    <View style={styles.detailRow}>
+                      <Ionicons name="calendar-outline" size={13} color="#667" />
+                      <Text style={styles.detailText}>
+                        {`${formatDate(item.start_time)} at ${formatTime(item.start_time)}`}
+                      </Text>
+                    </View>
+                    <View style={styles.detailRow}>
+                      <Ionicons name="people-outline" size={13} color="#667" />
+                      <Text style={styles.detailText}>
+                        {`${playerCount}/${item.max_players} players`}
+                      </Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         )}
+
+        <View style={{ height: 40 }} />
       </ScrollView>
     </View>
   );
@@ -637,258 +871,394 @@ export default function PlayerProfileScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#0a1a10',
+  },
+  scrollView: {
+    flex: 1,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    paddingTop: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  backButton: {
-    marginRight: 12,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    flex: 1,
-  },
-  editButton: {
-    padding: 4,
-  },
-  content: {
-    flex: 1,
-  },
-  profileSection: {
-    alignItems: 'center',
-    padding: 24,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  avatarContainer: {
-    marginBottom: 16,
-  },
-  avatar: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: '#f0f0f0',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  name: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 4,
-    color: '#000',
-  },
-  email: {
-    fontSize: 16,
-    color: '#666',
-  },
-  playerHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-    width: '100%',
-  },
-  playerNameContainer: {
-    flex: 1,
-  },
-  skillBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 16,
-    gap: 6,
-  },
-  skillBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  section: {
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 16,
-    color: '#000',
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  statCard: {
-    flex: 1,
-    minWidth: '45%',
-    backgroundColor: '#f8f8f8',
-    padding: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#007AFF',
-    marginBottom: 4,
-  },
-  statLabel: {
-    fontSize: 14,
-    color: '#666',
-  },
-  runCard: {
-    backgroundColor: '#f8f8f8',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 8,
-  },
-  runCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8,
-  },
-  runCardInfo: {
-    flex: 1,
-  },
-  facilityName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#000',
-    marginBottom: 2,
-  },
-  runFormat: {
-    fontSize: 12,
-    color: '#666',
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 6,
-    gap: 3,
-  },
-  statusText: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  runCardDetails: {
-    gap: 4,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  detailText: {
-    fontSize: 12,
-    color: '#666',
+    backgroundColor: '#0a1a10',
   },
   emptyContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 32,
+    gap: 12,
   },
   emptyText: {
     fontSize: 16,
-    color: '#999',
+    color: '#667',
+    fontWeight: '600',
   },
-  streakContainer: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 16,
+  // Hero
+  heroGradient: {
+    paddingTop: 54,
+    paddingBottom: 24,
+    paddingHorizontal: 16,
+    alignItems: 'center',
   },
-  streakItem: {
-    flex: 1,
+  heroHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8f8f8',
-    padding: 12,
-    borderRadius: 12,
-    gap: 10,
+    justifyContent: 'space-between',
+    width: '100%',
+    marginBottom: 20,
   },
-  streakInfo: {
-    flex: 1,
+  heroHeaderActions: {
+    flexDirection: 'row',
+    gap: 8,
   },
-  streakLabel: {
-    fontSize: 12,
-    color: '#666',
+  heroHeaderBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroAvatarWrap: {
+    marginBottom: 14,
+  },
+  heroAvatar: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+    borderWidth: 3,
+    borderColor: 'rgba(52,199,89,0.3)',
+  },
+  heroName: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#e8f5e9',
     marginBottom: 2,
+    textAlign: 'center',
   },
-  streakValue: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#000',
+  heroEmail: {
+    fontSize: 13,
+    color: '#667',
+    marginBottom: 6,
   },
-  subSection: {
-    marginTop: 20,
-  },
-  subSectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#000',
-    marginBottom: 12,
-  },
-  ratingSummaryCard: {
-    backgroundColor: '#f8f8f8',
-    borderRadius: 12,
-    padding: 16,
-  },
-  ratingSummaryHeader: {
+  heroBadgesRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 12,
+    marginTop: 8,
+    flexWrap: 'wrap',
+    justifyContent: 'center',
   },
-  ratingSummaryValue: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#000',
-  },
-  ratingSummaryLabel: {
-    fontSize: 14,
-    color: '#666',
-  },
-  ratingSummaryDetails: {
+  heroBadge: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
-  ratingDetailItem: {
-    flex: 1,
+  heroBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#cde6d0',
+  },
+  heroBadgeSubtext: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#667',
+  },
+  // Mutual Friends
+  mutualFriendsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: 'rgba(52,199,89,0.08)',
+  },
+  mutualAvatarStack: {
+    flexDirection: 'row',
     alignItems: 'center',
   },
-  ratingDetailLabel: {
-    fontSize: 12,
-    color: '#666',
-    marginBottom: 4,
+  mutualAvatarWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: '#0a1a10',
+    overflow: 'hidden',
   },
-  ratingDetailValue: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#007AFF',
+  mutualAvatarImg: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
   },
-  reviewsList: {
+  mutualAvatarPlaceholder: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(52,199,89,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mutualAvatarInitial: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#34C759',
+  },
+  mutualFriendsText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#34C759',
+  },
+  // Quick Action Row
+  quickActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 18,
+    width: '100%',
+  },
+  quickActionBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 12,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  quickActionLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#cde6d0',
+  },
+  quickActionBtnFill: {
+    flex: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 14,
+    backgroundColor: '#34C759',
+  },
+  quickActionBtnWarning: {
+    backgroundColor: '#FF9500',
+  },
+  quickActionBtnAccepted: {
+    backgroundColor: 'rgba(52,199,89,0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.3)',
+  },
+  quickActionFillLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  // Stats Section
+  statsSection: {
+    padding: 16,
+    gap: 12,
+  },
+  statsRow: {
+    flexDirection: 'row',
     gap: 10,
   },
+  statBox: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+    gap: 4,
+  },
+  statBoxValue: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: '#e8f5e9',
+  },
+  statBoxLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#667',
+  },
+  streakRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  streakCard: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+    gap: 4,
+  },
+  streakCardValue: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#e8f5e9',
+  },
+  streakCardLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#667',
+  },
+  sportStatsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  sportStatItem: {
+    flex: 1,
+    minWidth: '45%',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+  },
+  sportStatValue: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: '#34C759',
+    marginBottom: 2,
+  },
+  sportStatLabel: {
+    fontSize: 11,
+    color: '#667',
+    textTransform: 'capitalize',
+    fontWeight: '600',
+  },
+  // Sections
+  section: {
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(52,199,89,0.08)',
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 14,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#e8f5e9',
+    marginBottom: 14,
+  },
+  subSectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#cde6d0',
+    marginBottom: 10,
+  },
+  // Rating Cards
+  overallRatingCard: {
+    flexDirection: 'row',
+    borderRadius: 16,
+    padding: 16,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    gap: 16,
+  },
+  overallRatingLeft: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 80,
+  },
+  overallRatingBig: {
+    fontSize: 36,
+    fontWeight: '900',
+    color: '#e8f5e9',
+  },
+  starsRow: {
+    flexDirection: 'row',
+    gap: 2,
+    marginVertical: 4,
+  },
+  overallRatingCount: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#667',
+  },
+  overallRatingRight: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: 10,
+  },
+  ratingBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  ratingBarLabelWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    width: 100,
+  },
+  ratingBarLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#667',
+  },
+  ratingBarTrack: {
+    flex: 1,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    overflow: 'hidden',
+  },
+  ratingBarFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  ratingBarValue: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#cde6d0',
+    width: 28,
+    textAlign: 'right',
+  },
+  // Reviews
+  reviewsContainer: {
+    marginTop: 16,
+  },
   reviewCard: {
-    backgroundColor: '#f8f8f8',
+    backgroundColor: 'rgba(255,255,255,0.04)',
     borderRadius: 12,
     padding: 12,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
   },
   reviewHeader: {
     flexDirection: 'row',
@@ -896,83 +1266,63 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 6,
   },
+  reviewAuthorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  reviewAuthorAvatar: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+  },
+  reviewAuthorAvatarPlaceholder: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reviewAuthorInitial: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#34C759',
+  },
   reviewAuthor: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#000',
+    color: '#cde6d0',
   },
   reviewRatingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FFF8E1',
+    gap: 3,
+    backgroundColor: 'rgba(255,215,0,0.1)',
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderRadius: 10,
   },
   reviewRatingText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#FF9500',
+    fontWeight: '700',
+    color: '#FFD700',
   },
   reviewComment: {
     fontSize: 13,
-    color: '#666',
+    color: '#b8d4be',
+    lineHeight: 18,
   },
-  sportStatsContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  sportStatItem: {
-    flex: 1,
-    minWidth: '45%',
-    backgroundColor: '#f8f8f8',
-    padding: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  sportStatValue: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#007AFF',
-    marginBottom: 4,
-  },
-  sportStatLabel: {
-    fontSize: 12,
-    color: '#666',
-    textTransform: 'capitalize',
-  },
-  friendButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#007AFF',
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    marginTop: 16,
-    gap: 8,
-  },
-  friendButtonAccepted: {
-    backgroundColor: '#34C759',
-  },
-  friendButtonPending: {
-    backgroundColor: '#FF9500',
-  },
-  friendButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
+  // Positions
   positionSportSection: {
-    marginBottom: 16,
+    marginBottom: 14,
   },
   positionSportLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#666',
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#667',
     marginBottom: 8,
+    textTransform: 'capitalize',
   },
   positionTagsRow: {
     flexDirection: 'row',
@@ -994,6 +1344,113 @@ const styles = StyleSheet.create({
   },
   positionTagName: {
     fontSize: 12,
-    color: '#666',
+    color: '#667',
+    fontWeight: '600',
+  },
+  // Shared Runs
+  sharedRunsCount: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(52,199,89,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sharedRunsCountText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#34C759',
+  },
+  sharedRunCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+    marginBottom: 8,
+  },
+  sharedRunLeft: {
+    flex: 1,
+  },
+  sharedRunFacility: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#e8f5e9',
+    marginBottom: 2,
+  },
+  sharedRunDate: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#667',
+  },
+  sharedRunStatusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  sharedRunStatusText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  // Run Cards
+  runCard: {
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+  },
+  runCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 8,
+  },
+  runCardInfo: {
+    flex: 1,
+  },
+  runFacilityName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#e8f5e9',
+    marginBottom: 2,
+  },
+  runFormat: {
+    fontSize: 12,
+    color: '#667',
+    fontWeight: '600',
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 8,
+    gap: 3,
+  },
+  statusText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  runCardDetails: {
+    gap: 4,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  detailText: {
+    fontSize: 12,
+    color: '#667',
+    fontWeight: '600',
   },
 });

@@ -22,7 +22,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 40,
     alignSelf: 'center',
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     borderRadius: 30,
     paddingHorizontal: 32,
     paddingVertical: 16,

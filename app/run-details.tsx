@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -10,8 +10,11 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  Dimensions,
+  Animated,
 } from 'react-native';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../src/contexts/AuthContext';
@@ -122,6 +125,17 @@ function RunDetailsScreenContent() {
 
   // Hooks must be called before any early returns
   const timeUntil = useCountdown(run?.start_time || null);
+
+  // Circular countdown for runs starting within an hour (must be before early returns)
+  const countdownDisplay = useMemo(() => {
+    if (!run || !timeUntil || timeUntil.totalSeconds <= 0) return null;
+    const runStatus = getRunStatus(run);
+    if (runStatus !== 'upcoming') return null;
+    if (timeUntil.totalSeconds > 3600) return null; // Only show circle for < 1 hour
+    const progress = 1 - (timeUntil.totalSeconds / 3600);
+    const text = formatCountdown(timeUntil) || '';
+    return { progress, text };
+  }, [run, timeUntil]);
 
   useEffect(() => {
     if (!runId) return;
@@ -851,6 +865,14 @@ function RunDetailsScreenContent() {
 
       setCheckedIn(true);
       Alert.alert('Success', 'You pulled up! Have fun!');
+
+      // Track check-in for app store review prompt
+      try {
+        const { recordCheckInAndMaybePromptReview } = require('../src/services/storeReview');
+        recordCheckInAndMaybePromptReview();
+      } catch {
+        // Non-critical
+      }
     } catch (error: any) {
       console.error('Error checking in:', error);
       Alert.alert('Error', 'Failed to check in');
@@ -880,7 +902,7 @@ function RunDetailsScreenContent() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
+        <ActivityIndicator size="large" color="#34C759" />
       </View>
     );
   }
@@ -942,13 +964,94 @@ function RunDetailsScreenContent() {
     if (primaryAction.key === 'check_in') return handleCheckIn();
   };
 
+  // Friends NOT going (for invite)
+  const friendsNotGoing = allFriends.filter(f => !friendsGoing.some(fg => fg.id === f.id));
+
   const tabContent =
     activeTab === 'details' ? (
       <>
-        <Text style={styles.facilityName}>{run.facility?.name || 'Unknown Facility'}</Text>
-        <Text style={styles.address}>{run.facility?.address || 'Address not available'}</Text>
+        {/* Post-Run Recap CTA */}
+        {isPostRun && isJoined && (
+          <View style={styles.postRunCard}>
+            <LinearGradient
+              colors={['rgba(52,199,89,0.15)', 'rgba(27,122,66,0.08)']}
+              style={styles.postRunGradient}
+            >
+              <View style={styles.postRunIconWrap}>
+                <Ionicons name="trophy" size={28} color="#34C759" />
+              </View>
+              <Text style={styles.postRunTitle}>Game Complete!</Text>
+              <Text style={styles.postRunSubtitle}>
+                Rate your teammates and see how the game went
+              </Text>
+              <View style={styles.postRunActions}>
+                <TouchableOpacity
+                  style={styles.postRunBtn}
+                  onPress={() => setActiveTab('discussion')}
+                >
+                  <Ionicons name="star" size={16} color="#fff" />
+                  <Text style={styles.postRunBtnText}>Rate Players</Text>
+                </TouchableOpacity>
+                {run.id && (
+                  <TouchableOpacity
+                    style={styles.postRunBtnSecondary}
+                    onPress={() => router.push({ pathname: '/run-recap', params: { runId: run.id } })}
+                  >
+                    <Ionicons name="stats-chart" size={16} color="#34C759" />
+                    <Text style={styles.postRunBtnSecondaryText}>View Recap</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </LinearGradient>
+          </View>
+        )}
 
-        {/* Summary (simplified) */}
+        {/* Friends Going Callout */}
+        {friendsGoing.length > 0 ? (
+          <View style={styles.friendsGoingCard}>
+            <View style={styles.friendsGoingHeader}>
+              <Ionicons name="people" size={16} color="#34C759" />
+              <Text style={styles.friendsGoingTitle}>
+                {friendsGoing.length} {friendsGoing.length === 1 ? 'Friend' : 'Friends'} Going
+              </Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.friendsGoingScroll}>
+              {friendsGoing.map((friend) => (
+                <TouchableOpacity
+                  key={friend.id}
+                  style={styles.friendGoingChip}
+                  onPress={() => router.push(`/player/${friend.id}`)}
+                >
+                  {friend.avatar_url ? (
+                    <Image source={{ uri: friend.avatar_url }} style={styles.friendGoingAvatar} contentFit="cover" />
+                  ) : (
+                    <View style={styles.friendGoingAvatarPlaceholder}>
+                      <Text style={styles.friendGoingInitial}>{(friend.name || '?')[0].toUpperCase()}</Text>
+                    </View>
+                  )}
+                  <Text style={styles.friendGoingName} numberOfLines={1}>{friend.name?.split(' ')[0] || 'Friend'}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            {friendsNotGoing.length > 0 ? (
+              <TouchableOpacity style={styles.inviteFriendsBtn} onPress={handleShareRun}>
+                <Ionicons name="person-add-outline" size={14} color="#34C759" />
+                <Text style={styles.inviteFriendsBtnText}>Invite {friendsNotGoing.length} more</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : friendsNotGoing.length > 0 && isJoined ? (
+          <TouchableOpacity style={styles.inviteFriendsCardEmpty} onPress={handleShareRun}>
+            <Ionicons name="people-outline" size={20} color="#667" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.inviteFriendsEmptyTitle}>No friends in this game yet</Text>
+              <Text style={styles.inviteFriendsEmptySubtitle}>Invite {friendsNotGoing.length} friends to join!</Text>
+            </View>
+            <Ionicons name="share-outline" size={18} color="#34C759" />
+          </TouchableOpacity>
+        ) : null}
+
+        {/* Summary Card */}
         <View style={styles.summaryCard}>
           <View style={styles.summaryTopRow}>
             <View style={[styles.statusBadge, { backgroundColor: statusInfo.color + '20' }]}>
@@ -1219,7 +1322,7 @@ function RunDetailsScreenContent() {
                 style={styles.addPlaylistBtn}
                 onPress={() => setShowAddPlaylistModal(true)}
               >
-                <Ionicons name="add" size={18} color="#007AFF" />
+                <Ionicons name="add" size={18} color="#34C759" />
                 <Text style={styles.addPlaylistBtnText}>Add</Text>
               </TouchableOpacity>
             )}
@@ -1288,7 +1391,7 @@ function RunDetailsScreenContent() {
                     style={styles.participantCard}
                     onPress={() => {
                       if (!isCurrentUser) router.push(`/player/${participant.user_id}`);
-                      else router.push('/profile');
+                      else router.push('/(tabs)/profile');
                     }}
                   >
                     <View style={styles.participantAvatar}>
@@ -1302,7 +1405,7 @@ function RunDetailsScreenContent() {
                         <Ionicons
                           name="person"
                           size={24}
-                          color={isCurrentUser ? '#007AFF' : '#666'}
+                          color={isCurrentUser ? '#34C759' : '#666'}
                         />
                       )}
                     </View>
@@ -1356,6 +1459,20 @@ function RunDetailsScreenContent() {
           </View>
         )}
 
+        {/* Team Balancer Button */}
+        {run.participants && run.participants.length >= 2 && (
+          <View style={styles.section}>
+            <TouchableOpacity
+              style={styles.teamBalancerButton}
+              onPress={() => router.push({ pathname: '/team-balancer', params: { runId: run.id } })}
+            >
+              <Ionicons name="git-branch-outline" size={20} color="#fff" />
+              <Text style={styles.teamBalancerButtonText}>Balance Teams</Text>
+              <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.5)" />
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* Waitlist Section */}
         {waitlistList.length > 0 && (
           <View style={styles.section}>
@@ -1381,7 +1498,7 @@ function RunDetailsScreenContent() {
                     ]}
                     onPress={() => {
                       if (!isCurrentUser) router.push(`/player/${waitlistEntry.user_id}`);
-                      else router.push('/profile');
+                      else router.push('/(tabs)/profile');
                     }}
                   >
                     <View style={styles.waitlistPositionBadge}>
@@ -1586,21 +1703,126 @@ function RunDetailsScreenContent() {
       </>
     );
 
+  const isPostRun = run.status === 'completed' || (status === 'completed');
+
   return (
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
     >
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Run Details</Text>
-        <TouchableOpacity onPress={handleShareRun} style={styles.shareButton}>
-          <Ionicons name="share-outline" size={20} color="#fff" />
-        </TouchableOpacity>
+      {/* Hero Header */}
+      <View style={styles.heroContainer}>
+        {run.facility?.image_url ? (
+          <Image source={{ uri: run.facility.image_url }} style={styles.heroImage} contentFit="cover" />
+        ) : (
+          <View style={styles.heroImagePlaceholder}>
+            <Ionicons name="basketball-outline" size={48} color="rgba(52,199,89,0.3)" />
+          </View>
+        )}
+        <LinearGradient
+          colors={['transparent', 'rgba(10,26,16,0.7)', '#0a1a10']}
+          style={styles.heroGradient}
+        />
+        <View style={styles.heroOverlay}>
+          <View style={styles.heroTopRow}>
+            <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+              <Ionicons name="arrow-back" size={22} color="#fff" />
+            </TouchableOpacity>
+            <View style={styles.heroTopActions}>
+              <TouchableOpacity onPress={handleShareRun} style={styles.heroActionBtn}>
+                <Ionicons name="share-outline" size={18} color="#fff" />
+              </TouchableOpacity>
+            </View>
+          </View>
+          <View style={styles.heroBottom}>
+            <View style={styles.heroBadgeRow}>
+              <View style={[styles.heroStatusPill, { backgroundColor: statusInfo.color + '30' }]}>
+                <Ionicons name={statusInfo.icon as any} size={13} color={statusInfo.color} />
+                <Text style={[styles.heroStatusText, { color: statusInfo.color }]}>{statusInfo.label}</Text>
+              </View>
+              <View style={styles.heroFormatPill}>
+                <Text style={styles.heroFormatText}>{run.format}</Text>
+              </View>
+              {run.template_id ? (
+                <View style={styles.heroRecurringPill}>
+                  <Ionicons name="repeat" size={12} color="#AF52DE" />
+                  <Text style={styles.heroRecurringText}>Recurring</Text>
+                </View>
+              ) : null}
+              {isJoined ? (
+                <View style={styles.heroJoinedPill}>
+                  <Ionicons name="checkmark-circle" size={13} color="#34C759" />
+                  <Text style={styles.heroJoinedText}>{checkedIn ? 'Checked In' : 'Joined'}</Text>
+                </View>
+              ) : null}
+            </View>
+            <Text style={styles.heroFacilityName}>{run.facility?.name || 'Unknown Facility'}</Text>
+            <Text style={styles.heroAddress}>{run.facility?.address || ''}</Text>
+            {/* Countdown circle for imminent runs */}
+            {countdownDisplay ? (
+              <View style={styles.countdownCircleRow}>
+                <View style={styles.countdownCircle}>
+                  <View style={[styles.countdownCircleProgress, { 
+                    borderTopColor: countdownDisplay.progress > 0.25 ? '#34C759' : '#FF9500',
+                    borderRightColor: countdownDisplay.progress > 0.5 ? '#34C759' : 'rgba(255,255,255,0.1)',
+                    borderBottomColor: countdownDisplay.progress > 0.75 ? '#34C759' : 'rgba(255,255,255,0.1)',
+                    borderLeftColor: countdownDisplay.progress > 0 ? '#34C759' : 'rgba(255,255,255,0.1)',
+                    transform: [{ rotate: `${countdownDisplay.progress * 360}deg` }],
+                  }]} />
+                  <Ionicons name="time" size={16} color="#34C759" />
+                </View>
+                <Text style={styles.countdownCircleText}>Starts in {countdownDisplay.text}</Text>
+              </View>
+            ) : countdown && status === 'upcoming' && timeUntil && timeUntil.totalSeconds > 0 ? (
+              <View style={styles.countdownCircleRow}>
+                <Ionicons name="time-outline" size={16} color="#5ac8fa" />
+                <Text style={styles.countdownCircleText}>Starts in {countdown}</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
       </View>
+
+      {/* Participant Avatars Preview */}
+      {run.participants && run.participants.length > 0 ? (
+        <View style={styles.avatarPreviewBar}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.avatarPreviewScroll}>
+            {run.participants.slice(0, 12).map((p) => (
+              <TouchableOpacity
+                key={p.id}
+                onPress={() => p.user_id === user?.id ? router.push('/(tabs)/profile') : router.push(`/player/${p.user_id}`)}
+                style={styles.avatarPreviewItem}
+              >
+                {p.user?.avatar_url ? (
+                  <Image source={{ uri: p.user.avatar_url }} style={styles.avatarPreviewImg} contentFit="cover" />
+                ) : (
+                  <View style={styles.avatarPreviewPlaceholder}>
+                    <Text style={styles.avatarPreviewInitial}>
+                      {(p.user?.name || '?')[0].toUpperCase()}
+                    </Text>
+                  </View>
+                )}
+                {p.checked_in ? (
+                  <View style={styles.avatarCheckedInDot} />
+                ) : null}
+              </TouchableOpacity>
+            ))}
+            {run.participants.length > 12 ? (
+              <View style={styles.avatarPreviewMore}>
+                <Text style={styles.avatarPreviewMoreText}>+{run.participants.length - 12}</Text>
+              </View>
+            ) : null}
+          </ScrollView>
+          <Text style={styles.avatarPreviewCount}>
+            {playerCount}/{run.max_players} players
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.avatarPreviewBar}>
+          <Text style={styles.avatarPreviewEmpty}>No players yet — be the first!</Text>
+        </View>
+      )}
 
       <View style={styles.tabBar}>
         {(['details', 'people', 'discussion'] as const).map((t) => {
@@ -1625,7 +1847,7 @@ function RunDetailsScreenContent() {
                 setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), 0);
               }}
             >
-              <Ionicons name={icon as any} size={16} color={selected ? '#007AFF' : '#999'} />
+              <Ionicons name={icon as any} size={16} color={selected ? '#34C759' : '#667'} />
               <Text style={[styles.tabText, selected && styles.tabTextActive]}>{label}</Text>
               {t !== 'details' && count > 0 ? (
                 <View style={[styles.tabCountBadge, selected && styles.tabCountBadgeActive]}>
@@ -1710,7 +1932,7 @@ function RunDetailsScreenContent() {
             onPress={() => router.push({ pathname: '/run-chat', params: { runId: run.id } })}
             activeOpacity={0.9}
           >
-            <Ionicons name="chatbubbles" size={18} color="#007AFF" />
+            <Ionicons name="chatbubbles" size={18} color="#34C759" />
           </TouchableOpacity>
         ) : null}
 
@@ -1751,7 +1973,7 @@ function RunDetailsScreenContent() {
 
       <ScrollToTopButton
         visible={showScrollTop}
-        theme="light"
+        theme="dark"
         direction="top"
         onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
         style={{ bottom: activeTab === 'discussion' ? 220 : 136 }}
@@ -1759,7 +1981,7 @@ function RunDetailsScreenContent() {
 
       <ScrollToTopButton
         visible={showScrollBottom}
-        theme="light"
+        theme="dark"
         direction="bottom"
         onPress={() => scrollRef.current?.scrollToEnd({ animated: true })}
         style={{ bottom: activeTab === 'discussion' ? 168 : 84 }}
@@ -1812,54 +2034,271 @@ export default function RunDetailsScreen() {
   );
 }
 
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#0a1a10',
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: '#0a1a10',
   },
-  header: {
+  // Hero Header
+  heroContainer: {
+    height: 240,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  heroImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
+  },
+  heroImagePlaceholder: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#0d2618',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroGradient: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  heroOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'space-between',
+    padding: 16,
+    paddingTop: 54,
+  },
+  heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
-    paddingTop: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    justifyContent: 'space-between',
   },
+  heroTopActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  heroActionBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroBottom: {
+    gap: 6,
+  },
+  heroBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 4,
+  },
+  heroStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+  },
+  heroStatusText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  heroFormatPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    backgroundColor: 'rgba(52,199,89,0.25)',
+  },
+  heroFormatText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#34C759',
+  },
+  heroRecurringPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    backgroundColor: 'rgba(175,82,222,0.2)',
+  },
+  heroRecurringText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#AF52DE',
+  },
+  heroJoinedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    backgroundColor: 'rgba(52,199,89,0.2)',
+  },
+  heroJoinedText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#34C759',
+  },
+  heroFacilityName: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: '#fff',
+  },
+  heroAddress: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.65)',
+  },
+  // Countdown circle
+  countdownCircleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+  countdownCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 3,
+    borderColor: 'rgba(255,255,255,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  countdownCircleProgress: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 16,
+    borderWidth: 3,
+  },
+  countdownCircleText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#34C759',
+  },
+  // Avatar Preview Bar
+  avatarPreviewBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(52,199,89,0.1)',
+    backgroundColor: '#0d2618',
+  },
+  avatarPreviewScroll: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+    paddingRight: 8,
+  },
+  avatarPreviewItem: {
+    position: 'relative',
+  },
+  avatarPreviewImg: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 2,
+    borderColor: 'rgba(52,199,89,0.3)',
+  },
+  avatarPreviewPlaceholder: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(52,199,89,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: 'rgba(52,199,89,0.3)',
+  },
+  avatarPreviewInitial: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#34C759',
+  },
+  avatarCheckedInDot: {
+    position: 'absolute',
+    bottom: -1,
+    right: -1,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#34C759',
+    borderWidth: 2,
+    borderColor: '#0d2618',
+  },
+  avatarPreviewMore: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(52,199,89,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarPreviewMoreText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#34C759',
+  },
+  avatarPreviewCount: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#667',
+    marginLeft: 8,
+  },
+  avatarPreviewEmpty: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#667',
+    flex: 1,
+    textAlign: 'center',
+  },
+  // Tab Bar
   tabBar: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
     paddingHorizontal: 16,
-    paddingBottom: 12,
+    paddingBottom: 10,
     paddingTop: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-    backgroundColor: '#fff',
+    borderBottomColor: 'rgba(52,199,89,0.1)',
+    backgroundColor: '#0a1a10',
   },
   tabButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
     paddingVertical: 10,
     borderRadius: 14,
-    backgroundColor: '#f3f4f6',
+    backgroundColor: 'rgba(255,255,255,0.05)',
   },
   tabButtonActive: {
-    backgroundColor: '#e8f2ff',
+    backgroundColor: 'rgba(52,199,89,0.12)',
   },
   tabText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#666',
+    color: '#667',
   },
   tabTextActive: {
-    color: '#007AFF',
+    color: '#34C759',
   },
   tabCountBadge: {
     minWidth: 20,
@@ -1868,25 +2307,190 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.08)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
   tabCountBadgeActive: {
-    backgroundColor: 'rgba(0,122,255,0.18)',
+    backgroundColor: 'rgba(52,199,89,0.2)',
   },
   tabCountText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#666',
+    color: '#667',
   },
   tabCountTextActive: {
-    color: '#007AFF',
+    color: '#34C759',
   },
+  // Post-Run Card
+  postRunCard: {
+    marginBottom: 16,
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.2)',
+  },
+  postRunGradient: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  postRunIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(52,199,89,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  postRunTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#e8f5e9',
+    marginBottom: 4,
+  },
+  postRunSubtitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#667',
+    textAlign: 'center',
+    marginBottom: 14,
+  },
+  postRunActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  postRunBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#34C759',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  postRunBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  postRunBtnSecondary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.3)',
+    backgroundColor: 'rgba(52,199,89,0.08)',
+  },
+  postRunBtnSecondaryText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#34C759',
+  },
+  // Friends Going Callout
+  friendsGoingCard: {
+    marginBottom: 16,
+    borderRadius: 14,
+    padding: 14,
+    backgroundColor: 'rgba(52,199,89,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.15)',
+  },
+  friendsGoingHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  friendsGoingTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#34C759',
+  },
+  friendsGoingScroll: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingBottom: 4,
+  },
+  friendGoingChip: {
+    alignItems: 'center',
+    gap: 4,
+    width: 60,
+  },
+  friendGoingAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: 'rgba(52,199,89,0.3)',
+  },
+  friendGoingAvatarPlaceholder: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(52,199,89,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: 'rgba(52,199,89,0.3)',
+  },
+  friendGoingInitial: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#34C759',
+  },
+  friendGoingName: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#cde6d0',
+    textAlign: 'center',
+  },
+  inviteFriendsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 10,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: 'rgba(52,199,89,0.12)',
+  },
+  inviteFriendsBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#34C759',
+  },
+  inviteFriendsCardEmpty: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 16,
+    borderRadius: 14,
+    padding: 14,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  inviteFriendsEmptyTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#cde6d0',
+  },
+  inviteFriendsEmptySubtitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#667',
+    marginTop: 2,
+  },
+  // Summary Card
   summaryCard: {
     borderRadius: 16,
     padding: 14,
-    backgroundColor: '#f6f7f9',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1,
-    borderColor: '#eceef2',
+    borderColor: 'rgba(255,255,255,0.08)',
     marginBottom: 16,
   },
   summaryTopRow: {
@@ -1915,7 +2519,7 @@ const styles = StyleSheet.create({
   joinedPillText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#1f7a3f',
+    color: '#34C759',
   },
   summaryLineRow: {
     flexDirection: 'row',
@@ -1927,7 +2531,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     fontWeight: '700',
-    color: '#111',
+    color: '#cde6d0',
   },
   summaryGrid: {
     flexDirection: 'row',
@@ -1941,13 +2545,13 @@ const styles = StyleSheet.create({
   summaryKicker: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#666',
+    color: '#667',
     marginBottom: 4,
   },
   summaryValue: {
     fontSize: 14,
     fontWeight: '900',
-    color: '#111',
+    color: '#e8f5e9',
   },
   summaryHintRow: {
     marginTop: 6,
@@ -1959,10 +2563,10 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontWeight: '700',
-    color: '#666',
+    color: '#667',
   },
   directionsLinkText: {
-    color: '#007AFF',
+    color: '#34C759',
     fontWeight: '800',
   },
   tagsContainer: {
@@ -1985,6 +2589,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
+  // Tools section
   toolsHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2003,16 +2608,16 @@ const styles = StyleSheet.create({
   },
   toolsHintText: {
     fontSize: 12,
-    color: '#999',
+    color: '#667',
     fontWeight: '600',
   },
   toolsBody: {
     marginTop: 8,
     padding: 12,
     borderRadius: 14,
-    backgroundColor: '#f6f7f9',
+    backgroundColor: 'rgba(255,255,255,0.04)',
     borderWidth: 1,
-    borderColor: '#eceef2',
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   toolsBlock: {
     marginBottom: 14,
@@ -2020,15 +2625,16 @@ const styles = StyleSheet.create({
   toolsBlockTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#111',
+    color: '#cde6d0',
     marginBottom: 8,
   },
   toolsSignedOutHint: {
     marginTop: 4,
     fontSize: 12,
-    color: '#666',
+    color: '#667',
     fontWeight: '600',
   },
+  // Bottom bar
   bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2036,8 +2642,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: '#eee',
-    backgroundColor: '#fff',
+    borderTopColor: 'rgba(52,199,89,0.1)',
+    backgroundColor: '#0a1a10',
   },
   bottomIconBtn: {
     width: 44,
@@ -2045,9 +2651,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(0,122,255,0.10)',
+    backgroundColor: 'rgba(52,199,89,0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(0,122,255,0.18)',
+    borderColor: 'rgba(52,199,89,0.2)',
   },
   bottomPrimaryBtn: {
     flex: 1,
@@ -2057,10 +2663,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexDirection: 'row',
     gap: 8,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
   },
   bottomPrimaryBtnDisabled: {
-    backgroundColor: '#A7A7A7',
+    backgroundColor: 'rgba(255,255,255,0.12)',
   },
   bottomPrimaryText: {
     color: '#fff',
@@ -2068,11 +2674,17 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   backButton: {
-    marginRight: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: 'bold',
+    color: '#e8f5e9',
   },
   shareButton: {
     marginLeft: 'auto',
@@ -2081,16 +2693,17 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     padding: 16,
+    backgroundColor: '#0a1a10',
   },
   facilityName: {
     fontSize: 24,
     fontWeight: 'bold',
     marginBottom: 8,
-    color: '#000',
+    color: '#e8f5e9',
   },
   address: {
     fontSize: 16,
-    color: '#666',
+    color: '#667',
     marginBottom: 24,
   },
   section: {
@@ -2107,11 +2720,11 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'right',
     fontSize: 12,
-    color: '#666',
+    color: '#667',
   },
   reminderHintText: {
     fontSize: 12,
-    color: '#666',
+    color: '#667',
     marginTop: 4,
     marginBottom: 10,
   },
@@ -2129,17 +2742,17 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#eee',
-    backgroundColor: '#f8f8f8',
+    borderColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
   },
   reminderChipActive: {
-    backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
+    backgroundColor: '#34C759',
+    borderColor: '#34C759',
   },
   reminderChipText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#666',
+    color: '#667',
   },
   reminderChipTextActive: {
     color: '#fff',
@@ -2155,11 +2768,11 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#ddd',
-    backgroundColor: '#fff',
+    borderColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
   },
   reminderSecondaryText: {
-    color: '#666',
+    color: '#cde6d0',
     fontSize: 14,
     fontWeight: '700',
   },
@@ -2168,7 +2781,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
   },
   reminderPrimaryText: {
     color: '#fff',
@@ -2177,18 +2790,19 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 14,
-    color: '#666',
+    fontWeight: '700',
+    color: '#667',
     marginBottom: 4,
   },
   value: {
     fontSize: 18,
-    color: '#000',
+    color: '#e8f5e9',
     fontWeight: '500',
   },
   checkInStatus: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E8F5E9',
+    backgroundColor: 'rgba(52,199,89,0.12)',
     padding: 16,
     borderRadius: 8,
     marginTop: 16,
@@ -2200,7 +2814,7 @@ const styles = StyleSheet.create({
     color: '#34C759',
   },
   checkInButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     borderRadius: 12,
     padding: 16,
     flexDirection: 'row',
@@ -2217,7 +2831,7 @@ const styles = StyleSheet.create({
   distanceWarning: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF3E0',
+    backgroundColor: 'rgba(255,149,0,0.12)',
     padding: 16,
     borderRadius: 8,
     marginTop: 16,
@@ -2265,7 +2879,7 @@ const styles = StyleSheet.create({
   templateBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#AF52DE20',
+    backgroundColor: 'rgba(175,82,222,0.15)',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 12,
@@ -2279,7 +2893,7 @@ const styles = StyleSheet.create({
   countdownContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E3F2FD',
+    backgroundColor: 'rgba(90,200,250,0.1)',
     padding: 12,
     borderRadius: 8,
     marginBottom: 16,
@@ -2293,7 +2907,7 @@ const styles = StyleSheet.create({
   warningContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF3E0',
+    backgroundColor: 'rgba(255,149,0,0.12)',
     padding: 12,
     borderRadius: 8,
     marginBottom: 16,
@@ -2306,7 +2920,7 @@ const styles = StyleSheet.create({
   fullWarning: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF3E0',
+    backgroundColor: 'rgba(255,149,0,0.12)',
     padding: 16,
     borderRadius: 8,
     gap: 8,
@@ -2333,7 +2947,7 @@ const styles = StyleSheet.create({
   cancelledWarning: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFEBEE',
+    backgroundColor: 'rgba(255,59,48,0.12)',
     padding: 16,
     borderRadius: 8,
     marginTop: 12,
@@ -2344,6 +2958,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
   },
+  // Friends list (People tab)
   friendsList: {
     marginTop: 8,
     flexDirection: 'row',
@@ -2353,7 +2968,7 @@ const styles = StyleSheet.create({
   friendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E3F2FD',
+    backgroundColor: 'rgba(52,199,89,0.1)',
     borderRadius: 20,
     paddingVertical: 6,
     paddingHorizontal: 12,
@@ -2368,27 +2983,30 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#BBDEFB',
+    backgroundColor: 'rgba(52,199,89,0.15)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   friendName: {
     fontSize: 14,
-    color: '#1976D2',
-    fontWeight: '500',
+    color: '#34C759',
+    fontWeight: '600',
   },
   participantsList: {
     marginTop: 8,
     gap: 8,
   },
+  // Ratings
   ratingsList: {
     marginTop: 8,
     gap: 12,
   },
   ratingCard: {
-    backgroundColor: '#f8f8f8',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 12,
     padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   ratingHeader: {
     flexDirection: 'row',
@@ -2399,13 +3017,13 @@ const styles = StyleSheet.create({
   ratingName: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#000',
+    color: '#e8f5e9',
   },
   ratingSubmittedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#E8F5E9',
+    backgroundColor: 'rgba(52,199,89,0.12)',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 10,
@@ -2423,7 +3041,7 @@ const styles = StyleSheet.create({
   },
   ratingLabel: {
     fontSize: 12,
-    color: '#666',
+    color: '#667',
     width: 110,
   },
   ratingStars: {
@@ -2434,19 +3052,19 @@ const styles = StyleSheet.create({
     padding: 2,
   },
   ratingCommentInput: {
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: 'rgba(255,255,255,0.1)',
     padding: 10,
     marginTop: 8,
     minHeight: 40,
     fontSize: 13,
-    color: '#000',
+    color: '#e8f5e9',
   },
   submitRatingButton: {
     marginTop: 10,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     borderRadius: 10,
     paddingVertical: 10,
     alignItems: 'center',
@@ -2459,6 +3077,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
+  // Discussion
   discussionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2467,15 +3086,30 @@ const styles = StyleSheet.create({
   },
   discussionCount: {
     fontSize: 12,
-    color: '#999',
+    color: '#667',
   },
   discussionEmptyText: {
     fontSize: 13,
-    color: '#666',
+    color: '#667',
+  },
+  teamBalancerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#34C759',
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    gap: 10,
+  },
+  teamBalancerButtonText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '700',
+    flex: 1,
   },
   discussionHintText: {
     fontSize: 12,
-    color: '#999',
+    color: '#667',
     marginTop: 8,
   },
   commentsList: {
@@ -2483,16 +3117,18 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   commentCard: {
-    backgroundColor: '#f8f8f8',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 12,
     padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
   },
   replyCard: {
     marginTop: 10,
     marginLeft: 18,
-    backgroundColor: '#ffffff',
+    backgroundColor: 'rgba(255,255,255,0.03)',
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   commentTopRow: {
     flexDirection: 'row',
@@ -2516,14 +3152,14 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: '#e0e0e0',
+    backgroundColor: 'rgba(255,255,255,0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   commentAuthor: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#000',
+    color: '#cde6d0',
   },
   commentActionsRow: {
     flexDirection: 'row',
@@ -2538,11 +3174,11 @@ const styles = StyleSheet.create({
   },
   commentActionText: {
     fontSize: 12,
-    color: '#666',
+    color: '#667',
   },
   commentContent: {
     fontSize: 13,
-    color: '#333',
+    color: '#b8d4be',
     lineHeight: 18,
   },
   replyingToRow: {
@@ -2552,12 +3188,12 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingHorizontal: 10,
     paddingVertical: 8,
-    backgroundColor: '#eef4ff',
+    backgroundColor: 'rgba(52,199,89,0.1)',
     borderRadius: 10,
   },
   replyingToText: {
     fontSize: 12,
-    color: '#007AFF',
+    color: '#34C759',
     fontWeight: '600',
   },
   replyingToClose: {
@@ -2574,19 +3210,19 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 10,
     borderTopWidth: 1,
-    borderTopColor: '#eee',
-    backgroundColor: '#fff',
+    borderTopColor: 'rgba(52,199,89,0.1)',
+    backgroundColor: '#0a1a10',
   },
   commentInput: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: 'rgba(255,255,255,0.1)',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13,
-    color: '#000',
+    color: '#e8f5e9',
     minHeight: 42,
     maxHeight: 120,
   },
@@ -2594,23 +3230,26 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 14,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Participant Card
   participantCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8f8f8',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 12,
     padding: 12,
     gap: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
   },
   participantAvatar: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#e0e0e0',
+    backgroundColor: 'rgba(255,255,255,0.08)',
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
@@ -2620,10 +3259,28 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 22,
   },
+  participantNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  skillBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  skillBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
   chatButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     borderRadius: 12,
     padding: 16,
     marginHorizontal: 16,
@@ -2646,7 +3303,7 @@ const styles = StyleSheet.create({
   participantName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#000',
+    color: '#e8f5e9',
     marginBottom: 4,
   },
   participantMeta: {
@@ -2675,7 +3332,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FFF3E0',
+    backgroundColor: 'rgba(255,149,0,0.12)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -2687,7 +3344,7 @@ const styles = StyleSheet.create({
   },
   waitlistHint: {
     fontSize: 12,
-    color: '#666',
+    color: '#667',
     marginBottom: 12,
   },
   waitlistListContainer: {
@@ -2696,7 +3353,7 @@ const styles = StyleSheet.create({
   waitlistCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8f8f8',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 12,
     padding: 12,
     gap: 10,
@@ -2704,7 +3361,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   waitlistCardHighlighted: {
-    backgroundColor: '#FFF8F0',
+    backgroundColor: 'rgba(255,149,0,0.08)',
     borderColor: '#FF9500',
   },
   waitlistPositionBadge: {
@@ -2724,7 +3381,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#e0e0e0',
+    backgroundColor: 'rgba(255,255,255,0.08)',
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
@@ -2740,7 +3397,7 @@ const styles = StyleSheet.create({
   waitlistUserName: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#000',
+    color: '#e8f5e9',
     marginBottom: 2,
   },
   waitlistUserNameHighlighted: {
@@ -2748,7 +3405,7 @@ const styles = StyleSheet.create({
   },
   waitlistJoinedTime: {
     fontSize: 12,
-    color: '#999',
+    color: '#667',
   },
   // Music section styles
   musicHeader: {
@@ -2768,13 +3425,13 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    backgroundColor: '#007AFF15',
+    backgroundColor: 'rgba(52,199,89,0.1)',
     borderRadius: 16,
   },
   addPlaylistBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#007AFF',
+    color: '#34C759',
   },
   playlistsList: {
     gap: 8,
@@ -2782,18 +3439,20 @@ const styles = StyleSheet.create({
   noPlaylistsContainer: {
     alignItems: 'center',
     padding: 24,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: 'rgba(255,255,255,0.04)',
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
   },
   noPlaylistsText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#999',
+    color: '#667',
     marginTop: 8,
   },
   noPlaylistsHint: {
     fontSize: 12,
-    color: '#666',
+    color: '#556',
     marginTop: 4,
     textAlign: 'center',
   },

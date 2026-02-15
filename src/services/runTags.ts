@@ -118,7 +118,7 @@ export const DEFAULT_TAG_SUGGESTIONS: RunTagSuggestion[] = [
   
   // Skill
   { id: '4', tag_name: 'beginners-welcome', display_name: 'Beginners Welcome', description: 'Open to all skill levels', icon: 'hand-left-outline', color: '#5856D6', category: 'skill', display_order: 10, is_active: true, created_at: '' },
-  { id: '5', tag_name: 'intermediate', display_name: 'Intermediate+', description: 'Some experience preferred', icon: 'fitness-outline', color: '#007AFF', category: 'skill', display_order: 11, is_active: true, created_at: '' },
+  { id: '5', tag_name: 'intermediate', display_name: 'Intermediate+', description: 'Some experience preferred', icon: 'fitness-outline', color: '#34C759', category: 'skill', display_order: 11, is_active: true, created_at: '' },
   { id: '6', tag_name: 'advanced-only', display_name: 'Advanced Only', description: 'Experienced players only', icon: 'trophy-outline', color: '#FFD700', category: 'skill', display_order: 12, is_active: true, created_at: '' },
   
   // Social

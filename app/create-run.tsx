@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,12 +12,18 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '../src/components/ScreenHeader';
+import { LinearGradient } from 'expo-linear-gradient';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAuth } from '../src/contexts/AuthContext';
 import { LocationProvider, useLocation } from '../src/contexts/LocationContext';
 import { Facility, RunTagSuggestion, RunTagCategory } from '../src/types';
 import { supabase } from '../src/services/supabase';
+import { getFavoriteFacilities } from '../src/services/facilityFavorites';
 import { getTagSuggestionsByCategory, getCategoryDisplayName, DEFAULT_TAG_SUGGESTIONS } from '../src/services/runTags';
+import { Colors, FontSize, FontWeight } from '../src/styles/typography';
+import { mediumHaptic, successHaptic } from '../src/utils/haptics';
+import { calculateDistance } from '../src/utils/distance';
 
 const FORMATS = ['5v5', '7v7', '11v11', 'Singles', 'Doubles', 'Pickup'];
 const DURATIONS = [
@@ -40,7 +46,7 @@ function CreateRunScreenContent() {
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedFormat, setSelectedFormat] = useState(FORMATS[0]);
-  const [selectedDuration, setSelectedDuration] = useState(90); // Default 90 minutes
+  const [selectedDuration, setSelectedDuration] = useState(90);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<Record<RunTagCategory, RunTagSuggestion[]>>({
     intensity: [],
@@ -51,11 +57,72 @@ function CreateRunScreenContent() {
   });
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [favoriteFacilities, setFavoriteFacilities] = useState<Facility[]>([]);
+  const [recentFacilityIds, setRecentFacilityIds] = useState<string[]>([]);
 
   useEffect(() => {
     fetchFacilities();
     fetchTagSuggestions();
-  }, []);
+    if (user) {
+      fetchFavorites();
+      fetchRecentlyUsed();
+    }
+  }, [user]);
+
+  const fetchFavorites = async () => {
+    if (!user) return;
+    try {
+      const favs = await getFavoriteFacilities(user.id);
+      setFavoriteFacilities(favs.map((f) => f.facility).filter((f): f is Facility => !!f));
+    } catch (e) {
+      console.error('Error fetching favorites:', e);
+    }
+  };
+
+  const fetchRecentlyUsed = async () => {
+    if (!user) return;
+    try {
+      const seen = new Set<string>();
+      const ids: string[] = [];
+
+      const { data: createdRuns } = await supabase
+        .from('runs')
+        .select('facility_id')
+        .eq('created_by', user.id)
+        .order('start_time', { ascending: false })
+        .limit(15);
+      (createdRuns || []).forEach((r: { facility_id?: string }) => {
+        if (r.facility_id && !seen.has(r.facility_id)) {
+          seen.add(r.facility_id);
+          ids.push(r.facility_id);
+        }
+      });
+
+      const { data: participated } = await supabase
+        .from('run_participants')
+        .select('run_id')
+        .eq('user_id', user.id)
+        .limit(50);
+      if ((participated || []).length > 0) {
+        const runIds = (participated || []).map((p: { run_id: string }) => p.run_id);
+        const { data: participantRuns } = await supabase
+          .from('runs')
+          .select('facility_id, start_time')
+          .in('id', runIds)
+          .order('start_time', { ascending: false });
+        (participantRuns || []).forEach((r: { facility_id?: string }) => {
+          if (r.facility_id && !seen.has(r.facility_id)) {
+            seen.add(r.facility_id);
+            ids.push(r.facility_id);
+          }
+        });
+      }
+      setRecentFacilityIds(ids);
+    } catch (e) {
+      console.error('Error fetching recently used:', e);
+    }
+  };
 
   const fetchTagSuggestions = async () => {
     try {
@@ -63,7 +130,6 @@ function CreateRunScreenContent() {
       setTagSuggestions(grouped);
     } catch (error) {
       console.error('Error fetching tag suggestions:', error);
-      // Use default tags as fallback
       const grouped: Record<RunTagCategory, RunTagSuggestion[]> = {
         intensity: DEFAULT_TAG_SUGGESTIONS.filter(t => t.category === 'intensity'),
         skill: DEFAULT_TAG_SUGGESTIONS.filter(t => t.category === 'skill'),
@@ -76,7 +142,8 @@ function CreateRunScreenContent() {
   };
 
   const toggleTag = (tagName: string) => {
-    setSelectedTags(prev => 
+    mediumHaptic();
+    setSelectedTags(prev =>
       prev.includes(tagName)
         ? prev.filter(t => t !== tagName)
         : [...prev, tagName]
@@ -147,6 +214,7 @@ function CreateRunScreenContent() {
         checked_in: false,
       });
 
+      successHaptic();
       Alert.alert('Success', 'Run created!', [
         {
           text: 'OK',
@@ -161,61 +229,190 @@ function CreateRunScreenContent() {
     }
   };
 
-  const filteredFacilities = facilities.filter((facility) =>
-    facility.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const q = searchQuery.trim().toLowerCase();
+  const matchesSearch = (f: Facility) =>
+    !q || f.name.toLowerCase().includes(q) || f.sport_type.toLowerCase().includes(q) || (f.address || '').toLowerCase().includes(q);
+
+  type SectionKey = 'favorites' | 'recent' | 'nearby' | 'all';
+
+  const groupedFacilities = useMemo((): { key: SectionKey; title: string; data: Facility[] }[] => {
+    const favoriteIds = new Set(favoriteFacilities.map((f) => f.id));
+    const recentIds = new Set(recentFacilityIds);
+    const usedIds = new Set<string>();
+
+    const favorites: Facility[] = [];
+    favoriteFacilities.forEach((f) => {
+      if (matchesSearch(f)) {
+        favorites.push(f);
+        usedIds.add(f.id);
+      }
+    });
+
+    const recent: Facility[] = [];
+    recentFacilityIds.forEach((id) => {
+      if (usedIds.has(id)) return;
+      const f = facilities.find((x) => x.id === id);
+      if (f && matchesSearch(f)) {
+        recent.push(f);
+        usedIds.add(id);
+      }
+    });
+
+    const withDistance = facilities
+      .filter((f) => !usedIds.has(f.id) && matchesSearch(f))
+      .map((f) => ({
+        ...f,
+        _distance: location
+          ? calculateDistance(
+              location.coords.latitude,
+              location.coords.longitude,
+              f.latitude,
+              f.longitude
+            )
+          : Infinity,
+      }))
+      .sort((a, b) => a._distance - b._distance);
+
+    const rest = withDistance.map(({ _distance, ...f }) => f);
+    const nearby: Facility[] = location ? rest : [];
+    const all: Facility[] = !location
+      ? facilities.filter((f) => !usedIds.has(f.id) && matchesSearch(f)).sort((a, b) => a.name.localeCompare(b.name))
+      : [];
+
+    const sections: { key: SectionKey; title: string; data: Facility[] }[] = [];
+    if (favorites.length > 0) sections.push({ key: 'favorites', title: 'Favorites', data: favorites });
+    if (recent.length > 0) sections.push({ key: 'recent', title: 'Recently used', data: recent });
+    if (nearby.length > 0) sections.push({ key: 'nearby', title: 'Nearby', data: nearby });
+    if (all.length > 0) sections.push({ key: 'all', title: 'All facilities', data: all });
+
+    return sections;
+  }, [facilities, favoriteFacilities, recentFacilityIds, location, q]);
+
+  const canCreate = selectedFacility && !loading;
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Create Run</Text>
-      </View>
+      {/* Header */}
+      <ScreenHeader title="Create Run" />
 
-      <ScrollView style={styles.content}>
-        <Text style={styles.label}>Select Facility</Text>
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search facilities..."
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-        />
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={styles.contentContainer}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* ── Step 1: Facility ──────────────────────────────── */}
+        <View style={styles.stepRow}>
+          <View style={styles.stepBadge}>
+            <Text style={styles.stepBadgeText}>1</Text>
+          </View>
+          <Text style={styles.stepLabel}>Select Facility</Text>
+        </View>
+
+        <View style={[styles.inputContainer, searchFocused && styles.inputContainerFocused]}>
+          <Ionicons name="search" size={18} color={Colors.textMuted} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search facilities..."
+            placeholderTextColor={Colors.textMuted}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
+            </TouchableOpacity>
+          )}
+        </View>
 
         <ScrollView style={styles.facilityList} nestedScrollEnabled>
-          {filteredFacilities.map((facility) => (
-            <TouchableOpacity
-              key={facility.id}
-              style={[
-                styles.facilityItem,
-                selectedFacility?.id === facility.id && styles.facilityItemSelected,
-              ]}
-              onPress={() => setSelectedFacility(facility)}
-            >
-              <Text style={styles.facilityName}>{facility.name}</Text>
-              <Text style={styles.facilityType}>{facility.sport_type}</Text>
-              {selectedFacility?.id === facility.id && (
-                <Ionicons name="checkmark-circle" size={24} color="#007AFF" />
-              )}
-            </TouchableOpacity>
+          {groupedFacilities.map((section) => (
+            <View key={section.key} style={styles.sectionGroup}>
+              <View style={styles.sectionHeader}>
+                <Ionicons
+                  name={
+                    section.key === 'favorites'
+                      ? 'heart'
+                      : section.key === 'recent'
+                        ? 'time'
+                        : section.key === 'nearby'
+                          ? 'navigate'
+                          : 'business'
+                  }
+                  size={14}
+                  color={Colors.textMuted}
+                />
+                <Text style={styles.sectionTitle}>{section.title}</Text>
+              </View>
+              {section.data.map((facility) => {
+                const isSelected = selectedFacility?.id === facility.id;
+                return (
+                  <TouchableOpacity
+                    key={facility.id}
+                    style={[styles.facilityItem, isSelected && styles.facilityItemSelected]}
+                    onPress={() => { mediumHaptic(); setSelectedFacility(facility); }}
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.facilityItemLeft}>
+                      <View style={[styles.facilityIcon, isSelected && styles.facilityIconSelected]}>
+                        <Ionicons
+                          name="location"
+                          size={16}
+                          color={isSelected ? '#fff' : Colors.accent}
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.facilityName, isSelected && styles.facilityNameSelected]}>
+                          {facility.name}
+                        </Text>
+                        <Text style={styles.facilityType}>{facility.sport_type}</Text>
+                      </View>
+                    </View>
+                    {isSelected && (
+                      <Ionicons name="checkmark-circle" size={22} color={Colors.accent} />
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           ))}
+          {groupedFacilities.length === 0 && (
+            <View style={styles.emptyFacilities}>
+              <Ionicons name="search-outline" size={28} color={Colors.textMuted} />
+              <Text style={styles.emptyFacilitiesText}>No facilities found</Text>
+            </View>
+          )}
         </ScrollView>
 
-        <Text style={styles.label}>Date & Time</Text>
+        {/* ── Step 2: Date & Time ──────────────────────────── */}
+        <View style={styles.stepRow}>
+          <View style={styles.stepBadge}>
+            <Text style={styles.stepBadgeText}>2</Text>
+          </View>
+          <Text style={styles.stepLabel}>Date & Time</Text>
+        </View>
+
         <TouchableOpacity
           style={styles.dateButton}
           onPress={() => setShowDatePicker(true)}
+          activeOpacity={0.7}
         >
-          <Text style={styles.dateText}>
-            {selectedDate.toLocaleDateString()} at{' '}
-            {selectedDate.toLocaleTimeString('en-US', {
-              hour: 'numeric',
-              minute: '2-digit',
-              hour12: true,
-            })}
-          </Text>
-          <Ionicons name="calendar" size={20} color="#666" />
+          <View style={styles.dateLeft}>
+            <View style={styles.dateIcon}>
+              <Ionicons name="calendar" size={18} color={Colors.accent} />
+            </View>
+            <Text style={styles.dateText}>
+              {selectedDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+              {'  ·  '}
+              {selectedDate.toLocaleTimeString('en-US', {
+                hour: 'numeric',
+                minute: '2-digit',
+                hour12: true,
+              })}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
         </TouchableOpacity>
 
         {showDatePicker && (
@@ -253,55 +450,61 @@ function CreateRunScreenContent() {
           />
         )}
 
-        <Text style={styles.label}>Format</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.formatList}>
-          {FORMATS.map((format) => (
-            <TouchableOpacity
-              key={format}
-              style={[
-                styles.formatChip,
-                selectedFormat === format && styles.formatChipSelected,
-              ]}
-              onPress={() => setSelectedFormat(format)}
-            >
-              <Text
-                style={[
-                  styles.formatText,
-                  selectedFormat === format && styles.formatTextSelected,
-                ]}
+        {/* ── Step 3: Format ───────────────────────────────── */}
+        <View style={styles.stepRow}>
+          <View style={styles.stepBadge}>
+            <Text style={styles.stepBadgeText}>3</Text>
+          </View>
+          <Text style={styles.stepLabel}>Format</Text>
+        </View>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+          {FORMATS.map((format) => {
+            const isSelected = selectedFormat === format;
+            return (
+              <TouchableOpacity
+                key={format}
+                style={[styles.chip, isSelected && styles.chipSelected]}
+                onPress={() => { mediumHaptic(); setSelectedFormat(format); }}
+                activeOpacity={0.7}
               >
-                {format}
-              </Text>
-            </TouchableOpacity>
-          ))}
+                <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
+                  {format}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
 
-        <Text style={styles.label}>Expected Duration</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.formatList}>
-          {DURATIONS.map((duration) => (
-            <TouchableOpacity
-              key={duration.value}
-              style={[
-                styles.formatChip,
-                selectedDuration === duration.value && styles.formatChipSelected,
-              ]}
-              onPress={() => setSelectedDuration(duration.value)}
-            >
-              <Text
-                style={[
-                  styles.formatText,
-                  selectedDuration === duration.value && styles.formatTextSelected,
-                ]}
+        {/* ── Step 4: Duration ─────────────────────────────── */}
+        <View style={styles.stepRow}>
+          <View style={styles.stepBadge}>
+            <Text style={styles.stepBadgeText}>4</Text>
+          </View>
+          <Text style={styles.stepLabel}>Expected Duration</Text>
+        </View>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+          {DURATIONS.map((duration) => {
+            const isSelected = selectedDuration === duration.value;
+            return (
+              <TouchableOpacity
+                key={duration.value}
+                style={[styles.chip, isSelected && styles.chipSelected]}
+                onPress={() => { mediumHaptic(); setSelectedDuration(duration.value); }}
+                activeOpacity={0.7}
               >
-                {duration.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
+                <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
+                  {duration.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
-        
-        {/* Show estimated end time */}
+
+        {/* End time preview */}
         <View style={styles.endTimePreview}>
-          <Ionicons name="time-outline" size={18} color="#666" />
+          <Ionicons name="time-outline" size={16} color={Colors.accent} />
           <Text style={styles.endTimeText}>
             Ends around{' '}
             {new Date(selectedDate.getTime() + selectedDuration * 60000).toLocaleTimeString('en-US', {
@@ -312,13 +515,21 @@ function CreateRunScreenContent() {
           </Text>
         </View>
 
-        <Text style={styles.label}>Tags (Optional)</Text>
+        {/* ── Step 5: Tags ─────────────────────────────────── */}
+        <View style={styles.stepRow}>
+          <View style={[styles.stepBadge, { backgroundColor: 'rgba(255,255,255,0.06)' }]}>
+            <Ionicons name="pricetags-outline" size={12} color={Colors.textMuted} />
+          </View>
+          <Text style={styles.stepLabel}>Tags</Text>
+          <Text style={styles.optionalLabel}>Optional</Text>
+        </View>
+
         <Text style={styles.tagHint}>Help players find your run by adding relevant tags</Text>
-        
+
         {(Object.keys(tagSuggestions) as RunTagCategory[]).map((category) => {
           const tags = tagSuggestions[category];
           if (tags.length === 0) return null;
-          
+
           return (
             <View key={category} style={styles.tagCategory}>
               <Text style={styles.tagCategoryLabel}>{getCategoryDisplayName(category)}</Text>
@@ -333,21 +544,17 @@ function CreateRunScreenContent() {
                         isSelected && { backgroundColor: tag.color, borderColor: tag.color },
                       ]}
                       onPress={() => toggleTag(tag.tag_name)}
+                      activeOpacity={0.7}
                     >
                       {tag.icon && (
                         <Ionicons
                           name={tag.icon as any}
-                          size={14}
+                          size={13}
                           color={isSelected ? '#fff' : tag.color}
                           style={styles.tagIcon}
                         />
                       )}
-                      <Text
-                        style={[
-                          styles.tagText,
-                          isSelected && styles.tagTextSelected,
-                        ]}
-                      >
+                      <Text style={[styles.tagText, isSelected && styles.tagTextSelected]}>
                         {tag.display_name}
                       </Text>
                     </TouchableOpacity>
@@ -360,20 +567,35 @@ function CreateRunScreenContent() {
 
         {selectedTags.length > 0 && (
           <View style={styles.selectedTagsPreview}>
-            <Text style={styles.selectedTagsLabel}>Selected: {selectedTags.length} tag{selectedTags.length !== 1 ? 's' : ''}</Text>
+            <Ionicons name="checkmark-circle" size={14} color={Colors.accent} />
+            <Text style={styles.selectedTagsLabel}>
+              {selectedTags.length} tag{selectedTags.length !== 1 ? 's' : ''} selected
+            </Text>
           </View>
         )}
 
+        {/* ── Create Button ────────────────────────────────── */}
         <TouchableOpacity
-          style={[styles.createButton, loading && styles.createButtonDisabled]}
+          style={[styles.createButton, !canCreate && styles.createButtonDisabled]}
           onPress={handleCreateRun}
-          disabled={loading}
+          disabled={!canCreate}
+          activeOpacity={0.8}
         >
-          {loading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.createButtonText}>Create Run</Text>
-          )}
+          <LinearGradient
+            colors={canCreate ? ['#34C759', '#1B7A42'] : ['rgba(52,199,89,0.3)', 'rgba(27,122,66,0.3)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.createButtonGradient}
+          >
+            {loading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <>
+                <Ionicons name="add-circle" size={20} color="#fff" style={{ marginRight: 8 }} />
+                <Text style={styles.createButtonText}>Create Run</Text>
+              </>
+            )}
+          </LinearGradient>
         </TouchableOpacity>
       </ScrollView>
     </View>
@@ -391,149 +613,247 @@ export default function CreateRunScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: Colors.bg,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    paddingTop: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  backButton: {
-    marginRight: 12,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
+
+
+  // ── Content ─────────────────────────────────────────────
   content: {
     flex: 1,
-    padding: 16,
   },
-  label: {
-    fontSize: 16,
-    fontWeight: '600',
+  contentContainer: {
+    paddingHorizontal: 16,
+    paddingBottom: 40,
+  },
+
+  // ── Step indicators ─────────────────────────────────────
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 24,
     marginBottom: 12,
-    marginTop: 16,
-    color: '#000',
+    gap: 10,
+  },
+  stepBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: Colors.accentSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepBadgeText: {
+    fontSize: FontSize.micro,
+    fontWeight: FontWeight.bold,
+    color: Colors.accent,
+  },
+  stepLabel: {
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
+  },
+  optionalLabel: {
+    fontSize: FontSize.micro,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+
+  // ── Search input ────────────────────────────────────────
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.bgCard,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingHorizontal: 14,
+    gap: 10,
+    marginBottom: 12,
+  },
+  inputContainerFocused: {
+    borderColor: Colors.accentBorder,
+    backgroundColor: Colors.bgCardElevated,
   },
   searchInput: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 12,
-    fontSize: 16,
+    flex: 1,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textPrimary,
+    paddingVertical: 14,
   },
+
+  // ── Facility list ───────────────────────────────────────
   facilityList: {
-    maxHeight: 200,
+    maxHeight: 260,
+    marginBottom: 4,
+  },
+  sectionGroup: {
     marginBottom: 16,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 8,
+    paddingHorizontal: 4,
+  },
+  sectionTitle: {
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.bold,
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   facilityItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 16,
+    padding: 14,
     borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
+    borderColor: Colors.border,
+    borderRadius: 14,
     marginBottom: 8,
+    backgroundColor: Colors.bgCard,
   },
   facilityItemSelected: {
-    borderColor: '#007AFF',
-    backgroundColor: '#F0F8FF',
+    borderColor: Colors.accentBorder,
+    backgroundColor: Colors.accentSubtle,
+  },
+  facilityItemLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 12,
+  },
+  facilityIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: Colors.accentSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  facilityIconSelected: {
+    backgroundColor: Colors.accent,
   },
   facilityName: {
-    fontSize: 16,
-    fontWeight: '500',
-    flex: 1,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textPrimary,
+  },
+  facilityNameSelected: {
+    color: Colors.accent,
+    fontWeight: FontWeight.bold,
   },
   facilityType: {
-    fontSize: 14,
-    color: '#666',
-    marginRight: 8,
+    fontSize: FontSize.caption,
+    color: Colors.textMuted,
+    marginTop: 2,
   },
+  emptyFacilities: {
+    alignItems: 'center',
+    paddingVertical: 24,
+    gap: 8,
+  },
+  emptyFacilitiesText: {
+    fontSize: FontSize.bodySmall,
+    color: Colors.textMuted,
+    fontWeight: FontWeight.semiBold,
+  },
+
+  // ── Date button ─────────────────────────────────────────
   dateButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    backgroundColor: Colors.bgCard,
     borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: 16,
-    marginBottom: 16,
+    borderColor: Colors.border,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 4,
+  },
+  dateLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  dateIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: Colors.accentSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dateText: {
-    fontSize: 16,
-    color: '#000',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textPrimary,
   },
-  formatList: {
-    marginBottom: 24,
+
+  // ── Chips (Format / Duration) ───────────────────────────
+  chipScroll: {
+    marginBottom: 12,
   },
-  formatChip: {
+  chip: {
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: Colors.borderLight,
+    backgroundColor: Colors.bgCard,
     marginRight: 8,
   },
-  formatChipSelected: {
-    backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
+  chipSelected: {
+    backgroundColor: Colors.accent,
+    borderColor: Colors.accent,
   },
-  formatText: {
-    fontSize: 16,
-    color: '#000',
+  chipText: {
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textSecondary,
   },
-  formatTextSelected: {
+  chipTextSelected: {
     color: '#fff',
-    fontWeight: '600',
+    fontWeight: FontWeight.bold,
   },
-  createButton: {
-    backgroundColor: '#007AFF',
-    borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
-    marginTop: 24,
-    marginBottom: 40,
-  },
-  createButtonDisabled: {
-    opacity: 0.6,
-  },
-  createButtonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
+
+  // ── End time preview ────────────────────────────────────
   endTimePreview: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: Colors.accentSubtle,
     padding: 12,
-    borderRadius: 8,
-    marginBottom: 8,
+    borderRadius: 10,
+    marginBottom: 4,
   },
   endTimeText: {
-    fontSize: 14,
-    color: '#666',
+    fontSize: FontSize.bodySmall,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.accent,
   },
+
+  // ── Tags ────────────────────────────────────────────────
   tagHint: {
-    fontSize: 13,
-    color: '#8e8e93',
-    marginBottom: 12,
-    marginTop: -8,
+    fontSize: FontSize.bodySmall,
+    color: Colors.textMuted,
+    marginBottom: 16,
+    marginTop: -4,
   },
   tagCategory: {
     marginBottom: 16,
   },
   tagCategoryLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#666',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.bold,
+    color: Colors.textTertiary,
     marginBottom: 8,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -550,29 +870,61 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#ddd',
-    backgroundColor: '#fff',
+    borderColor: Colors.borderLight,
+    backgroundColor: Colors.bgCard,
   },
   tagIcon: {
-    marginRight: 4,
+    marginRight: 5,
   },
   tagText: {
-    fontSize: 13,
-    color: '#333',
+    fontSize: FontSize.bodySmall,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textSecondary,
   },
   tagTextSelected: {
     color: '#fff',
-    fontWeight: '600',
+    fontWeight: FontWeight.bold,
   },
   selectedTagsPreview: {
-    backgroundColor: '#f0f8ff',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Colors.accentSubtle,
     padding: 10,
-    borderRadius: 8,
-    marginTop: 8,
+    borderRadius: 10,
+    marginTop: 4,
   },
   selectedTagsLabel: {
-    fontSize: 13,
-    color: '#007AFF',
-    fontWeight: '500',
+    fontSize: FontSize.bodySmall,
+    color: Colors.accent,
+    fontWeight: FontWeight.semiBold,
+  },
+
+  // ── Create button ───────────────────────────────────────
+  createButton: {
+    marginTop: 28,
+    marginBottom: 16,
+    borderRadius: 16,
+    overflow: 'hidden',
+    shadowColor: Colors.accent,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  createButtonDisabled: {
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  createButtonGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+  },
+  createButtonText: {
+    color: '#fff',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
   },
 });

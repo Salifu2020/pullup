@@ -16,6 +16,12 @@ interface NotificationCenterContextType {
   refreshNotifications: () => Promise<void>;
   markNotificationAsRead: (id: string) => Promise<void>;
   markAllNotificationsAsRead: () => Promise<void>;
+  /** Whether the in-app notification sheet is visible */
+  isSheetOpen: boolean;
+  /** Open the notification sheet from anywhere */
+  openSheet: () => void;
+  /** Close the notification sheet */
+  closeSheet: () => void;
 }
 
 const NotificationCenterContext = createContext<NotificationCenterContextType | undefined>(
@@ -31,6 +37,13 @@ export function NotificationCenterProvider({
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
+
+  const openSheet = () => {
+    setIsSheetOpen(true);
+    refreshNotifications();
+  };
+  const closeSheet = () => setIsSheetOpen(false);
 
   const refreshNotifications = async () => {
     if (!user) {
@@ -106,6 +119,9 @@ export function NotificationCenterProvider({
         refreshNotifications,
         markNotificationAsRead,
         markAllNotificationsAsRead,
+        isSheetOpen,
+        openSheet,
+        closeSheet,
       }}
     >
       {children}

@@ -9,11 +9,12 @@ import {
   Alert,
   RefreshControl,
 } from 'react-native';
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { supabase } from '../../src/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '../../src/components/ScreenHeader';
+import { FacilityCard } from '../../src/components/FacilityCard';
 import { Facility } from '../../src/types';
 
 export default function ManageFacilitiesScreen() {
@@ -133,49 +134,31 @@ export default function ManageFacilitiesScreen() {
     fetchFacilities();
   };
 
-  const renderFacility = ({ item }: { item: Facility }) => {
-    return (
-      <TouchableOpacity
-        style={styles.facilityCard}
-        onPress={() => router.push({ pathname: '/facility/[facilityId]', params: { facilityId: item.id } })}
-      >
-        {item.image_url ? (
-          <Image source={{ uri: item.image_url }} style={styles.facilityImage} />
-        ) : (
-          <View style={styles.facilityImagePlaceholder}>
-            <Ionicons name="image-outline" size={32} color="#999" />
-          </View>
-        )}
-        <View style={styles.facilityInfo}>
-          <Text style={styles.facilityName}>{item.name}</Text>
-          <Text style={styles.facilityType}>{item.sport_type}</Text>
-          {item.address && <Text style={styles.facilityAddress}>{item.address}</Text>}
-        </View>
-        <View style={styles.actionButtons}>
+  const renderFacility = ({ item }: { item: Facility }) => (
+    <FacilityCard
+      facility={item}
+      variant="compact"
+      onPress={() => router.push({ pathname: '/facility/[facilityId]', params: { facilityId: item.id } })}
+      renderActions={() => (
+        <>
           <TouchableOpacity
             style={styles.editButton}
-            onPress={() => router.push({ 
-              pathname: '/admin/add-facility', 
-              params: { facilityId: item.id } 
-            })}
+            onPress={() => router.push({ pathname: '/admin/add-facility', params: { facilityId: item.id } })}
           >
-            <Ionicons name="create-outline" size={20} color="#007AFF" />
+            <Ionicons name="create-outline" size={20} color="#34C759" />
           </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.deleteButton}
-            onPress={() => handleDelete(item)}
-          >
+          <TouchableOpacity style={styles.deleteButton} onPress={() => handleDelete(item)}>
             <Ionicons name="trash-outline" size={20} color="#FF3B30" />
           </TouchableOpacity>
-        </View>
-      </TouchableOpacity>
-    );
-  };
+        </>
+      )}
+    />
+  );
 
   if (!isAdmin) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
+        <ActivityIndicator size="large" color="#34C759" />
       </View>
     );
   }
@@ -183,29 +166,21 @@ export default function ManageFacilitiesScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
+        <ActivityIndicator size="large" color="#34C759" />
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Manage Facilities</Text>
-        <TouchableOpacity
-          onPress={() => router.push('/admin/add-facility')}
-          style={styles.addButton}
-        >
-          <Ionicons name="add" size={24} color="#007AFF" />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title="Manage Facilities"
+        actions={[{ icon: 'add', onPress: () => router.push('/admin/add-facility'), color: '#34C759' }]}
+      />
 
       {facilities.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="location-outline" size={64} color="#ccc" />
+          <Ionicons name="location-outline" size={64} color="rgba(255,255,255,0.3)" />
           <Text style={styles.emptyText}>No facilities yet</Text>
           <TouchableOpacity
             style={styles.addFirstButton}
@@ -230,80 +205,16 @@ export default function ManageFacilitiesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#0a1a10',
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    paddingTop: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  backButton: {
-    marginRight: 12,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    flex: 1,
-  },
-  addButton: {
-    padding: 4,
+    backgroundColor: '#0a1a10',
   },
   list: {
     padding: 16,
-  },
-  facilityCard: {
-    flexDirection: 'row',
-    backgroundColor: '#f8f8f8',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-    alignItems: 'center',
-  },
-  facilityImage: {
-    width: 60,
-    height: 60,
-    borderRadius: 8,
-    marginRight: 12,
-  },
-  facilityImagePlaceholder: {
-    width: 60,
-    height: 60,
-    borderRadius: 8,
-    backgroundColor: '#e0e0e0',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  facilityInfo: {
-    flex: 1,
-  },
-  facilityName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#000',
-    marginBottom: 4,
-  },
-  facilityType: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 2,
-  },
-  facilityAddress: {
-    fontSize: 12,
-    color: '#999',
-  },
-  actionButtons: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
   },
   editButton: {
     padding: 8,
@@ -319,12 +230,12 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 16,
-    color: '#999',
+    color: 'rgba(255,255,255,0.6)',
     marginTop: 16,
     marginBottom: 24,
   },
   addFirstButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,

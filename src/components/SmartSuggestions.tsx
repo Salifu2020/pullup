@@ -83,7 +83,7 @@ export function SmartSuggestions({ userId, userLocation, onSeeAll }: SmartSugges
           </View>
         </View>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="small" color="#007AFF" />
+          <ActivityIndicator size="small" color="#34C759" />
         </View>
       </View>
     );
@@ -103,7 +103,7 @@ export function SmartSuggestions({ userId, userLocation, onSeeAll }: SmartSugges
         {onSeeAll && suggestions.length > 3 && (
           <TouchableOpacity onPress={onSeeAll} style={styles.seeAllButton}>
             <Text style={styles.seeAllText}>See All</Text>
-            <Ionicons name="chevron-forward" size={16} color="#007AFF" />
+            <Ionicons name="chevron-forward" size={16} color="#34C759" />
           </TouchableOpacity>
         )}
       </View>
@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
   seeAllText: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#007AFF',
+    color: '#34C759',
   },
   loadingContainer: {
     height: 180,
@@ -336,7 +336,7 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   friendAvatarPlaceholder: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
   },
   friendsText: {
     fontSize: 12,
-    color: '#007AFF',
+    color: '#34C759',
     fontWeight: '500',
   },
   reason: {

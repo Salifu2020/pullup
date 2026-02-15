@@ -100,10 +100,10 @@ export function ReferralCard({
           disabled={sharing}
         >
           {sharing ? (
-            <ActivityIndicator size="small" color="#007AFF" />
+            <ActivityIndicator size="small" color="#34C759" />
           ) : (
             <>
-              <Ionicons name="share-outline" size={16} color="#007AFF" />
+              <Ionicons name="share-outline" size={16} color="#34C759" />
               <Text style={styles.compactShareText}>Share</Text>
             </>
           )}
@@ -361,11 +361,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: '#007AFF',
+    borderColor: '#34C759',
   },
   compactShareText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#007AFF',
+    color: '#34C759',
   },
 });

@@ -120,7 +120,7 @@ export default function AddRunScreen() {
   if (loading) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color="#007AFF" />
+        <ActivityIndicator size="large" color="#34C759" />
       </View>
     );
   }
@@ -247,7 +247,7 @@ export default function AddRunScreen() {
           onPress={handleSave}
           disabled={saving}
         >
-          {saving ? <ActivityIndicator color="#0b1220" /> : <Text style={styles.saveText}>Save Run</Text>}
+          {saving ? <ActivityIndicator color="#0a1a10" /> : <Text style={styles.saveText}>Save Run</Text>}
         </TouchableOpacity>
       </ScrollView>
     </View>
@@ -255,8 +255,8 @@ export default function AddRunScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0b1220' },
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0b1220' },
+  container: { flex: 1, backgroundColor: '#0a1a10' },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0a1a10' },
   topBar: {
     paddingTop: 54,
     paddingBottom: 12,
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: 'center',
   },
-  saveText: { color: '#0b1220', fontWeight: '900', fontSize: 16 },
+  saveText: { color: '#0a1a10', fontWeight: '900', fontSize: 16 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   notAllowed: { color: 'rgba(255,255,255,0.75)', fontSize: 16, textAlign: 'center' },
   selectBox: {

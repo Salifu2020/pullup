@@ -8,9 +8,11 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '../src/components/ScreenHeader';
 import { useAuth } from '../src/contexts/AuthContext';
 import { VoiceShortcutsManager } from '../src/components/VoiceShortcutsManager';
 import { getVoiceAssistantName } from '../src/services/voiceAssistant';
+import { Colors, FontSize, FontWeight } from '../src/styles/typography';
 
 export default function VoiceShortcutsScreen() {
   const router = useRouter();
@@ -20,15 +22,9 @@ export default function VoiceShortcutsScreen() {
   if (!user) {
     return (
       <View style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color="#000" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>{assistantName} Shortcuts</Text>
-          <View style={styles.placeholder} />
-        </View>
+        <ScreenHeader title={`${assistantName} Shortcuts`} />
         <View style={styles.signInPrompt}>
-          <Ionicons name="mic-outline" size={48} color="#999" />
+          <Ionicons name="mic-outline" size={48} color={Colors.textMuted} />
           <Text style={styles.signInText}>Sign in to set up voice shortcuts</Text>
           <TouchableOpacity
             style={styles.signInButton}
@@ -43,13 +39,7 @@ export default function VoiceShortcutsScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color="#000" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{assistantName} Shortcuts</Text>
-        <View style={styles.placeholder} />
-      </View>
+      <ScreenHeader title={`${assistantName} Shortcuts`} />
       
       <VoiceShortcutsManager userId={user.id} />
     </View>
@@ -59,31 +49,7 @@ export default function VoiceShortcutsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-    paddingTop: Platform.OS === 'ios' ? 60 : 16,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#111',
-  },
-  placeholder: {
-    width: 40,
+    backgroundColor: Colors.bg,
   },
   signInPrompt: {
     flex: 1,
@@ -92,20 +58,21 @@ const styles = StyleSheet.create({
     padding: 32,
   },
   signInText: {
-    fontSize: 16,
-    color: '#666',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textSecondary,
     marginTop: 16,
     marginBottom: 24,
   },
   signInButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: Colors.accent,
     paddingHorizontal: 32,
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: 14,
   },
   signInButtonText: {
     color: '#fff',
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
   },
 });

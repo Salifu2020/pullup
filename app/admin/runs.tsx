@@ -13,10 +13,13 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { supabase } from '../../src/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { Run, Facility } from '../../src/types';
 import { getRunStatus, getRunStatusInfo } from '../../src/utils/runStatus';
 import { shareRun } from '../../src/utils/shareRun';
 import { WeatherBadge } from '../../src/components/WeatherBadge';
+import { Colors, FontSize, FontWeight } from '../../src/styles/typography';
+import { mediumHaptic } from '../../src/utils/haptics';
 
 interface RunWithFacility extends Run {
   facility?: Facility;
@@ -185,6 +188,7 @@ export default function ManageRunsScreen() {
       <TouchableOpacity
         style={styles.runCard}
         onPress={() => router.push(`/run-details?runId=${item.id}`)}
+        activeOpacity={0.7}
       >
         <View style={styles.runHeader}>
           <View style={styles.runInfo}>
@@ -227,14 +231,14 @@ export default function ManageRunsScreen() {
                 }
               }}
             >
-              <Ionicons name="share-outline" size={18} color="#5ac8fa" />
+              <Ionicons name="share-outline" size={18} color={Colors.info} />
             </TouchableOpacity>
             {status !== 'cancelled' && (
               <TouchableOpacity
                 style={styles.cancelButton}
                 onPress={() => handleCancel(item)}
               >
-                <Ionicons name="close-circle" size={18} color="#FF9500" />
+                <Ionicons name="close-circle" size={18} color={Colors.warning} />
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </TouchableOpacity>
             )}
@@ -242,7 +246,7 @@ export default function ManageRunsScreen() {
               style={styles.deleteButton}
               onPress={() => handleDelete(item)}
             >
-              <Ionicons name="trash-outline" size={18} color="#FF3B30" />
+              <Ionicons name="trash-outline" size={18} color={Colors.error} />
             </TouchableOpacity>
           </View>
         </View>
@@ -250,36 +254,20 @@ export default function ManageRunsScreen() {
     );
   };
 
-  if (!isAdmin) {
+  if (!isAdmin || loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
-      </View>
-    );
-  }
-
-  if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
+        <ActivityIndicator size="large" color={Colors.accent} />
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Manage Runs</Text>
-        <TouchableOpacity
-          onPress={() => router.push('/admin/add-run')}
-          style={styles.addButton}
-        >
-          <Ionicons name="add" size={24} color="#007AFF" />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title="Manage Runs"
+        actions={[{ icon: 'add', onPress: () => router.push('/admin/add-run'), color: Colors.accent }]}
+      />
 
       {/* Filters */}
       <View style={styles.filters}>
@@ -287,7 +275,7 @@ export default function ManageRunsScreen() {
           <TouchableOpacity
             key={filterType}
             style={[styles.filterButton, filter === filterType && styles.filterButtonActive]}
-            onPress={() => setFilter(filterType)}
+            onPress={() => { mediumHaptic(); setFilter(filterType); }}
           >
             <Text
               style={[
@@ -303,7 +291,7 @@ export default function ManageRunsScreen() {
 
       {runs.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="calendar-outline" size={64} color="#ccc" />
+          <Ionicons name="calendar-outline" size={64} color={Colors.textMuted} />
           <Text style={styles.emptyText}>No {filter === 'all' ? '' : filter} runs</Text>
         </View>
       ) : (
@@ -312,7 +300,7 @@ export default function ManageRunsScreen() {
           renderItem={renderRun}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={Colors.accent} />}
         />
       )}
     </View>
@@ -322,66 +310,54 @@ export default function ManageRunsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: Colors.bg,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    paddingTop: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  backButton: {
-    marginRight: 12,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    flex: 1,
-  },
-  addButton: {
-    padding: 4,
+    backgroundColor: Colors.bg,
   },
   filters: {
     flexDirection: 'row',
     padding: 12,
-    gap: 8,
+    gap: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    borderBottomColor: Colors.border,
   },
   filterButton: {
     flex: 1,
     paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: '#f0f0f0',
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    backgroundColor: Colors.bgCard,
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   filterButtonActive: {
-    backgroundColor: '#007AFF',
+    backgroundColor: Colors.accent,
+    borderColor: Colors.accent,
   },
   filterText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#666',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
   },
   filterTextActive: {
     color: '#fff',
+    fontWeight: FontWeight.bold,
   },
   list: {
     padding: 16,
   },
   runCard: {
-    backgroundColor: '#f8f8f8',
-    borderRadius: 12,
+    backgroundColor: Colors.bgCard,
+    borderRadius: 14,
     padding: 16,
     marginBottom: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   runHeader: {
     flexDirection: 'row',
@@ -393,19 +369,21 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   facilityName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#000',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
     marginBottom: 4,
   },
   runFormat: {
-    fontSize: 14,
-    color: '#666',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textSecondary,
     marginBottom: 2,
   },
   runTime: {
-    fontSize: 12,
-    color: '#999',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
   },
   statusBadge: {
     flexDirection: 'row',
@@ -416,8 +394,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   statusText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.semiBold,
   },
   runFooter: {
     flexDirection: 'row',
@@ -425,11 +403,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#eee',
+    borderTopColor: Colors.border,
   },
   playerCount: {
-    fontSize: 14,
-    color: '#666',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textSecondary,
   },
   actions: {
     flexDirection: 'row',
@@ -440,7 +419,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 8,
-    backgroundColor: '#eaf6ff',
+    backgroundColor: 'rgba(90,200,250,0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -452,8 +431,9 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   cancelButtonText: {
-    fontSize: 14,
-    color: '#FF9500',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.warning,
   },
   deleteButton: {
     padding: 4,
@@ -465,8 +445,9 @@ const styles = StyleSheet.create({
     padding: 32,
   },
   emptyText: {
-    fontSize: 16,
-    color: '#999',
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
     marginTop: 16,
   },
 });

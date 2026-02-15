@@ -139,7 +139,7 @@ export function VoiceShortcutsManager({ userId, onClose }: VoiceShortcutsManager
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#007AFF" />
+        <ActivityIndicator size="large" color="#34C759" />
       </View>
     );
   }
@@ -152,7 +152,7 @@ export function VoiceShortcutsManager({ userId, onClose }: VoiceShortcutsManager
           <Ionicons 
             name={Platform.OS === 'ios' ? 'logo-apple' : 'logo-google'} 
             size={32} 
-            color="#007AFF" 
+            color="#34C759" 
           />
         </View>
         <Text style={styles.headerTitle}>{assistantName} Shortcuts</Text>
@@ -167,14 +167,14 @@ export function VoiceShortcutsManager({ userId, onClose }: VoiceShortcutsManager
           <View key={shortcut.type} style={styles.shortcutCard}>
             <View style={styles.shortcutHeader}>
               <View style={styles.shortcutIconContainer}>
-                <Ionicons name={shortcut.icon as any} size={24} color="#007AFF" />
+                <Ionicons name={shortcut.icon as any} size={24} color="#34C759" />
               </View>
               <View style={styles.shortcutInfo}>
                 <Text style={styles.shortcutTitle}>{shortcut.title}</Text>
                 <Text style={styles.shortcutDescription}>{shortcut.description}</Text>
               </View>
               {saving === shortcut.type ? (
-                <ActivityIndicator size="small" color="#007AFF" />
+                <ActivityIndicator size="small" color="#34C759" />
               ) : (
                 <Switch
                   value={shortcut.isEnabled}
@@ -196,14 +196,14 @@ export function VoiceShortcutsManager({ userId, onClose }: VoiceShortcutsManager
                   style={styles.phraseActionBtn}
                   onPress={() => handleEditPhrase(shortcut)}
                 >
-                  <Ionicons name="pencil-outline" size={16} color="#007AFF" />
+                  <Ionicons name="pencil-outline" size={16} color="#34C759" />
                   <Text style={styles.phraseActionText}>Edit</Text>
                 </TouchableOpacity>
                 <TouchableOpacity 
                   style={styles.phraseActionBtn}
                   onPress={() => handleShowInstructions(shortcut)}
                 >
-                  <Ionicons name="help-circle-outline" size={16} color="#007AFF" />
+                  <Ionicons name="help-circle-outline" size={16} color="#34C759" />
                   <Text style={styles.phraseActionText}>Setup</Text>
                 </TouchableOpacity>
               </View>
@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
   },
   phraseActionText: {
     fontSize: 13,
-    color: '#007AFF',
+    color: '#34C759',
     fontWeight: '600',
   },
   helpSection: {
@@ -474,7 +474,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -576,7 +576,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 14,
     alignItems: 'center',
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     borderRadius: 12,
   },
   modalSaveText: {
