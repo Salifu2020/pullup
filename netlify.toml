@@ -1,0 +1,7 @@
+# Netlify config for PullUp landing page (web/ folder only)
+# Prevents npm install on the full Expo app
+
+[build]
+  base    = "web"
+  publish = "."
+  command = "echo 'Static site - no build required'"
