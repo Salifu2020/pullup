@@ -569,8 +569,8 @@ const styles = StyleSheet.create({
   sportChipTextSelected: { color: Colors.textPrimary, fontWeight: FontWeight.bold },
   openNowChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, backgroundColor: 'rgba(52,199,89,0.15)', borderWidth: 1, borderColor: '#34C759' },
   openNowChipSelected: { backgroundColor: '#34C759', borderColor: '#34C759' },
-  openNowChipText: { color: '#34C759', fontSize: 13, fontWeight: '600' },
-  openNowChipTextSelected: { color: '#fff', fontWeight: '700' },
+  openNowChipText: { color: Colors.accent, fontSize: FontSize.bodySmall, fontWeight: FontWeight.semiBold },
+  openNowChipTextSelected: { color: Colors.textPrimary, fontWeight: FontWeight.bold },
   searchInputContainer: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 10, paddingHorizontal: 8, height: 34, minWidth: 100, maxWidth: 180 },
   searchIcon: { marginRight: 6 },
   search: { flex: 1, color: '#fff', paddingVertical: 0, fontSize: 13 },
@@ -579,7 +579,7 @@ const styles = StyleSheet.create({
   sortBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   sortBtnActive: { backgroundColor: '#34C759', borderColor: '#34C759' },
   clearFiltersButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 16 },
-  clearFiltersButtonText: { color: '#34C759', fontSize: 13, fontWeight: '600' },
+  clearFiltersButtonText: { color: Colors.accent, fontSize: FontSize.bodySmall, fontWeight: FontWeight.semiBold },
 
   // ── Section Headers ────
   sectionBlock: { marginBottom: 8 },

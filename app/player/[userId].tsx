@@ -41,6 +41,7 @@ import {
 } from '../../src/services/positions';
 import { UserPositionWithDetails } from '../../src/types';
 import { getOrCreateConversation, MessagingUnavailableError } from '../../src/services/directMessages';
+import { Colors } from '../../src/styles/typography';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -460,7 +461,7 @@ export default function PlayerProfileScreen() {
           <View style={{ width: 36 }} />
         </View>
         <View style={styles.emptyContainer}>
-          <Ionicons name="person-outline" size={48} color="#667" />
+          <Ionicons name="person-outline" size={48} color={Colors.textIconMuted} />
           <Text style={styles.emptyText}>Player not found</Text>
         </View>
       </View>
@@ -844,13 +845,13 @@ export default function PlayerProfileScreen() {
                   </View>
                   <View style={styles.runCardDetails}>
                     <View style={styles.detailRow}>
-                      <Ionicons name="calendar-outline" size={13} color="#667" />
+                      <Ionicons name="calendar-outline" size={13} color={Colors.textIconMuted} />
                       <Text style={styles.detailText}>
                         {`${formatDate(item.start_time)} at ${formatTime(item.start_time)}`}
                       </Text>
                     </View>
                     <View style={styles.detailRow}>
-                      <Ionicons name="people-outline" size={13} color="#667" />
+                      <Ionicons name="people-outline" size={13} color={Colors.textIconMuted} />
                       <Text style={styles.detailText}>
                         {`${playerCount}/${item.max_players} players`}
                       </Text>
@@ -891,7 +892,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 16,
-    color: '#667',
+    color: Colors.textIconMuted,
     fontWeight: '600',
   },
   // Hero
@@ -951,7 +952,7 @@ const styles = StyleSheet.create({
   },
   heroEmail: {
     fontSize: 13,
-    color: '#667',
+    color: Colors.textIconMuted,
     marginBottom: 6,
   },
   heroBadgesRow: {
@@ -979,7 +980,7 @@ const styles = StyleSheet.create({
   heroBadgeSubtext: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#667',
+    color: Colors.textIconMuted,
   },
   // Mutual Friends
   mutualFriendsRow: {
@@ -1101,7 +1102,7 @@ const styles = StyleSheet.create({
   statBoxLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#667',
+    color: Colors.textIconMuted,
   },
   streakRow: {
     flexDirection: 'row',
@@ -1125,7 +1126,7 @@ const styles = StyleSheet.create({
   streakCardLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#667',
+    color: Colors.textIconMuted,
   },
   sportStatsContainer: {
     flexDirection: 'row',
@@ -1150,7 +1151,7 @@ const styles = StyleSheet.create({
   },
   sportStatLabel: {
     fontSize: 11,
-    color: '#667',
+    color: Colors.textIconMuted,
     textTransform: 'capitalize',
     fontWeight: '600',
   },
@@ -1207,7 +1208,7 @@ const styles = StyleSheet.create({
   overallRatingCount: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#667',
+    color: Colors.textIconMuted,
   },
   overallRatingRight: {
     flex: 1,
@@ -1228,7 +1229,7 @@ const styles = StyleSheet.create({
   ratingBarLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#667',
+    color: Colors.textIconMuted,
   },
   ratingBarTrack: {
     flex: 1,
@@ -1320,7 +1321,7 @@ const styles = StyleSheet.create({
   positionSportLabel: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#667',
+    color: Colors.textIconMuted,
     marginBottom: 8,
     textTransform: 'capitalize',
   },
@@ -1344,7 +1345,7 @@ const styles = StyleSheet.create({
   },
   positionTagName: {
     fontSize: 12,
-    color: '#667',
+    color: Colors.textIconMuted,
     fontWeight: '600',
   },
   // Shared Runs
@@ -1385,7 +1386,7 @@ const styles = StyleSheet.create({
   sharedRunDate: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#667',
+    color: Colors.textIconMuted,
   },
   sharedRunStatusBadge: {
     flexDirection: 'row',
@@ -1425,7 +1426,7 @@ const styles = StyleSheet.create({
   },
   runFormat: {
     fontSize: 12,
-    color: '#667',
+    color: Colors.textIconMuted,
     fontWeight: '600',
   },
   statusBadge: {
@@ -1450,7 +1451,7 @@ const styles = StyleSheet.create({
   },
   detailText: {
     fontSize: 12,
-    color: '#667',
+    color: Colors.textIconMuted,
     fontWeight: '600',
   },
 });

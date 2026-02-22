@@ -26,6 +26,13 @@ import { mediumHaptic, successHaptic } from '../src/utils/haptics';
 import { calculateDistance } from '../src/utils/distance';
 
 const FORMATS = ['5v5', '7v7', '11v11', 'Singles', 'Doubles', 'Pickup'];
+const PRICE_OPTIONS = [
+  { value: 300, label: '$3' },
+  { value: 500, label: '$5' },
+  { value: 1000, label: '$10' },
+  { value: 1500, label: '$15' },
+  { value: 2000, label: '$20' },
+];
 const DURATIONS = [
   { value: 30, label: '30 min' },
   { value: 45, label: '45 min' },
@@ -199,6 +206,7 @@ function CreateRunScreenContent() {
           format: selectedFormat,
           max_players: maxPlayers,
           duration_minutes: selectedDuration,
+          price_cents: selectedPriceCents,
           tags: selectedTags.length > 0 ? selectedTags : null,
           created_by: user.id,
           status: 'active',
@@ -515,7 +523,36 @@ function CreateRunScreenContent() {
           </Text>
         </View>
 
-        {/* ── Step 5: Tags ─────────────────────────────────── */}
+        {/* ── Step 5: Entry Fee ──────────────────────────────── */}
+        <View style={styles.stepRow}>
+          <View style={styles.stepBadge}>
+            <Text style={styles.stepBadgeText}>5</Text>
+          </View>
+          <Text style={styles.stepLabel}>Entry Fee</Text>
+          <Text style={styles.requiredLabel}>Required</Text>
+        </View>
+
+        <Text style={styles.priceHint}>Players must pay this amount to join the run</Text>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+          {PRICE_OPTIONS.map((opt) => {
+            const isSelected = selectedPriceCents === opt.value;
+            return (
+              <TouchableOpacity
+                key={opt.value}
+                style={[styles.chip, isSelected && styles.chipSelected]}
+                onPress={() => { mediumHaptic(); setSelectedPriceCents(opt.value); }}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {/* ── Step 6: Tags ─────────────────────────────────── */}
         <View style={styles.stepRow}>
           <View style={[styles.stepBadge, { backgroundColor: 'rgba(255,255,255,0.06)' }]}>
             <Ionicons name="pricetags-outline" size={12} color={Colors.textMuted} />
@@ -651,6 +688,19 @@ const styles = StyleSheet.create({
     fontSize: FontSize.cardTitle,
     fontWeight: FontWeight.bold,
     color: Colors.textPrimary,
+  },
+  requiredLabel: {
+    fontSize: 11,
+    color: Colors.accent,
+    fontWeight: FontWeight.semiBold,
+    textTransform: 'uppercase',
+    marginLeft: 6,
+  },
+  priceHint: {
+    fontSize: 13,
+    color: Colors.textMuted,
+    marginBottom: 10,
+    marginTop: -4,
   },
   optionalLabel: {
     fontSize: FontSize.micro,

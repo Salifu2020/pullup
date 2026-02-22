@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Run, RunTagSuggestion } from '../types';
 import { useAuth } from '../contexts/AuthContext';
@@ -75,6 +76,13 @@ export default function RunCard({ run, onJoin }: RunCardProps) {
 
   const handleJoin = async () => {
     if (!user || isJoined || loading) return;
+
+    const priceCents = run.price_cents ?? 500;
+    const isCreator = run.created_by === user.id;
+    if (priceCents > 0 && !isCreator) {
+      router.push({ pathname: '/run-details', params: { runId: run.id } });
+      return;
+    }
 
     setLoading(true);
     try {

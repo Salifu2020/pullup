@@ -70,6 +70,7 @@ import { getRunReminderMinutes, updateRunReminderOverride } from '../src/service
 import { getRunPlaylists, removePlaylistFromRun, RunPlaylist } from '../src/services/musicIntegration';
 import { MusicPlaylistCard } from '../src/components/MusicPlaylistCard';
 import { AddPlaylistModal } from '../src/components/AddPlaylistModal';
+import { PayToJoinModal } from '../src/components/PayToJoinModal';
 
 function RunDetailsScreenContent() {
   const { runId } = useLocalSearchParams<{ runId: string }>();
@@ -122,6 +123,7 @@ function RunDetailsScreenContent() {
   const [tagDetails, setTagDetails] = useState<RunTagSuggestion[]>([]);
   const [playlists, setPlaylists] = useState<RunPlaylist[]>([]);
   const [showAddPlaylistModal, setShowAddPlaylistModal] = useState(false);
+  const [showPayModal, setShowPayModal] = useState(false);
 
   // Hooks must be called before any early returns
   const timeUntil = useCountdown(run?.start_time || null);
@@ -730,8 +732,34 @@ function RunDetailsScreenContent() {
   const handleJoin = async (skipConflictCheck: boolean = false) => {
     if (!user || !run) return;
     if (isJoined) return;
-    
-    // Check for conflicts first (unless skipping)
+
+    const priceCents = run.price_cents ?? 500;
+    const isCreator = run.created_by === user.id;
+    const requiresPayment = priceCents > 0 && !isCreator;
+
+    // Paid run: show payment modal
+    if (requiresPayment) {
+      if (!skipConflictCheck) {
+        setCheckingConflicts(true);
+        try {
+          const conflictResult = await checkForConflicts(user.id, run);
+          if (conflictResult.hasConflict) {
+            setConflicts(conflictResult.conflicts);
+            setConflictWarningVisible(true);
+            setCheckingConflicts(false);
+            return;
+          }
+        } catch (err) {
+          console.error('Error checking conflicts:', err);
+        } finally {
+          setCheckingConflicts(false);
+        }
+      }
+      setShowPayModal(true);
+      return;
+    }
+
+    // Free run or creator: direct join
     if (!skipConflictCheck) {
       setCheckingConflicts(true);
       try {
@@ -740,16 +768,15 @@ function RunDetailsScreenContent() {
           setConflicts(conflictResult.conflicts);
           setConflictWarningVisible(true);
           setCheckingConflicts(false);
-          return; // Don't join yet - show warning first
+          return;
         }
       } catch (err) {
         console.error('Error checking conflicts:', err);
-        // Continue with join even if conflict check fails
       } finally {
         setCheckingConflicts(false);
       }
     }
-    
+
     setJoining(true);
     mediumHaptic();
     try {
@@ -760,14 +787,12 @@ function RunDetailsScreenContent() {
       });
       if (error) throw error;
       setIsJoined(true);
-      
-      // Remove from waitlist if they were on it
+
       if (waitlistStatus) {
         await leaveWaitlist(run.id, user.id);
         setWaitlistStatus(null);
       }
 
-      // Schedule reminders based on user preference
       if (run.facility) {
         const startTime = new Date(run.start_time);
         const runTitle = `${run.facility.name} - ${run.format}`;
@@ -784,6 +809,24 @@ function RunDetailsScreenContent() {
     } finally {
       setJoining(false);
     }
+  };
+
+  const handlePaySuccess = async () => {
+    setIsJoined(true);
+    if (waitlistStatus && run) {
+      await leaveWaitlist(run.id, user!.id);
+      setWaitlistStatus(null);
+    }
+    if (run?.facility && user) {
+      const startTime = new Date(run.start_time);
+      const runTitle = `${run.facility.name} - ${run.format}`;
+      const minutes = await getUserReminderMinutes(user.id);
+      await cancelAllRunNotifications(run.id);
+      await scheduleRunReminderNotifications(run.id, runTitle, startTime, minutes);
+    }
+    successHaptic();
+    Alert.alert("You're in", 'See you there!');
+    fetchRunDetails(); // Refresh run data
   };
   
   const handleJoinWithConflict = () => {
@@ -1189,7 +1232,7 @@ function RunDetailsScreenContent() {
           </View>
         )}
 
-        {/* Tools (collapsed by default): Weather + Calendar + Reminders */}
+        {/* Options (collapsed by default): Weather + Calendar + Reminders + Playlist */}
         <View style={styles.section}>
           <TouchableOpacity
             style={styles.toolsHeaderRow}
@@ -1197,11 +1240,11 @@ function RunDetailsScreenContent() {
             onPress={() => setToolsExpanded((v) => !v)}
           >
             <View style={styles.toolsHeaderLeft}>
-              <Ionicons name="build-outline" size={16} color="#666" />
-              <Text style={styles.label}>Tools</Text>
+              <Ionicons name="options-outline" size={16} color="#666" />
+              <Text style={styles.label}>Options</Text>
             </View>
             <View style={styles.toolsHeaderRight}>
-              <Text style={styles.toolsHintText}>Weather • Calendar • Reminders</Text>
+              <Text style={styles.toolsHintText}>Weather • Calendar • Reminders • Playlist</Text>
               <Ionicons
                 name={toolsExpanded ? 'chevron-up' : 'chevron-down'}
                 size={18}
@@ -1306,50 +1349,50 @@ function RunDetailsScreenContent() {
               ) : (
                 <Text style={styles.toolsSignedOutHint}>Join this run to use Calendar & Reminders.</Text>
               )}
+
+              {/* Game Day Music (inside Options) */}
+              <View style={styles.toolsBlock}>
+                <View style={styles.musicHeader}>
+                  <View style={styles.musicHeaderLeft}>
+                    <Ionicons name="musical-notes" size={18} color="#1DB954" />
+                    <Text style={styles.toolsBlockTitle}>Game Day Music</Text>
+                  </View>
+                  {isJoined && (
+                    <TouchableOpacity
+                      style={styles.addPlaylistBtn}
+                      onPress={() => setShowAddPlaylistModal(true)}
+                    >
+                      <Ionicons name="add" size={18} color="#34C759" />
+                      <Text style={styles.addPlaylistBtnText}>Add</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+                {playlists.length > 0 ? (
+                  <View style={styles.playlistsList}>
+                    {playlists.map((playlist) => (
+                      <MusicPlaylistCard
+                        key={playlist.id}
+                        playlist={playlist}
+                        isOwner={playlist.userId === user?.id}
+                        onRemove={() => handleRemovePlaylist(playlist.id)}
+                        compact
+                      />
+                    ))}
+                  </View>
+                ) : (
+                  <View style={styles.noPlaylistsContainer}>
+                    <Ionicons name="musical-notes-outline" size={32} color="#ccc" />
+                    <Text style={styles.noPlaylistsText}>No playlists shared yet</Text>
+                    {isJoined && (
+                      <Text style={styles.noPlaylistsHint}>
+                        Share your game day playlist from Spotify or Audiomack!
+                      </Text>
+                    )}
+                  </View>
+                )}
+              </View>
             </View>
           ) : null}
-        </View>
-
-        {/* Game Day Music Section */}
-        <View style={styles.section}>
-          <View style={styles.musicHeader}>
-            <View style={styles.musicHeaderLeft}>
-              <Ionicons name="musical-notes" size={18} color="#1DB954" />
-              <Text style={styles.label}>Game Day Music</Text>
-            </View>
-            {isJoined && (
-              <TouchableOpacity
-                style={styles.addPlaylistBtn}
-                onPress={() => setShowAddPlaylistModal(true)}
-              >
-                <Ionicons name="add" size={18} color="#34C759" />
-                <Text style={styles.addPlaylistBtnText}>Add</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-          {playlists.length > 0 ? (
-            <View style={styles.playlistsList}>
-              {playlists.map((playlist) => (
-                <MusicPlaylistCard
-                  key={playlist.id}
-                  playlist={playlist}
-                  isOwner={playlist.userId === user?.id}
-                  onRemove={() => handleRemovePlaylist(playlist.id)}
-                  compact
-                />
-              ))}
-            </View>
-          ) : (
-            <View style={styles.noPlaylistsContainer}>
-              <Ionicons name="musical-notes-outline" size={32} color="#ccc" />
-              <Text style={styles.noPlaylistsText}>No playlists shared yet</Text>
-              {isJoined && (
-                <Text style={styles.noPlaylistsHint}>
-                  Share your game day playlist from Spotify or Audiomack!
-                </Text>
-              )}
-            </View>
-          )}
         </View>
       </>
     ) : activeTab === 'people' ? (
@@ -1861,6 +1904,38 @@ function RunDetailsScreenContent() {
         })}
       </View>
 
+      {/* Quick Actions – Share & Directions stay visible while scrolling */}
+      <View style={styles.quickActionsStrip}>
+        <TouchableOpacity
+          style={styles.quickActionBtn}
+          onPress={handleShareRun}
+          accessibilityRole="button"
+          accessibilityLabel="Share run"
+        >
+          <Ionicons name="share-outline" size={18} color="#34C759" />
+          <Text style={styles.quickActionLabel}>Share</Text>
+        </TouchableOpacity>
+        {run.facility ? (
+          <TouchableOpacity
+            style={styles.quickActionBtn}
+            onPress={async () => {
+              const ok = await openDirections({
+                latitude: run.facility!.latitude,
+                longitude: run.facility!.longitude,
+                address: run.facility!.address,
+                label: run.facility!.name,
+              });
+              if (!ok) Alert.alert('Error', 'Could not open directions');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Get directions"
+          >
+            <Ionicons name="navigate-outline" size={18} color="#34C759" />
+            <Text style={styles.quickActionLabel}>Directions</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
       <ScrollView
         key={activeTab}
         ref={scrollRef as any}
@@ -2011,6 +2086,18 @@ function RunDetailsScreenContent() {
         onCancel={() => setConflictWarningVisible(false)}
         loading={joining}
       />
+
+      {/* Pay to Join Modal */}
+      {run && (
+        <PayToJoinModal
+          visible={showPayModal}
+          onClose={() => setShowPayModal(false)}
+          runId={run.id}
+          priceCents={run.price_cents ?? 500}
+          facilityName={run.facility?.name}
+          onSuccess={handlePaySuccess}
+        />
+      )}
 
       {/* Add Playlist Modal */}
       {user && runId && (
@@ -2267,6 +2354,31 @@ const styles = StyleSheet.create({
     color: '#667',
     flex: 1,
     textAlign: 'center',
+  },
+  quickActionsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    paddingBottom: 8,
+    backgroundColor: '#0a1a10',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(52,199,89,0.1)',
+  },
+  quickActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    backgroundColor: 'rgba(52,199,89,0.1)',
+    borderRadius: 12,
+  },
+  quickActionLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#34C759',
   },
   // Tab Bar
   tabBar: {

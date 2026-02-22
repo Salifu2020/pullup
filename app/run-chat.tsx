@@ -15,6 +15,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenHeader } from '../src/components/ScreenHeader';
+import { Colors } from '../src/styles/typography';
 import { useAuth } from '../src/contexts/AuthContext';
 import { supabase } from '../src/services/supabase';
 import { RunMessage } from '../src/types';
@@ -168,7 +169,7 @@ export default function RunChatScreen() {
               />
             ) : (
               <View style={styles.avatarPlaceholder}>
-                <Ionicons name="person" size={16} color="#666" />
+                <Ionicons name="person" size={16} color={Colors.textIconMuted} />
               </View>
             )}
           </View>

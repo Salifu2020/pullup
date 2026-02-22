@@ -1,6 +1,8 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Button } from './Button';
+import { Colors, FontSize, FontWeight } from '../styles/typography';
 
 interface EmptyStateAction {
   label: string;
@@ -39,18 +41,24 @@ export function EmptyState({
       <Text style={[styles.title, isDark ? styles.titleDark : styles.titleLight]}>{title}</Text>
       <Text style={[styles.subtitle, isDark ? styles.subtitleDark : styles.subtitleLight]}>{subtitle}</Text>
       {action && (
-        <TouchableOpacity style={styles.primaryButton} onPress={action.onPress} activeOpacity={0.85}>
-          {action.icon && <Ionicons name={action.icon as any} size={18} color="#fff" />}
-          <Text style={styles.primaryButtonText}>{action.label}</Text>
-        </TouchableOpacity>
+        <Button
+          label={action.label}
+          onPress={action.onPress}
+          variant="primary"
+          size="medium"
+          iconLeft={action.icon as any}
+          style={styles.primaryButton}
+        />
       )}
       {secondaryAction && (
-        <TouchableOpacity style={styles.secondaryButton} onPress={secondaryAction.onPress} activeOpacity={0.85}>
-          {secondaryAction.icon && (
-            <Ionicons name={secondaryAction.icon as any} size={16} color="#34C759" />
-          )}
-          <Text style={styles.secondaryButtonText}>{secondaryAction.label}</Text>
-        </TouchableOpacity>
+        <Button
+          label={secondaryAction.label}
+          onPress={secondaryAction.onPress}
+          variant="ghost"
+          size="medium"
+          iconLeft={secondaryAction.icon as any}
+          style={styles.secondaryButton}
+        />
       )}
     </View>
   );
@@ -78,60 +86,33 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(52,199,89,0.08)',
   },
   title: {
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: FontSize.modalTitle,
+    fontWeight: FontWeight.bold,
     textAlign: 'center',
     marginBottom: 8,
   },
   titleDark: {
-    color: 'rgba(255,255,255,0.8)',
+    color: Colors.textSecondary,
   },
   titleLight: {
     color: '#1a1a1a',
   },
   subtitle: {
-    fontSize: 15,
+    fontSize: FontSize.cardTitle,
     textAlign: 'center',
     lineHeight: 22,
     marginBottom: 4,
   },
   subtitleDark: {
-    color: 'rgba(255,255,255,0.4)',
+    color: Colors.textMuted,
   },
   subtitleLight: {
-    color: '#888',
+    color: Colors.textMutedLight,
   },
   primaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
     marginTop: 20,
-    backgroundColor: '#34C759',
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 14,
-    shadowColor: '#34C759',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  primaryButtonText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '700',
   },
   secondaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
     marginTop: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  secondaryButtonText: {
-    color: '#34C759',
-    fontSize: 14,
-    fontWeight: '600',
   },
 });

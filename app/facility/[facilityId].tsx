@@ -47,6 +47,7 @@ import {
 } from '../../src/utils/runStatus';
 import { useCountdown } from '../../src/hooks/useCountdown';
 import { shareRun } from '../../src/utils/shareRun';
+import { Colors } from '../../src/styles/typography';
 import { ScrollToTopButton } from '../../src/components/ScrollToTopButton';
 import { WeatherBadge } from '../../src/components/WeatherBadge';
 import { getOpenCloseStatus } from '../../src/services/facilities';
@@ -666,6 +667,13 @@ export default function FacilityScreen() {
       if (isJoined) return;
       if (status === 'full' || status === 'cancelled') return;
 
+      const priceCents = (item as any).price_cents ?? 500;
+      const isCreator = (item as any).created_by === user.id;
+      if (priceCents > 0 && !isCreator) {
+        router.push({ pathname: '/run-details', params: { runId: item.id } });
+        return;
+      }
+
       setJoining(true);
       mediumHaptic();
       try {
@@ -679,17 +687,14 @@ export default function FacilityScreen() {
 
         setIsJoined(true);
         successHaptic();
-        
-        // Remove from waitlist if they were on it
+
         if (waitlistStatus) {
           await leaveWaitlist(item.id, user.id);
           setWaitlistStatus(null);
         }
-        
-        // Refresh runs to update participant count
+
         onJoinOrLeave();
 
-        // Schedule reminders for this run
         if (facility) {
           const startTime = new Date(item.start_time);
           const runTitle = `${facility.name} - ${item.format}`;
@@ -1199,7 +1204,7 @@ export default function FacilityScreen() {
               <Ionicons
                 name={friendsFilter ? 'people' : 'people-outline'}
                 size={14}
-                color={friendsFilter ? '#34C759' : '#666'}
+                color={friendsFilter ? Colors.accent : Colors.textIconMuted}
                 style={{ marginRight: 4 }}
               />
               <Text style={[styles.timeChipText, friendsFilter && styles.timeChipTextSelected]}>Friends</Text>
@@ -1232,13 +1237,31 @@ export default function FacilityScreen() {
         }}
         scrollEventThrottle={16}
         ListFooterComponent={runsFooter}
+        onScrollToIndexFailed={() => {
+          // Fallback: scroll to last section, first item (closer to bottom)
+          if (runSections.length > 0) {
+            runsListRef.current?.scrollToLocation({
+              sectionIndex: runSections.length - 1,
+              itemIndex: 0,
+              viewPosition: 1,
+              animated: true,
+            });
+          }
+        }}
       />
 
       <ScrollToTopButton
         visible={showScrollTop}
         theme="dark"
         direction="top"
-        onPress={() => runsListRef.current?.scrollToOffset({ offset: 0, animated: true })}
+        onPress={() =>
+          runsListRef.current?.scrollToLocation({
+            sectionIndex: 0,
+            itemIndex: 0,
+            viewPosition: 0,
+            animated: true,
+          })
+        }
         style={{ bottom: 150 }}
       />
 
@@ -1246,7 +1269,18 @@ export default function FacilityScreen() {
         visible={showScrollBottom}
         theme="dark"
         direction="bottom"
-        onPress={() => runsListRef.current?.scrollToEnd({ animated: true })}
+        onPress={() => {
+          if (runSections.length === 0) return;
+          const lastSection = runSections[runSections.length - 1];
+          const lastItemIndex = Math.max(0, lastSection.data.length - 1);
+          runsListRef.current?.scrollToLocation({
+            sectionIndex: runSections.length - 1,
+            itemIndex: lastItemIndex,
+            viewPosition: 1,
+            viewOffset: -200,
+            animated: true,
+          });
+        }}
         style={{ bottom: 90 }}
       />
 

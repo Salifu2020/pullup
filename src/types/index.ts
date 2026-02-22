@@ -65,6 +65,8 @@ export interface Run {
   max_players: number;
   created_by: string;
   status: 'active' | 'in_progress' | 'completed' | 'cancelled';
+  /** Price in cents to join (e.g. 500 = $5.00). Required for paid runs. */
+  price_cents?: number; // Default 500 if not set
   skill_level?: SkillLevel | 'all'; // 'all' means all skill levels welcome
   duration_minutes?: number; // Expected duration in minutes (default: 90)
   tags?: string[]; // Array of tag names (e.g., ['casual', 'beginners-welcome'])

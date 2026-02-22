@@ -330,7 +330,7 @@ export default function FeedScreen() {
                   <Ionicons
                     name={isLiked ? 'heart' : 'heart-outline'}
                     size={16}
-                    color={isLiked ? '#FF3B30' : '#667'}
+                    color={isLiked ? Colors.error : Colors.textIconMuted}
                   />
                 </TouchableOpacity>
 
@@ -396,7 +396,7 @@ export default function FeedScreen() {
               <Ionicons
                 name={tab.icon as any}
                 size={14}
-                color={active ? '#34C759' : '#667'}
+                color={active ? Colors.accent : Colors.textIconMuted}
               />
               <Text style={[styles.filterTabText, active && styles.filterTabTextActive]}>
                 {tab.label}
@@ -772,7 +772,7 @@ const styles = StyleSheet.create({
   },
   feedTime: {
     ...T.micro,
-    color: '#556',
+    color: Colors.textMuted,
   },
   feedActions: {
     flexDirection: 'row',

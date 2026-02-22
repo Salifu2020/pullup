@@ -34,6 +34,10 @@ export const Colors = {
   textMuted: 'rgba(255,255,255,0.4)',
   textFaint: 'rgba(255,255,255,0.3)',
   textDisabled: 'rgba(255,255,255,0.2)',
+  /** For icons/labels on dark bg — maps to #666/#667 usage */
+  textIconMuted: 'rgba(255,255,255,0.45)',
+  /** Light-theme muted text (e.g. EmptyState subtitle) */
+  textMutedLight: '#888888',
 
   /** Semantic */
   error: '#FF3B30',
@@ -44,6 +48,16 @@ export const Colors = {
   /** Borders */
   border: 'rgba(255,255,255,0.08)',
   borderLight: 'rgba(255,255,255,0.12)',
+} as const;
+
+// ── Spacing (for consistent padding, gaps, radii) ──────────────────────────
+
+export const Spacing = {
+  screen: 16,
+  card: 14,
+  cardRadius: 14,
+  sectionGap: 24,
+  itemGap: 12,
 } as const;
 
 // ── Type Scale ──────────────────────────────────────────────
@@ -64,7 +78,9 @@ export const Colors = {
 export const FontSize = {
   screenTitle: 28,
   pageTitle: 22,
+  modalTitle: 20,
   sectionHeader: 17,
+  bodyLarge: 16,
   cardTitle: 15,
   body: 14,
   bodySmall: 13,
@@ -145,7 +161,7 @@ export const T: Record<string, TextStyle> = {
 
   /** Card title — larger variant for primary list items */
   cardTitleLarge: {
-    fontSize: 16,
+    fontSize: FontSize.bodyLarge,
     fontWeight: FontWeight.bold,
     color: Colors.textPrimary,
   },

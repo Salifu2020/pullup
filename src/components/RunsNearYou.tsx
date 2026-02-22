@@ -98,6 +98,11 @@ export function RunsNearYou({ userId, userLocation }: RunsNearYouProps) {
 
   const handleQuickJoin = async (run: RunWithFacility) => {
     mediumHaptic();
+    const priceCents = (run as any).price_cents ?? 500;
+    if (priceCents > 0) {
+      router.push({ pathname: '/run-details', params: { runId: run.id } });
+      return;
+    }
     setJoiningRunId(run.id);
     try {
       const { error } = await supabase
@@ -116,7 +121,6 @@ export function RunsNearYou({ userId, userLocation }: RunsNearYouProps) {
         }
       } else {
         successHaptic();
-        // Remove from list
         setRuns((prev) => prev.filter((r) => r.id !== run.id));
         Alert.alert('Joined!', `You joined the ${run.format} at ${run.facility.name}.`);
       }

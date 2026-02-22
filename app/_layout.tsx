@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
+import { StripeProvider } from '@stripe/stripe-react-native';
 import { AuthProvider, useAuth } from '../src/contexts/AuthContext';
 import { NotificationProvider } from '../src/contexts/NotificationContext';
 import { NotificationCenterProvider } from '../src/contexts/NotificationCenterContext';
@@ -68,20 +69,24 @@ export default function RootLayout() {
     Analytics.appOpened();
   }, []);
 
+  const publishableKey = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? 'pk_test_placeholder';
+
   return (
     <ErrorBoundary>
-      <AuthProvider>
-        <NotificationProvider>
-          <NotificationCenterProvider>
-            <StatusBar style="light" />
-            <AuthGuard />
-            <GeofenceMonitor />
-            <AnalyticsTracker />
-            <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />
-            <NotificationSheet />
-          </NotificationCenterProvider>
-        </NotificationProvider>
-      </AuthProvider>
+      <StripeProvider publishableKey={publishableKey}>
+        <AuthProvider>
+          <NotificationProvider>
+            <NotificationCenterProvider>
+              <StatusBar style="light" />
+              <AuthGuard />
+              <GeofenceMonitor />
+              <AnalyticsTracker />
+              <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />
+              <NotificationSheet />
+            </NotificationCenterProvider>
+          </NotificationProvider>
+        </AuthProvider>
+      </StripeProvider>
     </ErrorBoundary>
   );
 }

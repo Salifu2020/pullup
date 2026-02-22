@@ -48,6 +48,7 @@ import {
   RecordingPresets,
   setAudioModeAsync,
 } from 'expo-audio';
+import { Colors } from '../../src/styles/typography';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const RUN_LINK_REGEX = /\/run-details\?runId=([a-f0-9-]+)/i;
@@ -131,7 +132,7 @@ function RunPreviewCard({ runId, onPress }: { runId: string; onPress: () => void
         <Text style={styles.runPreviewFacility} numberOfLines={1}>{facilityName}</Text>
         <Text style={styles.runPreviewMeta}>{run.format} · {dateStr} at {timeStr}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={16} color="#667" />
+      <Ionicons name="chevron-forward" size={16} color={Colors.textIconMuted} />
     </TouchableOpacity>
   );
 }
@@ -177,7 +178,7 @@ function LinkPreviewCard({
       <TouchableOpacity style={styles.linkPreviewCard} onPress={onPress} activeOpacity={0.8}>
         <Ionicons name="link" size={18} color="#34C759" />
         <Text style={styles.linkPreviewUrl} numberOfLines={1}>{url}</Text>
-        <Ionicons name="open-outline" size={14} color="#667" />
+        <Ionicons name="open-outline" size={14} color={Colors.textIconMuted} />
       </TouchableOpacity>
     );
   }
@@ -208,7 +209,7 @@ function LinkPreviewCard({
           {hostname}
         </Text>
       </View>
-      <Ionicons name="open-outline" size={16} color="#667" />
+      <Ionicons name="open-outline" size={16} color={Colors.textIconMuted} />
     </TouchableOpacity>
   );
 }
@@ -1471,7 +1472,7 @@ export default function ConversationScreen() {
             </View>
           </View>
           <TouchableOpacity onPress={() => setReplyTo(null)} style={styles.replyBannerClose}>
-            <Ionicons name="close" size={18} color="#667" />
+            <Ionicons name="close" size={18} color={Colors.textIconMuted} />
           </TouchableOpacity>
         </View>
       )}
@@ -1495,7 +1496,7 @@ export default function ConversationScreen() {
             }}
             style={styles.replyBannerClose}
           >
-            <Ionicons name="close" size={18} color="#667" />
+            <Ionicons name="close" size={18} color={Colors.textIconMuted} />
           </TouchableOpacity>
         </View>
       )}
@@ -1744,7 +1745,7 @@ const styles = StyleSheet.create({
   dateSeparatorText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#667',
+    color: Colors.textIconMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -1944,7 +1945,7 @@ const styles = StyleSheet.create({
   },
   runPreviewLoadingText: {
     fontSize: 13,
-    color: '#667',
+    color: Colors.textIconMuted,
     fontWeight: '600',
   },
   runPreviewIconWrap: {
@@ -1966,7 +1967,7 @@ const styles = StyleSheet.create({
   runPreviewMeta: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#667',
+    color: Colors.textIconMuted,
     marginTop: 2,
   },
   // Link preview card
@@ -1989,7 +1990,7 @@ const styles = StyleSheet.create({
   },
   linkPreviewLoadingText: {
     fontSize: 13,
-    color: '#667',
+    color: Colors.textIconMuted,
     fontWeight: '600',
   },
   linkPreviewImage: {
@@ -2013,7 +2014,7 @@ const styles = StyleSheet.create({
   },
   linkPreviewUrl: {
     fontSize: 11,
-    color: '#667',
+    color: Colors.textIconMuted,
     marginTop: 2,
   },
   // Seen receipt
@@ -2107,7 +2108,7 @@ const styles = StyleSheet.create({
     color: '#cde6d0',
   },
   emptyMessagesText: {
-    color: '#667',
+    color: Colors.textIconMuted,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -2145,7 +2146,7 @@ const styles = StyleSheet.create({
   },
   replyBannerText: {
     fontSize: 13,
-    color: '#667',
+    color: Colors.textIconMuted,
     fontWeight: '600',
   },
   replyBannerClose: {
