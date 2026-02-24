@@ -273,6 +273,12 @@ export default function AddFacilityScreen() {
       return;
     }
 
+    const effectiveSport = (sportType === 'Other' ? customSportType : sportType).trim();
+    if (!effectiveSport) {
+      Alert.alert('Missing info', 'Please select or enter a sport type.');
+      return;
+    }
+
     setSaving(true);
     try {
       let imageUrl: string | null = existingImageUrl;
@@ -300,7 +306,7 @@ export default function AddFacilityScreen() {
           .from('facilities')
           .update({
             name: name.trim(),
-            sport_type: effectiveSportType.trim().toLowerCase(),
+            sport_type: effectiveSport.toLowerCase(),
             address: address.trim() || null,
             description: description.trim() || null,
             phone: phone.trim() || null,
@@ -321,7 +327,7 @@ export default function AddFacilityScreen() {
         console.log('Creating facility with image URL:', imageUrl);
         const { error, data } = await supabase.from('facilities').insert({
           name: name.trim(),
-          sport_type: effectiveSportType.trim().toLowerCase(),
+          sport_type: effectiveSport.toLowerCase(),
           address: address.trim() || null,
           description: description.trim() || null,
           phone: phone.trim() || null,

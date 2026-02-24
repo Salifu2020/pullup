@@ -27,6 +27,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import BackgroundParticles from '../../src/components/BackgroundParticles';
 import { signInWithGoogle, signInWithApple, isAppleSignInAvailable } from '../../src/services/oauthLogin';
 import { isRateLimited, getResetTime } from '../../src/services/rateLimit';
+import { authAudit } from '../../src/services/securityAudit';
 import {
   isBiometricAvailable,
   isBiometricLoginEnabled,
@@ -307,12 +308,14 @@ export default function LoginScreen() {
       }
 
       await signIn(credentials.email, credentials.password);
+      await authAudit.login(true);
 
       // Persist email for "Welcome back"
       AsyncStorage.setItem(LAST_EMAIL_KEY, credentials.email).catch(() => {});
 
       await navigateAfterLogin();
     } catch (error: any) {
+      await authAudit.login(false);
       errorHaptic();
       triggerShake();
       setErrors({ general: error.message || 'Biometric login failed. Please try with email and password.' });
@@ -398,6 +401,7 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       await signIn(email, password);
+      await authAudit.login(true);
 
       // Persist email for "Welcome back" on next visit
       AsyncStorage.setItem(LAST_EMAIL_KEY, email).catch(() => {});
@@ -407,6 +411,7 @@ export default function LoginScreen() {
 
       await navigateAfterLogin();
     } catch (error: any) {
+      await authAudit.login(false);
       errorHaptic();
       triggerShake();
       setErrors(prev => ({ ...prev, general: error.message || 'Login failed. Please try again.' }));

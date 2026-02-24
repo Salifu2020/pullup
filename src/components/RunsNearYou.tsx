@@ -100,7 +100,7 @@ export function RunsNearYou({ userId, userLocation }: RunsNearYouProps) {
     mediumHaptic();
     const priceCents = (run as any).price_cents ?? 500;
     if (priceCents > 0) {
-      router.push({ pathname: '/run-details', params: { runId: run.id } });
+      router.push({ pathname: '/run-details', params: { runId: run.id, showPayment: '1' } });
       return;
     }
     setJoiningRunId(run.id);
@@ -173,6 +173,12 @@ export function RunsNearYou({ userId, userLocation }: RunsNearYouProps) {
                   {run.facility.sport_type}
                 </Text>
               </View>
+              {((run as any).price_cents ?? 500) > 0 && (
+                <View style={styles.feeBadge}>
+                  <Ionicons name="card" size={12} color="#fff" />
+                  <Text style={styles.feeBadgeText}>${(((run as any).price_cents ?? 500) / 100).toFixed(0)}</Text>
+                </View>
+              )}
               <Text style={styles.runFormat}>{run.format}</Text>
             </View>
             <Text style={styles.facilityName} numberOfLines={1}>
@@ -211,7 +217,9 @@ export function RunsNearYou({ userId, userLocation }: RunsNearYouProps) {
               ) : (
                 <>
                   <Ionicons name="add" size={16} color="#fff" />
-                  <Text style={styles.joinButtonText}>Quick Join</Text>
+                  <Text style={styles.joinButtonText}>
+                    {((run as any).price_cents ?? 500) > 0 ? `Pay $${(((run as any).price_cents ?? 500) / 100).toFixed(0)}` : 'Quick Join'}
+                  </Text>
                 </>
               )}
             </TouchableOpacity>
@@ -268,6 +276,20 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     textTransform: 'uppercase',
+  },
+  feeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#34C759',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  feeBadgeText: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '800',
   },
   runFormat: {
     color: 'rgba(255,255,255,0.5)',

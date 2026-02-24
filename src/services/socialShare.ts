@@ -498,7 +498,7 @@ async function shareViaEmail(content: ShareContent): Promise<{ success: boolean;
  */
 function getSportEmoji(sportType: string): string {
   const sportEmojis: Record<string, string> = {
-    basketball: '🏀',
+    basketball: '⚽',
     soccer: '⚽',
     football: '🏈',
     tennis: '🎾',

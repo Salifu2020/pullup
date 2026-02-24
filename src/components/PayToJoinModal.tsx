@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useStripe } from '@stripe/stripe-react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { supabase } from '../services/supabase';
 import { createPaymentIntent, confirmPaymentAndJoin } from '../services/runPayments';
 
 interface PayToJoinModalProps {
@@ -36,10 +37,19 @@ export function PayToJoinModal({
   const priceDisplay = `$${(priceCents / 100).toFixed(2)}`;
 
   const handlePay = async () => {
+    if (isRateLimited('run:join')) {
+      setError(`Too many attempts. Please wait ${Math.ceil(getResetTime('run:join') / 1000)} seconds.`);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const { client_secret } = await createPaymentIntent(runId);
+      const { data: { session }, error: refreshError } = await supabase.auth.refreshSession();
+      if (refreshError || !session?.access_token) {
+        throw new Error('Session expired. Please sign in again.');
+      }
+      const token = session.access_token;
+      const { client_secret } = await createPaymentIntent(runId, token);
       const { error: initError } = await initPaymentSheet({
         paymentIntentClientSecret: client_secret,
         merchantDisplayName: 'PullUp',
@@ -56,7 +66,8 @@ export function PayToJoinModal({
         throw new Error(presentError.message);
       }
       const result = await confirmPaymentAndJoin(
-        client_secret.split('_secret_')[0]
+        client_secret.split('_secret_')[0],
+        token
       );
       if (result.success) {
         onSuccess();
@@ -74,6 +85,13 @@ export function PayToJoinModal({
           'Payments are not configured yet. Please contact support.'
         );
       }
+      if (msg.includes('Session expired')) {
+        Alert.alert(
+          'Session Expired',
+          'Please sign in again to continue.',
+          [{ text: 'OK', onPress: onClose }]
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -84,7 +102,7 @@ export function PayToJoinModal({
       <View style={styles.overlay}>
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Text style={styles.title}>Pay to Join</Text>
+            <Text style={styles.title}>Payment Required</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={24} color="#999" />
             </TouchableOpacity>
@@ -148,6 +166,11 @@ const styles = StyleSheet.create({
   },
   closeBtn: {
     padding: 4,
+  },
+  requiredNote: {
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.7)',
+    marginBottom: 8,
   },
   subtitle: {
     fontSize: 14,

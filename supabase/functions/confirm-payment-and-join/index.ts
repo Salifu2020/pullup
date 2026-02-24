@@ -38,11 +38,14 @@ Deno.serve(async (req) => {
     );
 
     if (authError || !user) {
+      console.error('Auth error:', authError?.message ?? 'No user');
       return new Response(JSON.stringify({ error: 'Unauthorized' }), {
         status: 401,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
+
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     const body = await req.json().catch(() => ({}));
     const paymentIntentId = body.payment_intent_id;

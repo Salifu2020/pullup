@@ -21,6 +21,8 @@ supabase db push
 This adds:
 - `runs.price_cents` (default 500)
 - `run_payments` table for Stripe payment records
+- **Migration 046**: RLS policy that blocks unpaid joins for paid runs (required for enforcement)
+- **Migration 047**: `disputed` status for run_payments; payment notification types (payment_failed, payment_refunded, payment_disputed)
 
 ## 2. Stripe Account
 
@@ -51,12 +53,52 @@ supabase secrets set STRIPE_PUBLISHABLE_KEY=pk_test_your_key_here  # optional, r
 
 ## 4. Deploy Edge Functions
 
+The project's `supabase/config.toml` sets `verify_jwt = false` for payment functions so JWT validation happens inside the function (avoids gateway 401 with asymmetric JWTs). Auth is still enforced via `getUser()`.
+
 ```bash
-supabase functions deploy create-payment-intent
-supabase functions deploy confirm-payment-and-join
+npx supabase functions deploy create-payment-intent --project-ref YOUR_PROJECT_REF
+npx supabase functions deploy confirm-payment-and-join --project-ref YOUR_PROJECT_REF
 ```
 
-## 5. Stripe Provider (Optional for Apple Pay)
+## 5. Stripe Webhooks (Recommended)
+
+Handles payment failures, refunds, and disputes. Updates `run_payments` status and notifies users in-app.
+
+### 5a. Deploy the webhook function
+
+```bash
+npx supabase functions deploy stripe-webhook --project-ref YOUR_PROJECT_REF
+```
+
+### 5b. Get the webhook URL
+
+Your webhook URL (replace `YOUR_PROJECT_REF` with your Supabase project ref):
+
+```
+https://YOUR_PROJECT_REF.supabase.co/functions/v1/stripe-webhook
+```
+
+### 5c. Create the webhook in Stripe Dashboard
+
+1. Go to [Stripe Dashboard → Developers → Webhooks](https://dashboard.stripe.com/webhooks)
+2. Click **Add endpoint**
+3. **Endpoint URL**: paste the URL above
+4. **Events to listen to**: select these events:
+   - `payment_intent.payment_failed`
+   - `charge.refunded`
+   - `charge.dispute.created`
+   - `charge.dispute.updated`
+   - `charge.dispute.closed`
+5. Click **Add endpoint**
+6. Reveal the **Signing secret** (starts with `whsec_`) and copy it
+
+### 5d. Add the webhook secret to Supabase
+
+```bash
+supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_your_signing_secret --project-ref YOUR_PROJECT_REF
+```
+
+## 6. Stripe Provider (Optional for Apple Pay)
 
 If using Apple Pay, add a [Merchant ID](https://stripe.com/docs/apple-pay) and configure in `app.json`:
 
@@ -90,3 +132,6 @@ Then run `npx expo prebuild` (if using a development build).
 | "Invalid response from payment server" | Check Edge Function logs: `supabase functions logs create-payment-intent` |
 | Payment sheet doesn't open | Ensure `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY` is set in client env |
 | RLS errors on run_payments | Edge Functions use service role and bypass RLS |
+| Joining without payment succeeds | Run migration 046 (`046_enforce_payment_before_join.sql`). In Supabase Dashboard: SQL Editor → paste migration → Run |
+| "Edge Function returned a non-2xx status code" | The app now shows the real error. Common causes: (1) `STRIPE_SECRET_KEY` not set in Supabase secrets, (2) Edge Functions not deployed, (3) user missing from `public.users` (sign up creates auth user; ensure `public.users` row exists). Check logs: `supabase functions logs create-payment-intent` and `supabase functions logs confirm-payment-and-join` |
+| Webhook signature verification failed | Ensure `STRIPE_WEBHOOK_SECRET` is set in Supabase secrets and matches the signing secret from your Stripe webhook endpoint |

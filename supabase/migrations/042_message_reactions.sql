@@ -17,7 +17,7 @@ DECLARE
   v_user_ids JSONB;
   v_new_ids JSONB;
   v_has_me BOOLEAN;
-  v_allowed TEXT[] := ARRAY['👍','❤️','🏀','😂','🔥','💪'];
+  v_allowed TEXT[] := ARRAY['👍','❤️','⚽','😂','🔥','💪'];
 BEGIN
   IF p_emoji IS NULL OR p_emoji = '' OR NOT (p_emoji = ANY(v_allowed)) THEN
     RAISE EXCEPTION 'Invalid reaction emoji';

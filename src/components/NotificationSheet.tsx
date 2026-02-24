@@ -31,6 +31,9 @@ function getNotificationIcon(type: string): string {
     case 'comment_reply': return 'chatbubble-ellipses-outline';
     case 'weather_alert': return 'cloud-outline';
     case 'direct_message': return 'chatbubble-outline';
+    case 'payment_failed': return 'card-outline';
+    case 'payment_refunded': return 'wallet-outline';
+    case 'payment_disputed': return 'alert-circle-outline';
     default: return 'notifications-outline';
   }
 }
@@ -46,6 +49,9 @@ function getNotificationColor(type: string): string {
     case 'comment_reply': return '#5ac8fa';
     case 'weather_alert': return '#AF52DE';
     case 'direct_message': return '#34C759';
+    case 'payment_failed': return '#FF3B30';
+    case 'payment_refunded': return '#34C759';
+    case 'payment_disputed': return '#FF9500';
     default: return '#34C759';
   }
 }
@@ -118,6 +124,11 @@ export function NotificationSheet() {
       case 'weather_alert':
         if (d.run_id) router.push({ pathname: '/run-details', params: { runId: d.run_id } });
         else if (d.facility_id) router.push({ pathname: '/facility/[facilityId]', params: { facilityId: d.facility_id } });
+        break;
+      case 'payment_failed':
+      case 'payment_refunded':
+      case 'payment_disputed':
+        if (d.run_id) router.push({ pathname: '/run-details', params: { runId: d.run_id } });
         break;
       default:
         if (d.run_id) router.push({ pathname: '/run-details', params: { runId: d.run_id } });

@@ -670,7 +670,7 @@ export default function FacilityScreen() {
       const priceCents = (item as any).price_cents ?? 500;
       const isCreator = (item as any).created_by === user.id;
       if (priceCents > 0 && !isCreator) {
-        router.push({ pathname: '/run-details', params: { runId: item.id } });
+        router.push({ pathname: '/run-details', params: { runId: item.id, showPayment: '1' } });
         return;
       }
 
@@ -833,6 +833,13 @@ export default function FacilityScreen() {
           <Text style={styles.runTime}>
             {dateLabel} • {time}
           </Text>
+          {((item as any).price_cents ?? 500) > 0 && (
+            <View style={styles.feeRow}>
+              <Ionicons name="card" size={18} color="#34C759" />
+              <Text style={styles.feeRowLabel}>Entry fee</Text>
+              <Text style={styles.feeRowAmount}>${(((item as any).price_cents ?? 500) / 100).toFixed(0)}</Text>
+            </View>
+          )}
           {facility ? (
             <View style={styles.weatherBadgeRow}>
               <WeatherBadge
@@ -925,7 +932,11 @@ export default function FacilityScreen() {
                 ) : (
                   <>
                     <Ionicons name="add-circle" size={18} color="#fff" />
-                    <Text style={styles.joinButtonText}>Join Game</Text>
+                    <Text style={styles.joinButtonText}>
+                      {((item as any).price_cents ?? 500) > 0 && (item as any).created_by !== user?.id
+                        ? `Pay $${(((item as any).price_cents ?? 500) / 100).toFixed(0)} & Join`
+                        : 'Join Game'}
+                    </Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -1466,6 +1477,20 @@ const styles = StyleSheet.create({
   runFormat: { color: '#fff', fontSize: 16, fontWeight: '800' },
   templateBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#AF52DE20', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8, gap: 4 },
   templateBadgeText: { fontSize: 10, fontWeight: '700', color: '#AF52DE' },
+  feeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(52,199,89,0.15)',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.35)',
+  },
+  feeRowLabel: { fontSize: 14, color: 'rgba(255,255,255,0.9)', fontWeight: '600' },
+  feeRowAmount: { fontSize: 20, fontWeight: '800', color: '#34C759', marginLeft: 'auto' },
   statusBadge: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, gap: 4 },
   statusText: { fontSize: 11, fontWeight: '700' },
   runPlayers: { color: '#34C759', fontSize: 14, fontWeight: '700' },

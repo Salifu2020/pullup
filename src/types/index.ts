@@ -129,7 +129,10 @@ export type NotificationType =
   | 'run_full'
   | 'almost_full'
   | 'comment_reply'
-  | 'weather_alert';
+  | 'weather_alert'
+  | 'payment_failed'
+  | 'payment_refunded'
+  | 'payment_disputed';
 
 export interface Notification {
   id: string;

@@ -73,7 +73,7 @@ import { AddPlaylistModal } from '../src/components/AddPlaylistModal';
 import { PayToJoinModal } from '../src/components/PayToJoinModal';
 
 function RunDetailsScreenContent() {
-  const { runId } = useLocalSearchParams<{ runId: string }>();
+  const { runId, showPayment } = useLocalSearchParams<{ runId: string; showPayment?: string }>();
   const router = useRouter();
   const { user } = useAuth();
   const { location, refreshLocation } = useLocation();
@@ -124,6 +124,17 @@ function RunDetailsScreenContent() {
   const [playlists, setPlaylists] = useState<RunPlaylist[]>([]);
   const [showAddPlaylistModal, setShowAddPlaylistModal] = useState(false);
   const [showPayModal, setShowPayModal] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+  // Auto-open payment modal when arriving with showPayment=1 (from Join on paid run)
+  useEffect(() => {
+    if (!run || !user || isJoined || loading) return;
+    const priceCents = run.price_cents ?? 500;
+    const isCreator = run.created_by === user.id;
+    if (showPayment === '1' && priceCents > 0 && !isCreator) {
+      setShowPayModal(true);
+    }
+  }, [run?.id, user?.id, isJoined, loading, showPayment, run?.price_cents, run?.created_by]);
 
   // Hooks must be called before any early returns
   const timeUntil = useCountdown(run?.start_time || null);
@@ -366,8 +377,15 @@ function RunDetailsScreenContent() {
         const participant = transformedRun.participants?.find(
           (p) => p.user_id === user.id
         );
-        setIsJoined(!!participant);
+        const joined = !!participant;
+        setIsJoined(joined);
         setCheckedIn(participant?.checked_in || false);
+        // Auto-open payment modal when arriving from Join on a paid run
+        const priceCents = transformedRun.price_cents ?? 500;
+        const isCreator = transformedRun.created_by === user.id;
+        if (showPayment === '1' && !joined && priceCents > 0 && !isCreator) {
+          setShowPayModal(true);
+        }
         
         // Check waitlist status
         try {
@@ -733,11 +751,11 @@ function RunDetailsScreenContent() {
     if (!user || !run) return;
     if (isJoined) return;
 
-    const priceCents = run.price_cents ?? 500;
+    const priceCents = run.price_cents != null ? Number(run.price_cents) : 500;
     const isCreator = run.created_by === user.id;
     const requiresPayment = priceCents > 0 && !isCreator;
 
-    // Paid run: show payment modal
+    // Paid run: show payment modal (payment required before join)
     if (requiresPayment) {
       if (!skipConflictCheck) {
         setCheckingConflicts(true);
@@ -785,7 +803,14 @@ function RunDetailsScreenContent() {
         user_id: user.id,
         checked_in: false,
       });
-      if (error) throw error;
+      if (error) {
+        if (error.message?.includes('Payment required') || error.message?.includes('payment')) {
+          setShowPayModal(true);
+        } else {
+          throw error;
+        }
+        return;
+      }
       setIsJoined(true);
 
       if (waitlistStatus) {
@@ -805,7 +830,11 @@ function RunDetailsScreenContent() {
       Alert.alert("You're in", 'See you there!');
     } catch (e: any) {
       console.error(e);
-      Alert.alert('Error', e.message || 'Failed to join run');
+      if (e?.message?.includes('Payment required') || e?.message?.includes('payment')) {
+        setShowPayModal(true);
+      } else {
+        Alert.alert('Error', e.message || 'Failed to join run');
+      }
     } finally {
       setJoining(false);
     }
@@ -870,6 +899,36 @@ function RunDetailsScreenContent() {
       Alert.alert('Error', e.message || 'Failed to leave waitlist');
     } finally {
       setWaitlistLoading(false);
+    }
+  };
+
+  const handleLeave = async () => {
+    if (!user || !run) return;
+    if (!isJoined) return;
+
+    setLeaving(true);
+    mediumHaptic();
+    try {
+      const { error } = await supabase
+        .from('run_participants')
+        .delete()
+        .eq('run_id', run.id)
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+
+      setIsJoined(false);
+      setCheckedIn(false);
+      successHaptic();
+      fetchRunDetails();
+
+      await cancelAllRunNotifications(run.id);
+      Alert.alert('Left', "You've left this game.");
+    } catch (e: any) {
+      console.error('Error leaving run:', e);
+      Alert.alert('Error', e.message || 'Failed to leave game');
+    } finally {
+      setLeaving(false);
     }
   };
 
@@ -985,7 +1044,13 @@ function RunDetailsScreenContent() {
         }
         return { key: 'join_waitlist' as const, label: 'Join Waitlist', disabled: waitlistLoading };
       }
-      return { key: 'join' as const, label: 'Join Game', disabled: joining || checkingConflicts };
+      const priceCents = run.price_cents ?? 500;
+      const isCreator = run.created_by === user?.id;
+      const requiresPayment = priceCents > 0 && !isCreator;
+      const joinLabel = requiresPayment
+        ? `Pay $${(priceCents / 100).toFixed(0)} & Join`
+        : 'Join Game';
+      return { key: 'join' as const, label: joinLabel, disabled: joining || checkingConflicts };
     }
 
     // Joined
@@ -995,8 +1060,7 @@ function RunDetailsScreenContent() {
     if (canCheckIn) {
       return { key: 'check_in' as const, label: 'Check In', disabled: checkingIn };
     }
-
-    return { key: 'joined' as const, label: 'Joined', disabled: true };
+    return { key: 'leave' as const, label: 'Leave Game', disabled: leaving };
   })();
 
   const handlePrimaryActionPress = async () => {
@@ -1004,6 +1068,7 @@ function RunDetailsScreenContent() {
     if (primaryAction.key === 'join') return handleJoin();
     if (primaryAction.key === 'join_waitlist') return handleJoinWaitlist();
     if (primaryAction.key === 'leave_waitlist') return handleLeaveWaitlist();
+    if (primaryAction.key === 'leave') return handleLeave();
     if (primaryAction.key === 'check_in') return handleCheckIn();
   };
 
@@ -1146,6 +1211,15 @@ function RunDetailsScreenContent() {
             </View>
           )}
 
+          {(run.price_cents ?? 500) > 0 && (
+            <View style={styles.entryFeeBanner}>
+              <Ionicons name="card" size={22} color="#34C759" />
+              <View style={styles.entryFeeContent}>
+                <Text style={styles.entryFeeLabel}>Entry fee</Text>
+                <Text style={styles.entryFeeAmount}>${((run.price_cents ?? 500) / 100).toFixed(2)}</Text>
+              </View>
+            </View>
+          )}
           <View style={styles.summaryGrid}>
             <View style={styles.summaryCell}>
               <Text style={styles.summaryKicker}>When</Text>
@@ -2040,6 +2114,15 @@ function RunDetailsScreenContent() {
                 <Text style={styles.bottomPrimaryText}>{primaryAction.label}</Text>
               </>
             )
+          ) : primaryAction.key === 'leave' ? (
+            leaving ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <>
+                <Ionicons name="exit-outline" size={18} color="#fff" />
+                <Text style={styles.bottomPrimaryText}>{primaryAction.label}</Text>
+              </>
+            )
           ) : (
             <Text style={styles.bottomPrimaryText}>{primaryAction.label}</Text>
           )}
@@ -2645,6 +2728,21 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#cde6d0',
   },
+  entryFeeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: 'rgba(52,199,89,0.15)',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 14,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.35)',
+  },
+  entryFeeContent: { flex: 1 },
+  entryFeeLabel: { fontSize: 13, color: 'rgba(255,255,255,0.8)', fontWeight: '600' },
+  entryFeeAmount: { fontSize: 24, fontWeight: '800', color: '#34C759' },
   summaryGrid: {
     flexDirection: 'row',
     gap: 12,

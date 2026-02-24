@@ -58,7 +58,7 @@ function formatLastMessage(msg: any, userId?: string): string {
   const content = msg.content || '';
   if (content.startsWith('__IMG__|')) return '📷 Photo';
   if (content.startsWith('__VOICE__|')) return '🎤 Voice message';
-  if (content.includes('/run-details?runId=')) return '🏀 Shared a run';
+  if (content.includes('/run-details?runId=')) return '⚽ Shared a run';
   const prefix = msg.sender_id === userId ? 'You: ' : '';
   return prefix + content;
 }

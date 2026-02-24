@@ -14,6 +14,7 @@ interface RunCardProps {
 }
 
 export default function RunCard({ run, onJoin }: RunCardProps) {
+  const router = useRouter();
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [playerCount, setPlayerCount] = useState(run.participants?.length || 0);
@@ -80,7 +81,7 @@ export default function RunCard({ run, onJoin }: RunCardProps) {
     const priceCents = run.price_cents ?? 500;
     const isCreator = run.created_by === user.id;
     if (priceCents > 0 && !isCreator) {
-      router.push({ pathname: '/run-details', params: { runId: run.id } });
+      router.push({ pathname: '/run-details', params: { runId: run.id, showPayment: '1' } });
       return;
     }
 
@@ -133,6 +134,13 @@ export default function RunCard({ run, onJoin }: RunCardProps) {
         {`${formatDate(run.start_time)} at ${formatTime(run.start_time)}`}
       </Text>
       <Text style={styles.format}>{run.format}</Text>
+      {(run.price_cents ?? 500) > 0 && (
+        <View style={styles.feeRow}>
+          <Ionicons name="card" size={18} color="#34C759" />
+          <Text style={styles.feeLabel}>Entry fee</Text>
+          <Text style={styles.feeAmount}>${((run.price_cents ?? 500) / 100).toFixed(0)}</Text>
+        </View>
+      )}
       
       {/* Tags */}
       {tagDetails.length > 0 && (
@@ -169,7 +177,9 @@ export default function RunCard({ run, onJoin }: RunCardProps) {
           disabled={loading}
         >
           <Text style={styles.buttonText}>
-            {loading ? 'Joining...' : "I'm In"}
+            {loading ? 'Joining...' : (run.price_cents ?? 500) > 0 && run.created_by !== user?.id
+              ? `Pay $${((run.price_cents ?? 500) / 100).toFixed(0)} & Join`
+              : "I'm In"}
           </Text>
         </TouchableOpacity>
       )}
@@ -215,6 +225,29 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#666',
     marginBottom: 4,
+  },
+  feeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(52,199,89,0.15)',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.3)',
+  },
+  feeLabel: {
+    fontSize: 13,
+    color: '#333',
+    fontWeight: '600',
+  },
+  feeAmount: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#34C759',
+    marginLeft: 'auto',
   },
   tagsScrollView: {
     marginBottom: 4,

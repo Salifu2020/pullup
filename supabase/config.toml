@@ -1,0 +1,11 @@
+# Supabase config - run 'supabase init' for full config if missing.
+# Payment functions: skip gateway JWT check, validate in-function with getUser().
+# Fixes 401 "Session expired" when Supabase uses asymmetric JWT signing.
+[functions.create-payment-intent]
+verify_jwt = false
+
+[functions.confirm-payment-and-join]
+verify_jwt = false
+
+[functions.stripe-webhook]
+verify_jwt = false

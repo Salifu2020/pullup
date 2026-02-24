@@ -66,6 +66,14 @@ export default function NotificationsScreen() {
         }
         break;
 
+      case 'payment_failed':
+      case 'payment_refunded':
+      case 'payment_disputed':
+        if (d.run_id) {
+          router.push({ pathname: '/run-details', params: { runId: d.run_id } });
+        }
+        break;
+
       default:
         // Fallback: try run_id, then facility_id, then do nothing
         if (d.run_id) {
@@ -95,6 +103,12 @@ export default function NotificationsScreen() {
         return 'chatbubble-ellipses-outline';
       case 'direct_message':
         return 'chatbubble-outline';
+      case 'payment_failed':
+        return 'card-outline';
+      case 'payment_refunded':
+        return 'wallet-outline';
+      case 'payment_disputed':
+        return 'alert-circle-outline';
       default:
         return 'notifications-outline';
     }
@@ -118,6 +132,12 @@ export default function NotificationsScreen() {
         return '#5ac8fa';
       case 'direct_message':
         return '#34C759';
+      case 'payment_failed':
+        return '#FF3B30';
+      case 'payment_refunded':
+        return '#34C759';
+      case 'payment_disputed':
+        return '#FF9500';
       default:
         return '#34C759';
     }

@@ -56,7 +56,7 @@ const IMAGE_PATTERN = /^__IMG__\|(.+)$/;
 const VOICE_PATTERN = /^__VOICE__\|(.+)$/;
 const VIDEO_PATTERN = /^__VIDEO__\|(.+)$/;
 
-const QUICK_REACTIONS = ['👍', '❤️', '🏀', '😂', '🔥', '💪'] as const;
+const QUICK_REACTIONS = ['👍', '❤️', '⚽', '😂', '🔥', '💪'] as const;
 
 // ────────────────────────────────────────────────────────────
 // Helpers

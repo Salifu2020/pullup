@@ -562,7 +562,7 @@ export function getAvailablePlatforms(): MusicPlatform[] {
  */
 export async function sharePlaylist(playlist: RunPlaylist): Promise<boolean> {
   const platformName = formatPlatformName(playlist.platform);
-  const message = `Check out this game day playlist on ${platformName}: "${playlist.playlistName}" 🎵🏀\n\n${playlist.playlistUrl}\n\n#PullUp #GameDay`;
+  const message = `Check out this game day playlist on ${platformName}: "${playlist.playlistName}" 🎵⚽\n\n${playlist.playlistUrl}\n\n#PullUp #GameDay`;
   
   try {
     const Share = await import('react-native').then(m => m.Share);

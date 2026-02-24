@@ -9,6 +9,8 @@ import {
   Alert,
   ActivityIndicator,
   Platform,
+  Modal,
+  Pressable,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -54,6 +56,7 @@ function CreateRunScreenContent() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedFormat, setSelectedFormat] = useState(FORMATS[0]);
   const [selectedDuration, setSelectedDuration] = useState(90);
+  const [selectedPriceCents, setSelectedPriceCents] = useState(500);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<Record<RunTagCategory, RunTagSuggestion[]>>({
     intensity: [],
@@ -393,17 +396,17 @@ function CreateRunScreenContent() {
           )}
         </ScrollView>
 
-        {/* ── Step 2: Date & Time ──────────────────────────── */}
+        {/* ── Step 2: Date, Time & Entry Fee ───────────────────── */}
         <View style={styles.stepRow}>
           <View style={styles.stepBadge}>
             <Text style={styles.stepBadgeText}>2</Text>
           </View>
-          <Text style={styles.stepLabel}>Date & Time</Text>
+          <Text style={styles.stepLabel}>Date, Time & Entry Fee</Text>
         </View>
 
         <TouchableOpacity
           style={styles.dateButton}
-          onPress={() => setShowDatePicker(true)}
+          onPress={() => { mediumHaptic(); setShowDatePicker(true); }}
           activeOpacity={0.7}
         >
           <View style={styles.dateLeft}>
@@ -423,40 +426,84 @@ function CreateRunScreenContent() {
           <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
         </TouchableOpacity>
 
-        {showDatePicker && (
-          <DateTimePicker
-            value={selectedDate}
-            mode="date"
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            onChange={(event, date) => {
-              setShowDatePicker(Platform.OS === 'ios');
-              if (date) {
-                setSelectedDate(date);
-                if (Platform.OS === 'android') {
-                  setShowTimePicker(true);
-                }
-              }
-            }}
-            minimumDate={new Date()}
-          />
-        )}
+        <Text style={styles.priceHint}>Entry fee — players must pay this to join</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+          {PRICE_OPTIONS.map((opt) => {
+            const isSelected = selectedPriceCents === opt.value;
+            return (
+              <TouchableOpacity
+                key={opt.value}
+                style={[styles.chip, isSelected && styles.chipSelected]}
+                onPress={() => { mediumHaptic(); setSelectedPriceCents(opt.value); }}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
 
-        {showTimePicker && (
-          <DateTimePicker
-            value={selectedDate}
-            mode="time"
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            onChange={(event, date) => {
-              setShowTimePicker(Platform.OS === 'ios');
-              if (date) {
-                const newDate = new Date(selectedDate);
-                newDate.setHours(date.getHours());
-                newDate.setMinutes(date.getMinutes());
-                setSelectedDate(newDate);
-              }
-            }}
-          />
-        )}
+        <Modal
+          visible={showDatePicker || showTimePicker}
+          transparent
+          animationType="slide"
+          onRequestClose={() => { setShowDatePicker(false); setShowTimePicker(false); }}
+        >
+          <Pressable
+            style={styles.datePickerOverlay}
+            onPress={() => { setShowDatePicker(false); setShowTimePicker(false); }}
+          >
+            <Pressable style={styles.datePickerSheet} onPress={(e) => e.stopPropagation()}>
+              <View style={styles.datePickerHeader}>
+                <Text style={styles.datePickerTitle}>Select Date & Time</Text>
+                <TouchableOpacity
+                  onPress={() => { setShowDatePicker(false); setShowTimePicker(false); mediumHaptic(); }}
+                  style={styles.datePickerDoneBtn}
+                >
+                  <Text style={styles.datePickerDoneText}>Done</Text>
+                </TouchableOpacity>
+              </View>
+              {Platform.OS === 'ios' ? (
+                <DateTimePicker
+                  value={selectedDate}
+                  mode="datetime"
+                  display="spinner"
+                  onChange={(_, date) => date && setSelectedDate(date)}
+                  minimumDate={new Date()}
+                  minuteInterval={5}
+                />
+              ) : (
+                <>
+                  <Text style={styles.datePickerLabel}>Date</Text>
+                  <DateTimePicker
+                    value={selectedDate}
+                    mode="date"
+                    display="spinner"
+                    onChange={(_, date) => date && setSelectedDate(date)}
+                    minimumDate={new Date()}
+                  />
+                  <Text style={styles.datePickerLabel}>Time</Text>
+                  <DateTimePicker
+                    value={selectedDate}
+                    mode="time"
+                    display="spinner"
+                    onChange={(_, date) => {
+                      if (date) {
+                        const d = new Date(selectedDate);
+                        d.setHours(date.getHours());
+                        d.setMinutes(date.getMinutes());
+                        setSelectedDate(d);
+                      }
+                    }}
+                    minuteInterval={5}
+                  />
+                </>
+              )}
+            </Pressable>
+          </Pressable>
+        </Modal>
 
         {/* ── Step 3: Format ───────────────────────────────── */}
         <View style={styles.stepRow}>
@@ -523,36 +570,7 @@ function CreateRunScreenContent() {
           </Text>
         </View>
 
-        {/* ── Step 5: Entry Fee ──────────────────────────────── */}
-        <View style={styles.stepRow}>
-          <View style={styles.stepBadge}>
-            <Text style={styles.stepBadgeText}>5</Text>
-          </View>
-          <Text style={styles.stepLabel}>Entry Fee</Text>
-          <Text style={styles.requiredLabel}>Required</Text>
-        </View>
-
-        <Text style={styles.priceHint}>Players must pay this amount to join the run</Text>
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-          {PRICE_OPTIONS.map((opt) => {
-            const isSelected = selectedPriceCents === opt.value;
-            return (
-              <TouchableOpacity
-                key={opt.value}
-                style={[styles.chip, isSelected && styles.chipSelected]}
-                onPress={() => { mediumHaptic(); setSelectedPriceCents(opt.value); }}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
-                  {opt.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        {/* ── Step 6: Tags ─────────────────────────────────── */}
+        {/* ── Step 5: Tags ─────────────────────────────────── */}
         <View style={styles.stepRow}>
           <View style={[styles.stepBadge, { backgroundColor: 'rgba(255,255,255,0.06)' }]}>
             <Ionicons name="pricetags-outline" size={12} color={Colors.textMuted} />
@@ -845,6 +863,50 @@ const styles = StyleSheet.create({
     fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.textPrimary,
+  },
+  datePickerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  datePickerSheet: {
+    backgroundColor: Colors.bgCard,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingBottom: 34,
+    paddingHorizontal: 16,
+  },
+  datePickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+  },
+  datePickerTitle: {
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
+  },
+  datePickerDoneBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    backgroundColor: Colors.accent,
+    borderRadius: 12,
+  },
+  datePickerDoneText: {
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.bold,
+    color: '#fff',
+  },
+  datePickerLabel: {
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.bold,
+    color: Colors.textMuted,
+    marginTop: 12,
+    marginBottom: 4,
+    textTransform: 'uppercase',
   },
 
   // ── Chips (Format / Duration) ───────────────────────────

@@ -16,6 +16,14 @@ import { useAuth } from '../../src/contexts/AuthContext';
 import { Facility } from '../../src/types';
 import { supabase } from '../../src/services/supabase';
 
+const PRICE_OPTIONS = [
+  { value: 300, label: '$3' },
+  { value: 500, label: '$5' },
+  { value: 1000, label: '$10' },
+  { value: 1500, label: '$15' },
+  { value: 2000, label: '$20' },
+];
+
 export default function AddRunScreen() {
   const { facilityId } = useLocalSearchParams<{ facilityId?: string }>();
   const router = useRouter();
@@ -28,6 +36,7 @@ export default function AddRunScreen() {
   );
   const [format, setFormat] = useState('5v5');
   const [maxPlayers, setMaxPlayers] = useState('10');
+  const [priceCents, setPriceCents] = useState(500);
   const [date, setDate] = useState(new Date());
   const [showDate, setShowDate] = useState(false);
   const [showTime, setShowTime] = useState(false);
@@ -95,6 +104,7 @@ export default function AddRunScreen() {
           start_time: date.toISOString(),
           format: format.trim(),
           max_players: mp,
+          price_cents: priceCents,
           created_by: user!.id,
           status: 'active',
         })
@@ -164,6 +174,25 @@ export default function AddRunScreen() {
           >
             <Text style={styles.selectHelpText}>Change via Discover</Text>
           </TouchableOpacity>
+        </View>
+
+        <Text style={styles.label}>Entry fee</Text>
+        <Text style={styles.priceHint}>Players must pay this amount to join</Text>
+        <View style={styles.priceRow}>
+          {PRICE_OPTIONS.map((opt) => {
+            const isSelected = priceCents === opt.value;
+            return (
+              <TouchableOpacity
+                key={opt.value}
+                style={[styles.priceChip, isSelected && styles.priceChipSelected]}
+                onPress={() => setPriceCents(opt.value)}
+              >
+                <Text style={[styles.priceChipText, isSelected && styles.priceChipTextSelected]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         <Text style={styles.label}>Format</Text>
@@ -302,5 +331,37 @@ const styles = StyleSheet.create({
   selectValue: { color: '#fff', fontWeight: '700' },
   selectHelp: { marginTop: 6 },
   selectHelpText: { color: '#5ac8fa', fontWeight: '700' },
+  priceHint: {
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.5)',
+    marginTop: -4,
+    marginBottom: 10,
+  },
+  priceRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 4,
+  },
+  priceChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.15)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  priceChipSelected: {
+    backgroundColor: '#34C759',
+    borderColor: '#34C759',
+  },
+  priceChipText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.8)',
+  },
+  priceChipTextSelected: {
+    color: '#fff',
+  },
 });
 

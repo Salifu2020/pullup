@@ -600,7 +600,7 @@ Ready-to-use copy for key campaigns. Customize `[City]`, `[Sport]`, `[Facility]`
 > If you're new here or just want more pickup in your life – download PullUp. Free. #PullUpNation #JustPullUp
 
 **Local Spotlight:**
-> Best pickup courts in [City] 🏀
+> Best pickup courts in [City] ⚽
 > 1. [Facility 1] – Runs daily, 5–8pm
 > 2. [Facility 2] – Weekend mornings
 > 3. [Facility 3] – Indoors when it rains
@@ -626,7 +626,7 @@ Ready-to-use copy for key campaigns. Customize `[City]`, `[Sport]`, `[Facility]`
 #### Twitter / X
 
 **Local Game Alert:**
-> 🏀 Game at [Facility] in [City] – 6pm today. 4 spots left. PullUp to join. #PickupBasketball #RunsNearMe
+> ⚽ Game at [Facility] in [City] – 6pm today. 4 spots left. PullUp to join. #PickupBasketball #RunsNearMe
 
 **Engagement:**
 > What's the best pickup court in [City]? Drop it below. We're building the definitive list. 👇

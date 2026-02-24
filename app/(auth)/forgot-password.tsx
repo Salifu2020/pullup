@@ -20,6 +20,8 @@ import { useRouter } from 'expo-router';
 import { supabase } from '../../src/services/supabase';
 import { lightHaptic, successHaptic, errorHaptic } from '../../src/utils/haptics';
 import BackgroundParticles from '../../src/components/BackgroundParticles';
+import { isRateLimited, getResetTime } from '../../src/services/rateLimit';
+import { authAudit } from '../../src/services/securityAudit';
 
 export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
@@ -89,6 +91,7 @@ export default function ForgotPasswordScreen() {
 
       if (error) throw error;
 
+      await authAudit.passwordReset(email);
       successHaptic();
       setSent(true);
       playSuccessAnimation();

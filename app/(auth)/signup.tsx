@@ -24,6 +24,8 @@ import BackgroundParticles from '../../src/components/BackgroundParticles';
 import { signInWithGoogle, signInWithApple, isAppleSignInAvailable } from '../../src/services/oauthLogin';
 import { supabase } from '../../src/services/supabase';
 import { hasCompletedOnboarding } from '../../src/services/onboarding';
+import { isRateLimited, getResetTime } from '../../src/services/rateLimit';
+import { authAudit } from '../../src/services/securityAudit';
 
 const { width } = Dimensions.get('window');
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -313,6 +315,7 @@ export default function SignUpScreen() {
     try {
       const fullName = `${firstName.trim()} ${lastName.trim()}`;
       await signUp(email, password, fullName);
+      await authAudit.login(true);
       successHaptic();
       Alert.alert(
         'Success',

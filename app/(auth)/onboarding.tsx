@@ -25,7 +25,7 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 // ── Data ──────────────────────────────────────────────────────────
 const SPORT_OPTIONS = [
-  { key: 'basketball', label: 'Basketball', icon: 'basketball-outline', emoji: '🏀' },
+  { key: 'basketball', label: 'Basketball', icon: 'basketball-outline', emoji: '⚽' },
   { key: 'soccer', label: 'Soccer', icon: 'football-outline', emoji: '⚽' },
   { key: 'volleyball', label: 'Volleyball', icon: 'tennisball-outline', emoji: '🏐' },
   { key: 'tennis', label: 'Tennis', icon: 'tennisball-outline', emoji: '🎾' },
