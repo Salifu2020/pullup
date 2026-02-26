@@ -171,27 +171,6 @@ body::before {
   animation: fadeSlideUp 0.7s ease-out 0.1s both;
 }
 
-.hero-visual {
-  margin-bottom: 24px;
-  perspective: 800px;
-}
-
-.phone-mockup-img {
-  display: block;
-  width: 100%;
-  max-width: 280px;
-  height: auto;
-  margin: 0 auto;
-  transform-style: preserve-3d;
-  animation: phoneFloat 4s ease-in-out infinite;
-  filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.4));
-}
-
-@keyframes phoneFloat {
-  0%, 100% { transform: translateY(0) rotateY(-5deg); }
-  50% { transform: translateY(-8px) rotateY(-5deg); }
-}
-
 .headline {
   font-size: clamp(32px, 6vw, 44px);
   font-weight: 800;
@@ -749,8 +728,7 @@ body::before {
   .coming-soon,
   .step,
   .faq-item,
-  .footer,
-  .phone-mockup-img {
+  .footer {
     animation: none;
   }
 
