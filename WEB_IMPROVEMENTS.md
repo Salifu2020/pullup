@@ -69,10 +69,11 @@ Suggestions for improving the PullUp web landing page (`web/index.html` and `web
 <link rel="canonical" href="https://pullup.app/" />
 ```
 
-### 11. Structured data (JSON-LD)
-- Add `SoftwareApplication` schema: app name, description, platforms, download URL
-- Add FAQ schema if FAQ section exists
-- Add HowTo schema for "How it works" if added
+### 11. Structured data (JSON-LD) ✅ Implemented
+- `SoftwareApplication` schema: name, description, iOS/Android, free offer, store URLs via sameAs
+- `WebSite` schema for landing page
+- Add FAQ schema when FAQ section exists
+- Add HowTo schema when "How it works" section is added
 
 ### 12. Favicon
 - Ensure `favicon.png` exists in `web/`
