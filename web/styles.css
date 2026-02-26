@@ -176,49 +176,15 @@ body::before {
   perspective: 800px;
 }
 
-.phone-mockup {
-  display: inline-block;
-  transform-style: preserve-3d;
-  animation: phoneFloat 4s ease-in-out infinite;
-}
-
-.phone-frame {
-  position: relative;
-  width: 160px;
-  margin: 0 auto;
-  padding: 12px;
-  background: linear-gradient(145deg, #1a2a1f 0%, #0f1a12 100%);
-  border-radius: 28px;
-  box-shadow: 
-    0 20px 60px rgba(0, 0, 0, 0.4),
-    0 0 0 2px rgba(255, 255, 255, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}
-
-.phone-notch {
-  position: absolute;
-  top: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 60px;
-  height: 8px;
-  background: #0a0f0c;
-  border-radius: 4px;
-  z-index: 2;
-}
-
-.phone-screen {
-  overflow: hidden;
-  border-radius: 16px;
-  background: #0a1a10;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.phone-preview {
+.phone-mockup-img {
   display: block;
   width: 100%;
+  max-width: 280px;
   height: auto;
-  color: var(--accent);
+  margin: 0 auto;
+  transform-style: preserve-3d;
+  animation: phoneFloat 4s ease-in-out infinite;
+  filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.4));
 }
 
 @keyframes phoneFloat {
@@ -784,7 +750,7 @@ body::before {
   .step,
   .faq-item,
   .footer,
-  .phone-mockup {
+  .phone-mockup-img {
     animation: none;
   }
 
