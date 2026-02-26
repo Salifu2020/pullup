@@ -33,9 +33,9 @@ Suggestions for improving the PullUp web landing page (`web/index.html` and `web
 - Hero image or illustration
 - Subtle parallax or depth effect
 
-### 6. Replace emoji icons with SVG
-- Feature cards use 📍⚡👋 — consider Phosphor, Lucide, or Heroicons for a cleaner, consistent look
-- Store buttons use 📱 — replace with official badges
+### 6. Replace emoji icons with SVG ✅ Implemented
+- Feature cards now use inline SVG icons (map pin, lightning bolt, people) in accent green
+- Store buttons use official badges (see #2)
 
 ### 7. Expand footer
 - Links: Privacy Policy, Terms of Service, Contact, Support

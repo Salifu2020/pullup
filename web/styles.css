@@ -188,11 +188,18 @@ body::before {
 }
 
 .feature-icon {
-  font-size: 36px;
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   margin-bottom: 16px;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+  color: var(--accent);
   transition: transform 0.3s ease;
+}
+
+.feature-icon svg {
+  width: 36px;
+  height: 36px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
 }
 
 .feature:hover .feature-icon {
