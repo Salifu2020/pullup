@@ -37,9 +37,10 @@ Suggestions for improving the PullUp web landing page (`web/index.html` and `web
 - Feature cards now use inline SVG icons (map pin, lightning bolt, people) in accent green
 - Store buttons use official badges (see #2)
 
-### 7. Expand footer
-- Links: Privacy Policy, Terms of Service, Contact, Support
-- Social links (Instagram, Twitter/X, LinkedIn)
+### 7. Expand footer ✅ Implemented
+- Links: Privacy Policy, Terms of Service, Contact (mailto:support@pullup.app)
+- Social links: Instagram, X (Twitter), LinkedIn (update URLs when accounts exist)
+- Added privacy-policy.html and terms-of-service.html with legal content
 - Optional: newsletter signup
 
 ### 8. Add navigation ✅ Implemented
