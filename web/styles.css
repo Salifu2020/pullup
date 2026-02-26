@@ -11,7 +11,7 @@
   --accent-light: #5dd879;
   --accent-dark: #1B7A42;
   --text: #e8f5e9;
-  --text-muted: rgba(255, 255, 255, 0.6);
+  --text-muted: rgba(255, 255, 255, 0.75); /* WCAG AA: ≥4.5:1 on --bg */
   --radius: 16px;
   --radius-lg: 24px;
   --shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
@@ -235,7 +235,6 @@ body::before {
   font-size: 14px;
   color: var(--text-muted);
   margin-top: 12px;
-  opacity: 0.9;
   animation: fadeIn 0.5s ease 0.5s both;
 }
 

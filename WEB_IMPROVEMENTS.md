@@ -116,9 +116,10 @@ Suggestions for improving the PullUp web landing page (`web/index.html` and `web
 ### 21. Skip link
 - Add "Skip to main content" link at top of page for screen reader users
 
-### 22. Color contrast
+### 22. Color contrast ✅ Implemented
 - Verify text/background meets WCAG AA
 - Ensure "Coming soon" and feature descriptions have sufficient contrast
+- Bumped --text-muted to 0.75, removed opacity from .coming-soon
 
 ---
 
