@@ -117,48 +117,36 @@ body::before {
 .cta-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 16px;
   justify-content: center;
+  align-items: center;
   margin-bottom: 20px;
 }
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 16px 28px;
-  border-radius: var(--radius);
-  font-size: 16px;
-  font-weight: 700;
-  text-decoration: none;
-  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+.store-badge {
+  display: inline-block;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.btn:hover {
-  transform: translateY(-3px) scale(1.02);
-  box-shadow: var(--shadow-hover);
+.store-badge:hover {
+  transform: translateY(-3px) scale(1.03);
 }
 
-.btn:active {
-  transform: translateY(-1px);
+.store-badge:active {
+  transform: translateY(-1px) scale(1.01);
 }
 
-.btn-primary {
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%);
-  color: #fff;
+.store-badge-img {
+  display: block;
+  height: 44px;
+  width: auto;
+  object-fit: contain;
 }
 
-.btn-primary:hover {
-  background: linear-gradient(135deg, var(--accent-light) 0%, var(--accent) 100%);
-}
-
-.btn-icon {
-  font-size: 20px;
-  transition: transform 0.3s ease;
-}
-
-.btn:hover .btn-icon {
-  transform: scale(1.1);
+@media (min-width: 480px) {
+  .store-badge-img {
+    height: 50px;
+  }
 }
 
 .coming-soon {
@@ -299,11 +287,10 @@ body::before {
     animation: none;
   }
 
-  .btn,
+  .store-badge,
   .logo,
   .feature,
-  .feature-icon,
-  .btn-icon {
+  .feature-icon {
     transition: none;
   }
 }
