@@ -19,9 +19,9 @@ Suggestions for improving the PullUp web landing page (`web/index.html` and `web
 - Testimonial quote
 - "As seen in" or press logos if available
 
-### 4. More content sections
+### 4. More content sections ✅ Implemented
 - **How it works** — 3-step flow (Find → Join → Play)
-- **FAQ** — "Is it free?", "Which cities?", "How do paid runs work?"
+- **FAQ** — "Is it free?", "Which cities?", "How do paid runs work?", "Can I create my own runs?"
 - Optional video or GIF walkthrough of the app
 
 ---
