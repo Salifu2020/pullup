@@ -28,7 +28,7 @@ Suggestions for improving the PullUp web landing page (`web/index.html` and `web
 
 ## Design
 
-### 5. Hero visual
+### 5. Hero visual ✅ Implemented
 - Phone mockup showing the app in use
 - Hero image or illustration
 - Subtle parallax or depth effect
@@ -76,18 +76,21 @@ Suggestions for improving the PullUp web landing page (`web/index.html` and `web
 
 ## Performance
 
-### 13. Font loading
+### 13. Font loading ✅ Implemented
 - Add `&display=swap` to Google Fonts URL (or ensure swap is used)
 - Consider loading only critical weights to reduce FOUT
+- Reduced to 400;600;700;800, added preload
 
-### 14. Critical CSS
+### 14. Critical CSS ✅ Implemented
 - Inline above-the-fold CSS for faster first paint
 - Or use `media="print" onload="this.media='all'"` for non-critical styles
+- Inline critical block + deferred stylesheet load
 
-### 15. Images
-- Add proper OG image (1200×630)
+### 15. Images ✅ Implemented
+- Add proper OG image (1200×630) — add og-image.png before deploy (see web/README.md)
 - Use WebP with fallback where applicable
 - Lazy-load below-fold images if added
+- decoding="async" on store badge images
 
 ---
 
@@ -125,7 +128,7 @@ Suggestions for improving the PullUp web landing page (`web/index.html` and `web
 
 ## Technical
 
-### 23. 404 page
+### 23. 404 page ✅ Implemented
 - Add `404.html` for broken links when deployed
 
 ### 24. Analytics

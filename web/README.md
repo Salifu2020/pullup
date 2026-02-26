@@ -15,6 +15,8 @@ Then open http://localhost:3000 (serve) or http://localhost:8080 (python).
 
 ## Deploy
 
+Before deploying, add `og-image.png` (1200×630) to the `web/` folder for Open Graph/Twitter card previews. The meta tags reference `https://pullup.app/og-image.png`.
+
 Deploy the `web/` folder to any static host:
 
 - **Vercel:** `vercel web`

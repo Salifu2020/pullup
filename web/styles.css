@@ -167,8 +167,63 @@ body::before {
 /* Hero */
 .hero {
   text-align: center;
-  padding: 32px 0 64px;
+  padding: 24px 0 64px;
   animation: fadeSlideUp 0.7s ease-out 0.1s both;
+}
+
+.hero-visual {
+  margin-bottom: 24px;
+  perspective: 800px;
+}
+
+.phone-mockup {
+  display: inline-block;
+  transform-style: preserve-3d;
+  animation: phoneFloat 4s ease-in-out infinite;
+}
+
+.phone-frame {
+  position: relative;
+  width: 160px;
+  margin: 0 auto;
+  padding: 12px;
+  background: linear-gradient(145deg, #1a2a1f 0%, #0f1a12 100%);
+  border-radius: 28px;
+  box-shadow: 
+    0 20px 60px rgba(0, 0, 0, 0.4),
+    0 0 0 2px rgba(255, 255, 255, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.phone-notch {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60px;
+  height: 8px;
+  background: #0a0f0c;
+  border-radius: 4px;
+  z-index: 2;
+}
+
+.phone-screen {
+  overflow: hidden;
+  border-radius: 16px;
+  background: #0a1a10;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.phone-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--accent);
+}
+
+@keyframes phoneFloat {
+  0%, 100% { transform: translateY(0) rotateY(-5deg); }
+  50% { transform: translateY(-8px) rotateY(-5deg); }
 }
 
 .headline {
@@ -607,6 +662,61 @@ body::before {
   text-decoration: underline;
 }
 
+/* 404 page */
+.error-content {
+  text-align: center;
+  padding: 64px 24px 80px;
+}
+
+.error-code {
+  font-size: 72px;
+  font-weight: 800;
+  color: var(--accent);
+  opacity: 0.4;
+  line-height: 1;
+  margin-bottom: 16px;
+  letter-spacing: -0.04em;
+}
+
+.error-content h1 {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+
+.error-message {
+  font-size: 16px;
+  color: var(--text-muted);
+  margin-bottom: 28px;
+  max-width: 340px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.error-cta {
+  display: inline-flex;
+  align-items: center;
+  padding: 12px 24px;
+  border-radius: var(--radius);
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%);
+  color: #fff;
+  transition: all 0.25s ease;
+}
+
+.error-cta:hover {
+  background: linear-gradient(135deg, var(--accent-light) 0%, var(--accent) 100%);
+  transform: translateY(-2px);
+}
+
+.error-cta:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* Animations */
 @keyframes fadeSlideUp {
   from {
@@ -673,7 +783,8 @@ body::before {
   .coming-soon,
   .step,
   .faq-item,
-  .footer {
+  .footer,
+  .phone-mockup {
     animation: none;
   }
 
