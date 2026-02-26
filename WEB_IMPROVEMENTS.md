@@ -132,7 +132,7 @@ Suggestions for improving the PullUp web landing page (`web/index.html` and `web
 - Google Analytics, Plausible, or similar for traffic and conversion tracking
 - Track CTA clicks (which store, which position)
 
-### 25. Schema markup
+### 25. Schema markup ✅ Implemented
 - FAQ schema if FAQ section added
 - HowTo schema for "How it works" section
 
