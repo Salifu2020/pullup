@@ -42,9 +42,10 @@ Suggestions for improving the PullUp web landing page (`web/index.html` and `web
 - Social links (Instagram, Twitter/X, LinkedIn)
 - Optional: newsletter signup
 
-### 8. Add navigation
-- Sticky header with logo + CTA when scrolling
-- Optional: About, Features, FAQ anchor links
+### 8. Add navigation ✅ Implemented
+- Sticky header with logo + Features link + Download CTA
+- Glass-style backdrop when scrolling
+- Smooth scroll to #features and #download anchors
 
 ---
 
