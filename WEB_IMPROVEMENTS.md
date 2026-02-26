@@ -51,18 +51,10 @@ Suggestions for improving the PullUp web landing page (`web/index.html` and `web
 
 ## SEO & Meta
 
-### 9. Open Graph & Twitter cards
-```html
-<meta property="og:title" content="PullUp — Find Pickup Games Near You" />
-<meta property="og:description" content="Soccer, basketball, volleyball and more. Discover local runs, pay to join, and get in the game." />
-<meta property="og:image" content="https://pullup.app/og-image.png" />
-<meta property="og:url" content="https://pullup.app/" />
-<meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="PullUp — Find Pickup Games Near You" />
-<meta name="twitter:description" content="..." />
-<meta name="twitter:image" content="https://pullup.app/og-image.png" />
-```
-- Create `og-image.png` (1200×630) for social previews
+### 9. Open Graph & Twitter cards ✅ Implemented
+- og:type, og:title, og:description, og:url, og:image, og:image:width/height, og:site_name
+- twitter:card (summary_large_image), twitter:title, twitter:description, twitter:image
+- **Add `web/og-image.png`** (1200×630) when deploying — image referenced at https://pullup.app/og-image.png
 
 ### 10. Canonical URL
 ```html
