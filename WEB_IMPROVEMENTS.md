@@ -109,7 +109,7 @@ Suggestions for improving the PullUp web landing page (`web/index.html` and `web
 
 ## Accessibility
 
-### 20. Focus styles
+### 20. Focus styles ✅ Implemented
 - Visible `:focus-visible` outline on buttons and links for keyboard users
 - Example: `outline: 2px solid var(--accent); outline-offset: 2px;`
 

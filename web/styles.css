@@ -93,6 +93,12 @@ body::before {
   transform: scale(1.02);
 }
 
+.logo:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .logo-icon {
   font-size: 28px;
   filter: drop-shadow(0 2px 8px rgba(52, 199, 89, 0.3));
@@ -155,6 +161,7 @@ body::before {
 .nav-cta:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+  border-radius: var(--radius);
 }
 
 /* Hero */
@@ -199,6 +206,12 @@ body::before {
 
 .store-badge:hover {
   transform: translateY(-3px) scale(1.03);
+}
+
+.store-badge:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius);
 }
 
 .store-badge:active {
@@ -432,6 +445,11 @@ body::before {
   display: none;
 }
 
+.faq-question:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .faq-question::after {
   content: '+';
   font-size: 20px;
@@ -560,6 +578,12 @@ body::before {
   text-decoration: none;
 }
 
+.legal-section a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .legal-section a:hover {
   text-decoration: underline;
 }
@@ -572,6 +596,12 @@ body::before {
   color: var(--accent);
   text-decoration: none;
   font-weight: 600;
+}
+
+.legal-back a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .legal-back a:hover {
