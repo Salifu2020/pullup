@@ -22,6 +22,33 @@ Deploy the `web/` folder to any static host:
 - **Vercel:** `vercel web`
 - **Netlify:** Drag and drop the `web` folder or connect the repo
 - **GitHub Pages:** Push to a branch; configure to serve from `web` directory
-- **Cloudflare Pages:** Same approach
+- **Cloudflare Pages:** See below
+
+### Cloudflare Pages (Workaround for monorepo)
+
+Cloudflare runs `npm install` on the repo root before build, which fails due to Expo dependency conflicts. Two options:
+
+**Option A: Environment variable (easiest)**  
+In Cloudflare Pages → Settings → Environment variables, add:
+- **NPM_FLAGS** = `--legacy-peer-deps`
+
+This lets npm install complete despite peer dependency conflicts. The build will succeed and deploy the `web` folder.
+
+**Option B: Deploy from `pages` branch (no npm)**  
+Use a branch containing only the web files:
+
+```bash
+# One-time setup: create and push the pages branch
+git subtree split --prefix=web -b pages
+git push origin pages
+
+# After changes to web/, update the branch:
+git subtree split --prefix=web -b pages
+git push origin pages --force
+```
+
+Then in Cloudflare: connect to the `pages` branch, set Root directory to `.` (or leave empty), Build command empty.
+
+### Custom domain
 
 Set your custom domain (e.g. pullup.app) in your host's dashboard.

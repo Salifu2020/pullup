@@ -57,7 +57,7 @@ Suggestions for improving the PullUp web landing page (`web/index.html` and `web
 - twitter:card (summary_large_image), twitter:title, twitter:description, twitter:image
 - **Add `web/og-image.png`** (1200×630) when deploying — image referenced at https://pullup.app/og-image.png
 
-### 10. Canonical URL
+### 10. Canonical URL ✅ Implemented
 ```html
 <link rel="canonical" href="https://pullup.app/" />
 ```
