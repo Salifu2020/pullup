@@ -7,6 +7,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../services/supabase';
 import { shareRun } from '../utils/shareRun';
 import { getTagsByNames, DEFAULT_TAG_SUGGESTIONS } from '../services/runTags';
+import { FillProbabilityBadge } from './FillProbabilityBadge';
 
 interface RunCardProps {
   run: Run;
@@ -134,6 +135,7 @@ export default function RunCard({ run, onJoin }: RunCardProps) {
         {`${formatDate(run.start_time)} at ${formatTime(run.start_time)}`}
       </Text>
       <Text style={styles.format}>{run.format}</Text>
+      <FillProbabilityBadge runId={run.id} variant="compact" />
       {(run.price_cents ?? 500) > 0 && (
         <View style={styles.feeRow}>
           <Ionicons name="card" size={18} color="#34C759" />

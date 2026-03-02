@@ -37,7 +37,7 @@
   .header{position:sticky;top:0;z-index:100;padding:16px 0 24px;margin:0 -24px;padding-left:24px;padding-right:24px;margin-bottom:16px;background:rgba(10,26,16,.85);backdrop-filter:blur(12px);border-bottom:1px solid rgba(255,255,255,.04)}
   .nav{display:flex;align-items:center;justify-content:space-between}
   .logo{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
-  .logo-icon{font-size:28px}
+  .logo-icon{width:32px;height:32px;display:block;object-fit:contain}
   .logo-text{font-size:24px;font-weight:800;color:var(--text);letter-spacing:-.03em}
   .nav-links{display:flex;align-items:center;gap:16px}
   .nav-link{font-size:15px;font-weight:600;color:var(--text-muted);text-decoration:none}
@@ -155,7 +155,7 @@
     <header class="header" id="header">
       <nav class="nav">
         <a href="#" class="logo" aria-label="PullUp Home">
-          <span class="logo-icon">⚽</span>
+          <img src="favicon.png" alt="" class="logo-icon" width="32" height="32" />
           <span class="logo-text">PullUp</span>
         </a>
         <div class="nav-links">

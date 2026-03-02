@@ -111,6 +111,8 @@ export interface RunTemplate {
   facility?: Facility;
 }
 
+export type CarpoolRole = 'driver' | 'passenger';
+
 export interface RunParticipant {
   id: string;
   run_id: string;
@@ -118,6 +120,9 @@ export interface RunParticipant {
   checked_in: boolean;
   joined_at: string;
   reminder_minutes_override?: number[] | null;
+  carpool_role?: CarpoolRole | null;
+  carpool_seats?: number | null;
+  carpool_notes?: string | null;
   user?: User;
 }
 

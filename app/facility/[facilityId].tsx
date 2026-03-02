@@ -50,6 +50,7 @@ import { shareRun } from '../../src/utils/shareRun';
 import { Colors } from '../../src/styles/typography';
 import { ScrollToTopButton } from '../../src/components/ScrollToTopButton';
 import { WeatherBadge } from '../../src/components/WeatherBadge';
+import { FillProbabilityBadge } from '../../src/components/FillProbabilityBadge';
 import { getOpenCloseStatus } from '../../src/services/facilities';
 import { generateFacilityShareContent } from '../../src/services/socialShare';
 import { Share } from 'react-native';
@@ -833,6 +834,7 @@ export default function FacilityScreen() {
           <Text style={styles.runTime}>
             {dateLabel} • {time}
           </Text>
+          <FillProbabilityBadge runId={item.id} variant="compact" />
           {((item as any).price_cents ?? 500) > 0 && (
             <View style={styles.feeRow}>
               <Ionicons name="card" size={18} color="#34C759" />

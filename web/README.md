@@ -34,6 +34,11 @@ In Cloudflare Pages → Settings → Environment variables, add:
 
 This lets npm install complete despite peer dependency conflicts. The build will succeed and deploy the `web` folder.
 
+**Build settings must be:**
+- Root directory: `web`
+- Build command: *(empty)*
+- Build output directory: `.` (dot — NOT `web`; with Root=web, output is the current dir)
+
 **Option B: Deploy from `pages` branch (no npm)**  
 Use a branch containing only the web files:
 

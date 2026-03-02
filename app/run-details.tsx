@@ -71,6 +71,8 @@ import { getRunPlaylists, removePlaylistFromRun, RunPlaylist } from '../src/serv
 import { MusicPlaylistCard } from '../src/components/MusicPlaylistCard';
 import { AddPlaylistModal } from '../src/components/AddPlaylistModal';
 import { PayToJoinModal } from '../src/components/PayToJoinModal';
+import { CarpoolSection } from '../src/components/CarpoolSection';
+import { FillProbabilityBadge } from '../src/components/FillProbabilityBadge';
 
 function RunDetailsScreenContent() {
   const { runId, showPayment } = useLocalSearchParams<{ runId: string; showPayment?: string }>();
@@ -1231,6 +1233,9 @@ function RunDetailsScreenContent() {
             </View>
           </View>
 
+          {/* Run Fill Prediction */}
+          <FillProbabilityBadge runId={run.id} variant="full" />
+
           {/* Duration and End Time */}
           {run.duration_minutes && (
             <View style={styles.summaryLineRow}>
@@ -1574,6 +1579,17 @@ function RunDetailsScreenContent() {
             <Text style={styles.label}>Participants</Text>
             <Text style={styles.discussionEmptyText}>No one has joined yet.</Text>
           </View>
+        )}
+
+        {/* Carpool / Ride Share */}
+        {run.participants && run.participants.length > 0 && (
+          <CarpoolSection
+            runId={run.id}
+            participants={run.participants}
+            currentUserId={user?.id}
+            isJoined={isJoined}
+            onUpdate={fetchRunDetails}
+          />
         )}
 
         {/* Team Balancer Button */}

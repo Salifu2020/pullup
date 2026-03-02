@@ -1,0 +1,2 @@
+# Ensure root URL serves index.html (fix for 404 on homepage)
+/       /index.html   200

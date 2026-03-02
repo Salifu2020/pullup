@@ -41,7 +41,7 @@ const DEFAULT_PREFS: NotificationPrefs = {
 
 const PREF_META: { key: keyof NotificationPrefs; label: string; description: string; icon: string; color: string }[] = [
   { key: 'run_starting', label: 'Run Starting Soon', description: 'Get reminded before a run you joined starts', icon: 'time-outline', color: '#5ac8fa' },
-  { key: 'participant_joined', label: 'New Participants', description: 'Someone joins a run you created or joined', icon: 'person-add-outline', color: '#34C759' },
+  { key: 'participant_joined', label: 'Spot Opened & New Participants', description: 'When a spot opens on a waitlist run you joined, or someone joins a run you created', icon: 'person-add-outline', color: '#34C759' },
   { key: 'run_cancelled', label: 'Run Cancelled', description: 'A run you joined has been cancelled', icon: 'close-circle-outline', color: '#FF3B30' },
   { key: 'check_in_success', label: 'Check-In Confirmed', description: 'Confirmation when you check in to a run', icon: 'checkmark-circle-outline', color: '#34C759' },
   { key: 'run_full', label: 'Run Full', description: 'A run you were watching is now full', icon: 'lock-closed-outline', color: '#FF9500' },
