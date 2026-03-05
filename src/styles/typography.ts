@@ -19,12 +19,20 @@ export const Colors = {
   bg: '#0a1a10',
   bgCard: 'rgba(255,255,255,0.06)',
   bgCardElevated: 'rgba(255,255,255,0.08)',
+  /** Dark card variant — more opaque, inset feel for emphasis or hierarchy */
+  bgCardDark: 'rgba(0,0,0,0.35)',
+  bgCardDarkElevated: 'rgba(0,0,0,0.5)',
 
-  /** Accent */
+  /** Accent (primary green) */
   accent: '#34C759',
   accentDark: '#1B7A42',
   accentSubtle: 'rgba(52,199,89,0.12)',
   accentBorder: 'rgba(52,199,89,0.25)',
+
+  /** Secondary accent — warm amber for highlights, live moments, section accents */
+  accentWarm: '#F59E0B',
+  accentWarmSubtle: 'rgba(245,158,11,0.15)',
+  accentWarmBorder: 'rgba(245,158,11,0.35)',
 
   /** Text */
   textPrimary: '#fff',

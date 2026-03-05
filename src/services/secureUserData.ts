@@ -6,10 +6,11 @@
  */
 
 import { supabase } from './supabase';
-import { 
-  encrypt, 
-  decrypt, 
+import {
+  encrypt,
+  decrypt,
   hashForLookup,
+  hashForLookupV1,
   maskEmail,
   maskPhone,
   maskName,
@@ -63,6 +64,7 @@ export async function storeSecureUserData(
   data: SecureUserDataInput
 ): Promise<void> {
   try {
+    let encryptionVersion = 1;
     const encryptedFields: Record<string, any> = {
       user_id: userId,
       encryption_version: 1,
@@ -71,6 +73,7 @@ export async function storeSecureUserData(
     // Encrypt phone number
     if (data.phone_number) {
       const encrypted = await encrypt(data.phone_number);
+      encryptionVersion = encrypted.version;
       encryptedFields.phone_number_encrypted = encrypted.ciphertext;
       encryptedFields.phone_number_iv = encrypted.iv;
       encryptedFields.phone_number_hash = await hashForLookup(data.phone_number);
@@ -79,6 +82,7 @@ export async function storeSecureUserData(
     // Encrypt address
     if (data.address) {
       const encrypted = await encrypt(data.address);
+      encryptionVersion = encrypted.version;
       encryptedFields.address_encrypted = encrypted.ciphertext;
       encryptedFields.address_iv = encrypted.iv;
     }
@@ -86,6 +90,7 @@ export async function storeSecureUserData(
     // Encrypt date of birth
     if (data.date_of_birth) {
       const encrypted = await encrypt(data.date_of_birth);
+      encryptionVersion = encrypted.version;
       encryptedFields.date_of_birth_encrypted = encrypted.ciphertext;
       encryptedFields.date_of_birth_iv = encrypted.iv;
     }
@@ -93,9 +98,12 @@ export async function storeSecureUserData(
     // Encrypt emergency contact
     if (data.emergency_contact) {
       const encrypted = await encrypt(data.emergency_contact);
+      encryptionVersion = encrypted.version;
       encryptedFields.emergency_contact_encrypted = encrypted.ciphertext;
       encryptedFields.emergency_contact_iv = encrypted.iv;
     }
+
+    encryptedFields.encryption_version = encryptionVersion;
 
     // Upsert the encrypted data
     const { error } = await supabase
@@ -109,9 +117,9 @@ export async function storeSecureUserData(
     // Mark user as having encrypted data
     await supabase
       .from('users')
-      .update({ 
+      .update({
         data_encrypted: true,
-        encryption_version: 1 
+        encryption_version: encryptionVersion,
       })
       .eq('id', userId);
 
@@ -206,17 +214,21 @@ export async function getMaskedUserData(userId: string): Promise<MaskedUserData 
 }
 
 /**
- * Check if phone number already exists (using hash)
+ * Check if phone number already exists (using hash).
+ * Checks both v1 and v2 hash formats for backward compatibility.
  */
 export async function isPhoneNumberTaken(phoneNumber: string): Promise<boolean> {
   try {
-    const hash = await hashForLookup(phoneNumber);
-    
+    const [hashV1, hashV2] = await Promise.all([
+      hashForLookupV1(phoneNumber),
+      hashForLookup(phoneNumber),
+    ]);
+
     const { data, error } = await supabase
       .from('user_encrypted_data')
       .select('id')
-      .eq('phone_number_hash', hash)
-      .single();
+      .in('phone_number_hash', [hashV1, hashV2])
+      .maybeSingle();
 
     if (error && error.code !== 'PGRST116') {
       throw error;
@@ -230,7 +242,8 @@ export async function isPhoneNumberTaken(phoneNumber: string): Promise<boolean> 
 }
 
 /**
- * Update specific encrypted field
+ * Update specific encrypted field.
+ * When migrating from v1 to v2, re-encrypts all fields to avoid mixed-version rows.
  */
 export async function updateSecureField(
   userId: string,
@@ -239,8 +252,17 @@ export async function updateSecureField(
 ): Promise<void> {
   try {
     const encrypted = await encrypt(value);
-    const updateData: Record<string, any> = {};
-
+    if (encrypted.version >= 2) {
+      // New data is v2 — ensure entire row uses v2 by re-encrypting all fields
+      const existing = await getSecureUserData(userId).catch(() => ({}));
+      const merged: SecureUserDataInput = { ...existing, [field]: value };
+      await storeSecureUserData(userId, merged);
+      return;
+    }
+    // Legacy v1 path: single-field update
+    const updateData: Record<string, any> = {
+      encryption_version: encrypted.version,
+    };
     switch (field) {
       case 'phone_number':
         updateData.phone_number_encrypted = encrypted.ciphertext;
@@ -260,12 +282,10 @@ export async function updateSecureField(
         updateData.emergency_contact_iv = encrypted.iv;
         break;
     }
-
     const { error } = await supabase
       .from('user_encrypted_data')
       .update(updateData)
       .eq('user_id', userId);
-
     if (error) throw error;
   } catch (error) {
     console.error('Failed to update secure field:', error);

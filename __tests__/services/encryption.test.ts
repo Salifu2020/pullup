@@ -33,6 +33,12 @@ describe('Encryption Service', () => {
       expect(encrypted1.iv).not.toBe(encrypted2.iv);
     });
 
+    it('should use AES-256-GCM (version 2)', async () => {
+      const plaintext = 'AES-GCM test';
+      const encrypted = await encrypt(plaintext);
+      expect(encrypted.version).toBe(2);
+    });
+
     it('should throw error for empty input', async () => {
       await expect(encrypt('')).rejects.toThrow();
     });

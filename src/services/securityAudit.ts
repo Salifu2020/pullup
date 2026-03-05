@@ -5,6 +5,7 @@
  */
 
 import { supabase } from './supabase';
+import { maskEmail } from './encryption';
 
 // Event types
 export type SecurityEventType =
@@ -314,6 +315,9 @@ export async function getAuditLogs(
   }
 }
 
+/** Max events to fetch for security summary (avoids unbounded query) */
+const SECURITY_SUMMARY_LIMIT = 500;
+
 /**
  * Get security summary for a user
  */
@@ -325,32 +329,37 @@ export async function getUserSecuritySummary(userId: string): Promise<{
   suspiciousEvents: number;
 }> {
   try {
-    const { data: events } = await supabase
-      .from('security_audit_log')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
+    const [totalRes, failedRes, suspiciousRes, recentRes] = await Promise.all([
+      supabase.from('security_audit_log').select('*', { count: 'exact', head: true }).eq('user_id', userId),
+      supabase.from('security_audit_log').select('*', { count: 'exact', head: true }).eq('user_id', userId).eq('event_type', 'auth_failed_login'),
+      supabase.from('security_audit_log').select('*', { count: 'exact', head: true }).eq('user_id', userId).eq('event_type', 'suspicious_activity'),
+      supabase
+        .from('security_audit_log')
+        .select('event_type, created_at')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(SECURITY_SUMMARY_LIMIT),
+    ]);
 
-    if (!events || events.length === 0) {
+    const recentEvents = recentRes.data;
+    if (!recentEvents?.length) {
       return {
-        totalEvents: 0,
-        failedLogins: 0,
+        totalEvents: totalRes.count ?? 0,
+        failedLogins: failedRes.count ?? 0,
         lastLogin: null,
         lastActivity: null,
-        suspiciousEvents: 0,
+        suspiciousEvents: suspiciousRes.count ?? 0,
       };
     }
 
-    const failedLogins = events.filter(e => e.event_type === 'auth_failed_login').length;
-    const logins = events.filter(e => e.event_type === 'auth_login');
-    const suspicious = events.filter(e => e.event_type === 'suspicious_activity').length;
+    const logins = recentEvents.filter((e: { event_type: string }) => e.event_type === 'auth_login');
 
     return {
-      totalEvents: events.length,
-      failedLogins,
-      lastLogin: logins[0]?.created_at || null,
-      lastActivity: events[0]?.created_at || null,
-      suspiciousEvents: suspicious,
+      totalEvents: totalRes.count ?? 0,
+      failedLogins: failedRes.count ?? 0,
+      lastLogin: logins[0]?.created_at ?? null,
+      lastActivity: recentEvents[0]?.created_at ?? null,
+      suspiciousEvents: suspiciousRes.count ?? 0,
     };
   } catch (error) {
     console.error('Failed to get security summary:', error);
@@ -376,10 +385,11 @@ export async function checkLoginPatterns(userId: string): Promise<{
     
     const { data: recentEvents } = await supabase
       .from('security_audit_log')
-      .select('*')
+      .select('event_type, ip_address')
       .eq('user_id', userId)
       .in('event_type', ['auth_login', 'auth_failed_login'])
-      .gte('created_at', oneHourAgo);
+      .gte('created_at', oneHourAgo)
+      .limit(200);
 
     const alerts: string[] = [];
     
@@ -407,12 +417,3 @@ export async function checkLoginPatterns(userId: string): Promise<{
   }
 }
 
-// Helper function
-function maskEmail(email: string): string {
-  if (!email) return '';
-  const atIndex = email.indexOf('@');
-  if (atIndex <= 2) {
-    return '*'.repeat(atIndex) + email.slice(atIndex);
-  }
-  return email.slice(0, 2) + '*'.repeat(atIndex - 2) + email.slice(atIndex);
-}

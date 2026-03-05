@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase } from '../services/supabase';
 import { authAudit } from '../services/securityAudit';
+import { logError } from '../services/errorTracking';
 
 interface AuthContextType {
   user: SupabaseUser | null;
@@ -42,7 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .then(({ data, error }) => {
         if (cancelled) return;
         if (error) {
-          if (__DEV__) console.warn('Admin check failed:', error);
+          logError(error, 'warning', { context: 'admin_check', user_id: user.id }).catch(() => {});
           setIsAdmin(false);
         } else {
           setIsAdmin(!!data);
@@ -71,42 +72,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  const signIn = async (email: string, password: string) => {
+  const signIn = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
     if (error) throw error;
-  };
+  }, []);
 
-  const signUp = async (email: string, password: string, name?: string) => {
+  const signUp = useCallback(async (email: string, password: string, name?: string) => {
     const { error } = await supabase.auth.signUp({
       email,
       password,
       options: name ? { data: { name } } : undefined,
     });
     if (error) throw error;
-  };
+  }, []);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
     await authAudit.logout();
-  };
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      user,
+      session,
+      loading,
+      isAdmin,
+      adminLoading,
+      signIn,
+      signUp,
+      signOut,
+    }),
+    [user, session, loading, isAdmin, adminLoading, signIn, signUp, signOut]
+  );
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        session,
-        loading,
-        isAdmin,
-        adminLoading,
-        signIn,
-        signUp,
-        signOut,
-      }}
-    >
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

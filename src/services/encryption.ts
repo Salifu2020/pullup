@@ -1,18 +1,23 @@
 /**
  * Encryption Service
- * 
+ *
  * Provides client-side encryption for sensitive data before sending to the server.
  * Uses AES-256-GCM for symmetric encryption with secure key storage.
  */
 
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
+import { gcm } from '@noble/ciphers/aes.js';
 
 // Constants
 const ENCRYPTION_KEY_NAME = 'pullup_encryption_key';
 const KEY_LENGTH = 32; // 256 bits for AES-256
 const IV_LENGTH = 12; // 96 bits for GCM
-const CURRENT_VERSION = 1;
+const SALT_LENGTH = 16;
+const KDF_ITERATIONS = 50_000;
+const HASH_LOOKUP_ITERATIONS = 50_000; // Thwarts rainbow tables
+const CURRENT_VERSION = 2; // v1 = XOR (legacy), v2 = AES-256-GCM
+const BACKUP_BLOB_VERSION = 1;
 
 // Types
 export interface EncryptedData {
@@ -87,8 +92,8 @@ function base64ToArrayBuffer(base64: string): Uint8Array {
 }
 
 /**
- * Simple XOR-based encryption for React Native
- * Note: In production, use a native module for proper AES-GCM
+ * Legacy XOR-based decryption (v1 only) — for backward compatibility.
+ * New data uses AES-256-GCM (v2).
  */
 function xorEncrypt(data: Uint8Array, key: Uint8Array): Uint8Array {
   const result = new Uint8Array(data.length);
@@ -98,26 +103,22 @@ function xorEncrypt(data: Uint8Array, key: Uint8Array): Uint8Array {
   return result;
 }
 
-/**
- * Create a derived key from the master key and IV for added security
- */
+const DERIVED_KEY_LENGTH_BASE64 = 44;
+
 async function deriveKey(masterKey: string, iv: Uint8Array): Promise<Uint8Array> {
   const keyBytes = base64ToArrayBuffer(masterKey);
   const combined = new Uint8Array(keyBytes.length + iv.length);
   combined.set(keyBytes);
   combined.set(iv, keyBytes.length);
-  
-  // Hash the combined key+iv to create a derived key
   const hash = await Crypto.digestStringAsync(
     Crypto.CryptoDigestAlgorithm.SHA256,
     arrayBufferToBase64(combined)
   );
-  
-  return base64ToArrayBuffer(hash.slice(0, 44)); // 32 bytes in base64
+  return base64ToArrayBuffer(hash.slice(0, DERIVED_KEY_LENGTH_BASE64));
 }
 
 /**
- * Encrypt sensitive data
+ * Encrypt sensitive data using AES-256-GCM
  */
 export async function encrypt(plaintext: string): Promise<EncryptedData> {
   if (!plaintext) {
@@ -125,21 +126,22 @@ export async function encrypt(plaintext: string): Promise<EncryptedData> {
   }
 
   try {
-    const key = await getEncryptionKey();
-    const iv = await generateIV();
-    const derivedKey = await deriveKey(key, iv);
-    
-    // Convert plaintext to bytes
+    const keyBase64 = await getEncryptionKey();
+    const keyBytes = base64ToArrayBuffer(keyBase64);
+    if (keyBytes.length !== 32) {
+      throw new Error('Encryption key must be 32 bytes for AES-256');
+    }
+
+    const nonce = await generateIV();
     const encoder = new TextEncoder();
     const plaintextBytes = encoder.encode(plaintext);
-    
-    // Encrypt using XOR with derived key
-    // Note: For production, implement proper AES-GCM via native module
-    const cipherBytes = xorEncrypt(plaintextBytes, derivedKey);
-    
+
+    const aes = gcm(keyBytes, nonce);
+    const cipherBytes = aes.encrypt(plaintextBytes);
+
     return {
       ciphertext: arrayBufferToBase64(cipherBytes),
-      iv: arrayBufferToBase64(iv),
+      iv: arrayBufferToBase64(nonce),
       version: CURRENT_VERSION,
     };
   } catch (error) {
@@ -149,31 +151,40 @@ export async function encrypt(plaintext: string): Promise<EncryptedData> {
 }
 
 /**
- * Decrypt sensitive data
+ * Decrypt sensitive data. Supports v1 (XOR legacy) and v2 (AES-256-GCM).
  */
 export async function decrypt(encryptedData: EncryptedData): Promise<DecryptedResult> {
   if (!encryptedData.ciphertext || !encryptedData.iv) {
     throw new Error('Invalid encrypted data');
   }
 
+  const version = encryptedData.version ?? 1;
+
   try {
-    const key = await getEncryptionKey();
-    const iv = base64ToArrayBuffer(encryptedData.iv);
-    const derivedKey = await deriveKey(key, iv);
-    
-    // Convert ciphertext from base64
+    if (version === 1) {
+      // Legacy XOR decryption
+      const key = await getEncryptionKey();
+      const iv = base64ToArrayBuffer(encryptedData.iv);
+      const derivedKey = await deriveKey(key, iv);
+      const cipherBytes = base64ToArrayBuffer(encryptedData.ciphertext);
+      const plaintextBytes = xorEncrypt(cipherBytes, derivedKey);
+      const plaintext = new TextDecoder().decode(plaintextBytes);
+      return { plaintext, version: 1 };
+    }
+
+    // v2: AES-256-GCM
+    const keyBase64 = await getEncryptionKey();
+    const keyBytes = base64ToArrayBuffer(keyBase64);
+    const nonce = base64ToArrayBuffer(encryptedData.iv);
     const cipherBytes = base64ToArrayBuffer(encryptedData.ciphertext);
-    
-    // Decrypt using XOR with derived key
-    const plaintextBytes = xorEncrypt(cipherBytes, derivedKey);
-    
-    // Convert bytes to string
-    const decoder = new TextDecoder();
-    const plaintext = decoder.decode(plaintextBytes);
-    
+
+    const aes = gcm(keyBytes, nonce);
+    const plaintextBytes = aes.decrypt(cipherBytes);
+    const plaintext = new TextDecoder().decode(plaintextBytes);
+
     return {
       plaintext,
-      version: encryptedData.version,
+      version: encryptedData.version ?? CURRENT_VERSION,
     };
   } catch (error) {
     console.error('Decryption failed:', error);
@@ -182,50 +193,32 @@ export async function decrypt(encryptedData: EncryptedData): Promise<DecryptedRe
 }
 
 /**
- * Hash data for secure lookups (one-way, cannot be reversed)
+ * Legacy single-round hash (v1). Exported for backward-compatible lookup
+ * against existing phone_number_hash values. Do not use for new records.
  */
-export async function hashForLookup(data: string): Promise<string> {
+export async function hashForLookupV1(data: string): Promise<string> {
   const salted = `pullup_v1_${data}`;
-  const hash = await Crypto.digestStringAsync(
+  return Crypto.digestStringAsync(
     Crypto.CryptoDigestAlgorithm.SHA256,
     salted
   );
-  return hash;
 }
 
 /**
- * Hash password with salt for secure storage
+ * Hash data for secure lookups (one-way, resistant to rainbow tables).
+ * Uses 50,000 rounds of SHA256 so precomputed tables are infeasible.
+ * New records use this; lookup checks both v1 and v2 for backward compatibility.
  */
-export async function hashPassword(password: string, salt?: string): Promise<{ hash: string; salt: string }> {
-  const actualSalt = salt || await generateSalt();
-  const combined = `${actualSalt}:${password}`;
-  
-  // Multiple rounds of hashing for added security
-  let hash = combined;
-  for (let i = 0; i < 10000; i++) {
-    hash = await Crypto.digestStringAsync(
-      Crypto.CryptoDigestAlgorithm.SHA256,
-      hash
-    );
+export async function hashForLookup(data: string): Promise<string> {
+  const combined = `pullup_v2_${data}`;
+  let h = await Crypto.digest(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    new TextEncoder().encode(combined)
+  );
+  for (let i = 1; i < HASH_LOOKUP_ITERATIONS; i++) {
+    h = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, h);
   }
-  
-  return { hash, salt: actualSalt };
-}
-
-/**
- * Generate a random salt
- */
-async function generateSalt(): Promise<string> {
-  const saltBytes = await Crypto.getRandomBytesAsync(16);
-  return arrayBufferToBase64(saltBytes);
-}
-
-/**
- * Verify a password against a hash
- */
-export async function verifyPassword(password: string, hash: string, salt: string): Promise<boolean> {
-  const result = await hashPassword(password, salt);
-  return result.hash === hash;
+  return arrayBufferToBase64(h);
 }
 
 /**
@@ -308,23 +301,119 @@ export async function rotateEncryptionKey(): Promise<void> {
   await SecureStore.deleteItemAsync(`${ENCRYPTION_KEY_NAME}_new`);
 }
 
-/**
- * Export encryption key for backup (should be done securely)
- */
-export async function exportKeyForBackup(): Promise<string> {
-  const key = await getEncryptionKey();
-  // In production, this should be additionally encrypted with a user password
-  return key;
+/** Encrypted backup blob format */
+export interface KeyBackupBlob {
+  v: number;
+  s: string; // salt base64
+  i: string; // iv base64
+  c: string; // ciphertext base64
+}
+
+function isKeyBackupBlob(x: unknown): x is KeyBackupBlob {
+  return (
+    typeof x === 'object' &&
+    x !== null &&
+    'v' in x &&
+    's' in x &&
+    'i' in x &&
+    'c' in x &&
+    typeof (x as KeyBackupBlob).v === 'number' &&
+    typeof (x as KeyBackupBlob).s === 'string' &&
+    typeof (x as KeyBackupBlob).i === 'string' &&
+    typeof (x as KeyBackupBlob).c === 'string'
+  );
 }
 
 /**
- * Import encryption key from backup
+ * Derive a 32-byte key from password and salt using iterative SHA256.
  */
-export async function importKeyFromBackup(key: string): Promise<void> {
-  await SecureStore.setItemAsync(ENCRYPTION_KEY_NAME, key, {
+async function deriveKeyFromPassword(password: string, salt: Uint8Array): Promise<Uint8Array> {
+  const pwBytes = new TextEncoder().encode(password);
+  let derived = new Uint8Array(
+    await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, concatBytes(salt, pwBytes))
+  );
+  for (let i = 1; i < KDF_ITERATIONS; i++) {
+    const combined = concatBytes(derived, salt, pwBytes);
+    derived = new Uint8Array(
+      await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, combined)
+    );
+  }
+  return derived;
+}
+
+function concatBytes(...arrays: Uint8Array[]): Uint8Array {
+  const total = arrays.reduce((sum, a) => sum + a.length, 0);
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const a of arrays) {
+    result.set(a, offset);
+    offset += a.length;
+  }
+  return result;
+}
+
+/**
+ * Export encryption key for backup, encrypted with a user-defined password.
+ * The returned blob is safe to store (e.g. cloud backup) — it cannot be decrypted without the password.
+ */
+export async function exportKeyForBackup(password: string): Promise<string> {
+  if (!password || password.length < 8) {
+    throw new Error('Password must be at least 8 characters');
+  }
+  const masterKey = await getEncryptionKey();
+  const salt = await Crypto.getRandomBytesAsync(SALT_LENGTH);
+  const derivedKey = await deriveKeyFromPassword(password, salt);
+  const nonce = await generateIV();
+  const masterKeyBytes = new TextEncoder().encode(masterKey);
+  const aes = gcm(derivedKey, nonce);
+  const cipherBytes = aes.encrypt(masterKeyBytes);
+  const blob: KeyBackupBlob = {
+    v: BACKUP_BLOB_VERSION,
+    s: arrayBufferToBase64(salt),
+    i: arrayBufferToBase64(nonce),
+    c: arrayBufferToBase64(cipherBytes),
+  };
+  return JSON.stringify(blob);
+}
+
+/**
+ * Import encryption key from a password-protected backup blob.
+ * Decrypts the blob with the password and stores the key in SecureStore.
+ */
+export async function importKeyFromBackup(blobJson: string, password: string): Promise<void> {
+  if (!password || password.length < 8) {
+    throw new Error('Password must be at least 8 characters');
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(blobJson);
+  } catch {
+    throw new Error('Invalid backup format');
+  }
+  if (!isKeyBackupBlob(parsed)) {
+    throw new Error('Invalid backup format');
+  }
+  const blob = parsed;
+  if (blob.v !== BACKUP_BLOB_VERSION || !blob.s || !blob.i || !blob.c) {
+    throw new Error('Invalid backup format');
+  }
+  const salt = base64ToArrayBuffer(blob.s);
+  const nonce = base64ToArrayBuffer(blob.i);
+  const cipherBytes = base64ToArrayBuffer(blob.c);
+  const derivedKey = await deriveKeyFromPassword(password, salt);
+  let masterKey: string;
+  try {
+    const aes = gcm(derivedKey, nonce);
+    const masterKeyBytes = aes.decrypt(cipherBytes);
+    masterKey = new TextDecoder().decode(masterKeyBytes);
+    if (base64ToArrayBuffer(masterKey).length !== KEY_LENGTH) {
+      throw new Error('Invalid key length');
+    }
+  } catch {
+    throw new Error('Invalid password or corrupted backup');
+  }
+  await SecureStore.setItemAsync(ENCRYPTION_KEY_NAME, masterKey, {
     keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
 }
 
-// Export types
-export type { EncryptedData, DecryptedResult };

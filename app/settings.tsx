@@ -9,6 +9,7 @@ import {
   Alert,
   Switch,
   Platform,
+  Linking,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/contexts/AuthContext';
@@ -28,6 +29,7 @@ import {
   getBiometricIcon,
 } from '../src/services/biometricAuth';
 import { isVoiceAssistantAvailable, getVoiceAssistantName } from '../src/services/voiceAssistant';
+import { CONTACT } from '../src/constants/contact';
 
 export default function SettingsScreen() {
   const { user: authUser, signOut, isAdmin } = useAuth();
@@ -408,6 +410,48 @@ export default function SettingsScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* ── Support & Social ──────────────────── */}
+        <View style={styles.sectionHeaderRow}>
+          <Ionicons name="mail-outline" size={20} color="#34C759" />
+          <Text style={styles.sectionTitle}>Support & Social</Text>
+        </View>
+        <View style={styles.sectionCard}>
+          <TouchableOpacity
+            style={styles.menuRow}
+            onPress={() => {
+              mediumHaptic();
+              Linking.openURL(CONTACT.mailto);
+            }}
+          >
+            <Ionicons name="mail-outline" size={20} color="rgba(255,255,255,0.7)" />
+            <View style={styles.contactInfo}>
+              <Text style={styles.menuRowText}>Contact Us</Text>
+              <Text style={styles.contactSubtext}>{CONTACT.email}</Text>
+            </View>
+            <Ionicons name="open-outline" size={18} color="rgba(255,255,255,0.3)" />
+          </TouchableOpacity>
+          <View style={styles.separator} />
+          <View style={styles.socialRow}>
+            <Text style={styles.socialLabel}>Follow us</Text>
+            <View style={styles.socialButtons}>
+              {(Object.values(CONTACT.social) as Array<{ label: string; url: string; icon: string }>).map((s) => (
+                <TouchableOpacity
+                  key={s.label}
+                  style={styles.socialButton}
+                  onPress={() => {
+                    mediumHaptic();
+                    Linking.openURL(s.url);
+                  }}
+                  accessibilityLabel={s.label}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name={s.icon as any} size={22} color="#34C759" />
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        </View>
+
         {/* ── Admin ──────────────────────────────── */}
         {isAdmin && (
           <>
@@ -475,6 +519,19 @@ const styles = StyleSheet.create({
   // Menu Row (tappable)
   menuRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
   menuRowText: { flex: 1, fontSize: 15, color: '#fff', fontWeight: '500' },
+  contactInfo: { flex: 1 },
+  contactSubtext: { fontSize: 13, color: 'rgba(255,255,255,0.5)', marginTop: 2 },
+  socialRow: { paddingHorizontal: 16, paddingVertical: 14 },
+  socialLabel: { fontSize: 13, color: 'rgba(255,255,255,0.5)', marginBottom: 10 },
+  socialButtons: { flexDirection: 'row', gap: 12 },
+  socialButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(52,199,89,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 
   // Switch Row
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12 },

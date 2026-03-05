@@ -9,10 +9,7 @@ import {
 } from '../types';
 import * as Clipboard from 'expo-clipboard';
 import { Share, Platform } from 'react-native';
-
-// Deep link base URL (update this to your app's scheme/domain)
-const APP_SCHEME = 'pullup://';
-const WEB_URL = 'https://pullup.app'; // Replace with actual domain
+import { APP_SCHEME_URL, APP_WEB_URL } from '../constants/appConfig';
 
 /**
  * Ensure user has a referral code (creates one if missing)
@@ -235,14 +232,14 @@ export async function getUserReferrer(userId: string): Promise<Referral | null> 
  * Generate referral share link
  */
 export function getReferralLink(code: string): string {
-  return `${WEB_URL}/join?ref=${code}`;
+  return `${APP_WEB_URL}/join?ref=${code}`;
 }
 
 /**
  * Generate deep link for app
  */
 export function getReferralDeepLink(code: string): string {
-  return `${APP_SCHEME}join?ref=${code}`;
+  return `${APP_SCHEME_URL}join?ref=${code}`;
 }
 
 /**

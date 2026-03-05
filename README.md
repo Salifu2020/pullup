@@ -54,13 +54,13 @@ npm install
 
 ### 3. Configure Environment Variables
 
-Create a `.env` file in the root directory:
+Copy `.env.example` to `.env` and fill in your values:
 
-```env
-EXPO_PUBLIC_SUPABASE_URL=your_supabase_project_url
-EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_your_stripe_key  # For paid runs
+```bash
+cp .env.example .env
 ```
+
+Edit `.env` with your Supabase URL and anon key (required), and Stripe key (for paid runs).
 
 ### 4. Start the App
 
@@ -217,13 +217,13 @@ npm install
 
 ### 3. Configure Environment Variables
 
-Create a `.env` file in the root directory:
+Copy `.env.example` to `.env` and fill in your values:
 
-```env
-EXPO_PUBLIC_SUPABASE_URL=your_supabase_project_url
-EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_your_stripe_key  # For paid runs
+```bash
+cp .env.example .env
 ```
+
+Edit `.env` with your Supabase URL and anon key (required), and Stripe key (for paid runs).
 
 ### 4. Start the App
 

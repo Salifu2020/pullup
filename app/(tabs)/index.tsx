@@ -33,6 +33,7 @@ import { openDirections } from '../../src/utils/directions';
 import { isFacilityOpen } from '../../src/services/facilities';
 import { FacilityCard } from '../../src/components/FacilityCard';
 import { cacheFacilities, getCachedFacilities } from '../../src/services/offlineCache';
+import { parseFacilities } from '../../src/utils/validation';
 import { T, Colors, FontSize, FontWeight } from '../../src/styles/typography';
 
 type SortOption = 'name' | 'distance';
@@ -73,10 +74,11 @@ function QuickJoinCard({ run, router }: { run: QuickJoinRun; router: any }) {
   const now = new Date();
   const diffMin = Math.round((start.getTime() - now.getTime()) / 60000);
   const isLive = diffMin <= 15 && diffMin >= -90;
+  const isSoon = diffMin > 0 && diffMin <= 60;
 
   const timeLabel = isLive
     ? 'Happening now'
-    : diffMin > 0 && diffMin <= 60
+    : isSoon
     ? `Starts in ${diffMin}m`
     : start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
@@ -84,7 +86,11 @@ function QuickJoinCard({ run, router }: { run: QuickJoinRun; router: any }) {
 
   return (
     <TouchableOpacity
-      style={styles.quickJoinCard}
+      style={[
+        styles.quickJoinCard,
+        isLive && styles.quickJoinCardLive,
+        isSoon && styles.quickJoinCardSoon,
+      ]}
       activeOpacity={0.85}
       onPress={() => router.push({ pathname: '/run-details', params: { runId: run.id } })}
     >
@@ -212,7 +218,7 @@ function HomeScreenContent() {
       setError(null);
       const { data, error } = await supabase.from('facilities').select('*').order('name', { ascending: true });
       if (error) throw error;
-      const facilitiesData = (data || []) as Facility[];
+      const facilitiesData = parseFacilities(data ?? []);
       setFacilities(facilitiesData);
       cacheFacilities(facilitiesData).catch(() => {});
 
@@ -315,6 +321,7 @@ function HomeScreenContent() {
       <FacilityCard
         facility={item}
         variant="full"
+        appearance={(item.upcoming_runs_count ?? 0) === 0 ? 'dark' : 'default'}
         onPress={() => router.push({ pathname: '/facility/[facilityId]', params: { facilityId: item.id } })}
         onLongPress={async () => {
           const ok = await openDirections({ latitude: item.latitude, longitude: item.longitude, address: item.address, label: item.name });
@@ -330,7 +337,10 @@ function HomeScreenContent() {
         <View style={styles.header}>
           <View style={styles.headerTopRow}>
             <View style={styles.greetingContainer}>
-              <Text style={styles.greetingText}>{getGreeting()} {getGreetingEmoji()}</Text>
+              <View style={styles.greetingRow}>
+                <View style={styles.greetingAccentDot} />
+                <Text style={styles.greetingText}>{getGreeting()} {getGreetingEmoji()}</Text>
+              </View>
               <Text style={styles.greetingSubtext}>Find your next game</Text>
             </View>
           </View>
@@ -349,9 +359,12 @@ function HomeScreenContent() {
         <View style={styles.headerTopRow}>
           {/* Greeting */}
           <View style={styles.greetingContainer}>
-            <Text style={styles.greetingText}>
-              {getGreeting()}{firstName ? `, ${firstName}` : ''} {getGreetingEmoji()}
-            </Text>
+            <View style={styles.greetingRow}>
+              <View style={styles.greetingAccentDot} />
+              <Text style={styles.greetingText}>
+                {getGreeting()}{firstName ? `, ${firstName}` : ''} {getGreetingEmoji()}
+              </Text>
+            </View>
             <Text style={styles.greetingSubtext}>Find your next game</Text>
           </View>
 
@@ -471,8 +484,9 @@ function HomeScreenContent() {
               {/* Quick Join */}
               {quickJoinRun && !hasActiveFilters && (
                 <View style={styles.sectionBlock}>
-                  <View style={styles.sectionHeaderRow}>
-                    <Ionicons name="flash" size={18} color="#FF9500" />
+                  <View style={[styles.sectionHeaderRow, styles.sectionHeaderAccent]}>
+                    <View style={styles.sectionAccentBar} />
+                    <Ionicons name="flash" size={18} color={Colors.accentWarm} />
                     <Text style={styles.sectionTitle}>Quick Join</Text>
                   </View>
                   <QuickJoinCard run={quickJoinRun} router={router} />
@@ -497,8 +511,9 @@ function HomeScreenContent() {
 
               {/* Facilities Section Header */}
               {sorted.length > 0 && (
-                <View style={styles.sectionHeaderRow}>
-                  <Ionicons name="business" size={18} color="#34C759" />
+                <View style={[styles.sectionHeaderRow, styles.sectionHeaderAccentGreen]}>
+                  <View style={[styles.sectionAccentBar, styles.sectionAccentBarGreen]} />
+                  <Ionicons name="business" size={18} color={Colors.accent} />
                   <Text style={styles.sectionTitle}>Facilities</Text>
                   <Text style={styles.sectionCount}>{sorted.length}</Text>
                 </View>
@@ -538,8 +553,20 @@ const styles = StyleSheet.create({
   header: { paddingBottom: 8 },
   headerTopRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 },
   greetingContainer: { flex: 1, marginRight: 12 },
+  greetingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  greetingAccentDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.accentWarm,
+    shadowColor: Colors.accentWarm,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 4,
+    elevation: 2,
+  },
   greetingText: { ...T.heroTitle, lineHeight: 28 },
-  greetingSubtext: { ...T.body, color: Colors.textTertiary, fontWeight: FontWeight.medium, marginTop: 2 },
+  greetingSubtext: { ...T.body, color: Colors.textTertiary, fontWeight: FontWeight.medium, marginTop: 4 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0, paddingTop: 2 },
 
   listBtn: {
@@ -584,11 +611,23 @@ const styles = StyleSheet.create({
   // ── Section Headers ────
   sectionBlock: { marginBottom: 8 },
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingTop: 12, paddingBottom: 10 },
+  sectionHeaderAccent: { paddingLeft: 10, marginLeft: 4, borderLeftWidth: 3, borderLeftColor: Colors.accentWarm, borderRadius: 1 },
+  sectionHeaderAccentGreen: { paddingLeft: 10, marginLeft: 4, borderLeftWidth: 3, borderLeftColor: Colors.accent, borderRadius: 1 },
   sectionTitle: { ...T.sectionHeader, fontWeight: FontWeight.bold, flex: 1 },
   sectionCount: { ...T.body, color: Colors.textMuted, marginRight: 4 },
 
   // ── Quick Join ────
-  quickJoinCard: { borderRadius: 16, overflow: 'hidden', marginBottom: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
+  quickJoinCard: {
+    borderRadius: 16,
+    overflow: 'hidden',
+    marginBottom: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    borderLeftWidth: 4,
+    borderLeftColor: Colors.accentWarm,
+  },
+  quickJoinCardSoon: { borderLeftColor: Colors.accentWarm },
+  quickJoinCardLive: { borderLeftColor: Colors.error },
   quickJoinGradient: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, gap: 12 },
   quickJoinLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
   quickJoinDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#34C759' },

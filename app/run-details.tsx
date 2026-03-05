@@ -1103,13 +1103,22 @@ function RunDetailsScreenContent() {
                   <Text style={styles.postRunBtnText}>Rate Players</Text>
                 </TouchableOpacity>
                 {run.id && (
-                  <TouchableOpacity
-                    style={styles.postRunBtnSecondary}
-                    onPress={() => router.push({ pathname: '/run-recap', params: { runId: run.id } })}
-                  >
-                    <Ionicons name="stats-chart" size={16} color="#34C759" />
-                    <Text style={styles.postRunBtnSecondaryText}>View Recap</Text>
-                  </TouchableOpacity>
+                  <>
+                    <TouchableOpacity
+                      style={styles.postRunBtn}
+                      onPress={() => router.push({ pathname: '/create-run', params: { rematchRunId: run.id } })}
+                    >
+                      <Ionicons name="refresh" size={16} color="#fff" />
+                      <Text style={styles.postRunBtnText}>Quick Rematch</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.postRunBtnSecondary}
+                      onPress={() => router.push({ pathname: '/run-recap', params: { runId: run.id } })}
+                    >
+                      <Ionicons name="stats-chart" size={16} color="#34C759" />
+                      <Text style={styles.postRunBtnSecondaryText}>View Recap</Text>
+                    </TouchableOpacity>
+                  </>
                 )}
               </View>
             </LinearGradient>
@@ -2567,7 +2576,9 @@ const styles = StyleSheet.create({
   },
   postRunActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
+    justifyContent: 'center',
   },
   postRunBtn: {
     flexDirection: 'row',

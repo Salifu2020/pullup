@@ -7,6 +7,7 @@
 
 import { supabase } from './supabase';
 import * as SecureStore from 'expo-secure-store';
+import { logError } from './errorTracking';
 
 // Rate limit configurations
 interface RateLimitConfig {
@@ -115,15 +116,8 @@ export function withRateLimit<T extends (...args: any[]) => Promise<any>>(
 ): T {
   return (async (...args: Parameters<T>): Promise<ReturnType<T>> => {
     if (isRateLimited(action)) {
-      const resetTime = getResetTime(action);
-      const error = new Error(
-        `Rate limit exceeded. Please try again in ${Math.ceil(resetTime / 1000)} seconds.`
-      );
-      (error as any).code = 'RATE_LIMIT_EXCEEDED';
-      (error as any).resetTime = resetTime;
-      throw error;
+      throw new RateLimitError(getResetTime(action));
     }
-    
     return fn(...args);
   }) as T;
 }
@@ -160,14 +154,15 @@ export async function checkServerRateLimit(
     });
     
     if (error) {
-      // On error, allow the request (fail open)
-      console.error('Rate limit check failed:', error);
+      // On error, allow the request (fail open) but report for visibility
+      logError(error, 'warning', { context: 'checkServerRateLimit', action, user_id: userId }).catch(() => {});
       return { allowed: true, remaining: 999, resetAt: new Date() };
     }
-    
+
     return data || { allowed: true, remaining: 999, resetAt: new Date() };
-  } catch {
-    // Fail open on network errors
+  } catch (e) {
+    // Fail open on network errors but report for visibility
+    logError(e instanceof Error ? e : new Error(String(e)), 'warning', { context: 'checkServerRateLimit', action, user_id: userId }).catch(() => {});
     return { allowed: true, remaining: 999, resetAt: new Date() };
   }
 }
@@ -198,8 +193,9 @@ export class PersistentRateLimiter {
       }
       
       return data.count >= this.config.maxRequests;
-    } catch {
-      return false;
+    } catch (e) {
+      logError(e instanceof Error ? e : new Error(String(e)), 'warning', { context: 'PersistentRateLimiter.isLimited', storageKey: this.storageKey }).catch(() => {});
+      return false; // Fail open: allow on storage error
     }
   }
   
@@ -217,8 +213,8 @@ export class PersistentRateLimiter {
       }
       
       await SecureStore.setItemAsync(this.storageKey, JSON.stringify(data));
-    } catch (error) {
-      console.error('Failed to update rate limit:', error);
+    } catch (e) {
+      logError(e instanceof Error ? e : new Error(String(e)), 'warning', { context: 'PersistentRateLimiter.increment', storageKey: this.storageKey }).catch(() => {});
     }
   }
 }

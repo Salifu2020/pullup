@@ -3,6 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { supabase } from './supabase';
 import { makeRedirectUri } from 'expo-auth-session';
+import { APP_SCHEME } from '../constants/appConfig';
 
 // Ensure the web browser auth session completes properly
 WebBrowser.maybeCompleteAuthSession();
@@ -13,7 +14,7 @@ WebBrowser.maybeCompleteAuthSession();
  */
 function getRedirectUri(): string {
   return makeRedirectUri({
-    scheme: 'pullup',
+    scheme: APP_SCHEME,
     path: 'auth/callback',
   });
 }

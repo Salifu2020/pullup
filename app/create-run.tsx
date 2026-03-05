@@ -12,7 +12,7 @@ import {
   Modal,
   Pressable,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenHeader } from '../src/components/ScreenHeader';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -23,6 +23,7 @@ import { Facility, RunTagSuggestion, RunTagCategory } from '../src/types';
 import { supabase } from '../src/services/supabase';
 import { getFavoriteFacilities } from '../src/services/facilityFavorites';
 import { getTagSuggestionsByCategory, getCategoryDisplayName, DEFAULT_TAG_SUGGESTIONS } from '../src/services/runTags';
+import { isRematchRunShape, isFacility } from '../src/utils/validation';
 import { Colors, FontSize, FontWeight } from '../src/styles/typography';
 import { mediumHaptic, successHaptic } from '../src/utils/haptics';
 import { calculateDistance } from '../src/utils/distance';
@@ -47,6 +48,7 @@ const DURATIONS = [
 
 function CreateRunScreenContent() {
   const router = useRouter();
+  const { rematchRunId, facilityId } = useLocalSearchParams<{ rematchRunId?: string; facilityId?: string }>();
   const { user } = useAuth();
   const { location } = useLocation();
   const [selectedFacility, setSelectedFacility] = useState<Facility | null>(null);
@@ -79,6 +81,62 @@ function CreateRunScreenContent() {
       fetchRecentlyUsed();
     }
   }, [user]);
+
+  // Quick Rematch: pre-fill from previous run (same time next week)
+  useEffect(() => {
+    if (!rematchRunId) return;
+    let isMounted = true;
+    const loadRematchRun = async () => {
+      try {
+        const { data: runData, error } = await supabase
+          .from('runs')
+          .select('*, facility:facilities(*)')
+          .eq('id', rematchRunId)
+          .single();
+
+        if (error || !runData || !isMounted) return;
+        if (!isRematchRunShape(runData)) return;
+
+        const run = runData;
+        if (run.facility && isFacility(run.facility)) {
+          setSelectedFacility(run.facility);
+        }
+
+        if (run.format && FORMATS.includes(run.format)) {
+          setSelectedFormat(run.format);
+        }
+        setSelectedDuration(run.duration_minutes ?? 90);
+        setSelectedPriceCents(run.price_cents ?? 500);
+        setSelectedTags(Array.isArray(run.tags) ? run.tags : []);
+
+        // Same day + time, next week
+        const originalStart = new Date(run.start_time);
+        const nextWeek = new Date(originalStart);
+        nextWeek.setDate(nextWeek.getDate() + 7);
+        if (nextWeek > new Date()) {
+          setSelectedDate(nextWeek);
+        } else {
+          // If next week is in the past, use tomorrow at same time
+          const tomorrow = new Date();
+          tomorrow.setDate(tomorrow.getDate() + 1);
+          tomorrow.setHours(originalStart.getHours(), originalStart.getMinutes(), 0, 0);
+          setSelectedDate(tomorrow);
+        }
+      } catch (e) {
+        console.error('Error loading rematch run:', e);
+      }
+    };
+    loadRematchRun();
+    return () => { isMounted = false; };
+  }, [rematchRunId]);
+
+  // Pre-select facility when facilityId passed (e.g. from run-recap or direct link)
+  useEffect(() => {
+    if (facilityId && facilities.length > 0 && !rematchRunId) {
+      const f = facilities.find((x) => x.id === facilityId);
+      if (f) setSelectedFacility(f);
+    }
+  }, [facilityId, facilities, rematchRunId]);
 
   const fetchFavorites = async () => {
     if (!user) return;
@@ -304,7 +362,7 @@ function CreateRunScreenContent() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <ScreenHeader title="Create Run" />
+      <ScreenHeader title={rematchRunId ? 'Quick Rematch' : 'Create Run'} />
 
       <ScrollView
         style={styles.content}

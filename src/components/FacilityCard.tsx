@@ -34,6 +34,8 @@ export interface FacilityCardProps {
   onUnfavorite?: () => void;
   /** Admin: render edit/delete buttons */
   renderActions?: () => React.ReactNode;
+  /** Card appearance — dark uses a more opaque, inset background */
+  appearance?: 'default' | 'dark';
 }
 
 function getTimingBadge(
@@ -67,9 +69,12 @@ export function FacilityCard({
   showUnfavorite,
   onUnfavorite,
   renderActions,
+  appearance = 'default',
 }: FacilityCardProps) {
+  const isDark = appearance === 'dark';
   const scaleAnim = useRef(new Animated.Value(1)).current;
-  const f = facility as FacilityWithExtras;
+  // Safe: FacilityWithExtras extends Facility; callers pass facilities with optional extras
+  const f: FacilityWithExtras = facility as FacilityWithExtras;
 
   const handlePressIn = () => {
     if (variant === 'full') {
@@ -100,7 +105,7 @@ export function FacilityCard({
   // ── Compact (admin list) ─────────────────────────────────────
   if (variant === 'compact') {
     return (
-      <TouchableOpacity style={styles.compactCard} onPress={onPress} activeOpacity={0.85}>
+      <TouchableOpacity style={[styles.compactCard, isDark && styles.compactCardDark]} onPress={onPress} activeOpacity={0.85}>
         {imageUrl ? (
           <Image source={{ uri: imageUrl }} style={styles.compactImage} contentFit="cover" />
         ) : (
@@ -122,7 +127,7 @@ export function FacilityCard({
   if (variant === 'list') {
     return (
       <TouchableOpacity
-        style={styles.listCard}
+        style={[styles.listCard, isDark && styles.listCardDark]}
         onPress={onPress}
         onLongPress={onLongPress || handleDirections}
         activeOpacity={0.85}
@@ -181,10 +186,12 @@ export function FacilityCard({
   }
 
   // ── Full (home) ───────────────────────────────────────────────
+  const hasUpcomingRuns = (f.upcoming_runs_count ?? 0) > 0;
+
   return (
     <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
       <TouchableOpacity
-        style={styles.fullCard}
+        style={[styles.fullCard, isDark && styles.fullCardDark, hasUpcomingRuns && styles.fullCardAccent]}
         activeOpacity={0.9}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
@@ -281,6 +288,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.10)',
   },
+  compactCardDark: {
+    backgroundColor: Colors.bgCardDark,
+    borderColor: 'rgba(255,255,255,0.06)',
+  },
   compactImage: { width: 60, height: 60, borderRadius: 8, marginRight: 12 },
   compactImagePlaceholder: {
     width: 60, height: 60, borderRadius: 8,
@@ -303,6 +314,10 @@ const styles = StyleSheet.create({
     padding: 12,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.10)',
+  },
+  listCardDark: {
+    backgroundColor: Colors.bgCardDark,
+    borderColor: 'rgba(255,255,255,0.06)',
   },
   listImage: { width: 64, height: 64, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.06)' },
   listImagePlaceholder: {
@@ -335,11 +350,20 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.12)',
+    borderTopWidth: 1,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 8,
     elevation: 5,
+  },
+  fullCardDark: {
+    backgroundColor: Colors.bgCardDarkElevated,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  fullCardAccent: {
+    borderTopWidth: 3,
+    borderTopColor: Colors.accentWarm,
   },
   fullImageContainer: { position: 'relative', height: 120 },
   fullImage: { width: '100%', height: '100%', backgroundColor: 'rgba(255,255,255,0.06)' },

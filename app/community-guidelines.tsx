@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   RefreshControl,
+  Linking,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,6 +22,7 @@ import {
 import { CommunityGuideline, GuidelineSection } from '../src/types';
 import { successHaptic, mediumHaptic } from '../src/utils/haptics';
 import { Colors, FontSize, FontWeight } from '../src/styles/typography';
+import { CONTACT } from '../src/constants/contact';
 
 export default function CommunityGuidelinesScreen() {
   const router = useRouter();
@@ -293,6 +295,24 @@ export default function CommunityGuidelinesScreen() {
             If you have questions about these guidelines or need to report a violation, 
             please contact our support team.
           </Text>
+          <TouchableOpacity
+            style={styles.contactButton}
+            onPress={() => Linking.openURL(CONTACT.mailto)}
+          >
+            <Ionicons name="mail-outline" size={18} color="#fff" />
+            <Text style={styles.contactButtonText}>{CONTACT.email}</Text>
+          </TouchableOpacity>
+          <View style={styles.socialLinks}>
+            {Object.values(CONTACT.social).map((s) => (
+              <TouchableOpacity
+                key={s.label}
+                style={styles.socialLink}
+                onPress={() => Linking.openURL(s.url)}
+              >
+                <Ionicons name={s.icon as any} size={20} color="#34C759" />
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
       </ScrollView>
     </View>
@@ -522,5 +542,33 @@ const styles = StyleSheet.create({
     color: Colors.textMuted,
     textAlign: 'center',
     lineHeight: 19,
+  },
+  contactButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    backgroundColor: Colors.accent,
+    borderRadius: 10,
+  },
+  contactButtonText: {
+    fontSize: FontSize.bodySmall,
+    fontWeight: FontWeight.bold,
+    color: '#fff',
+  },
+  socialLinks: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 12,
+  },
+  socialLink: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.accentSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

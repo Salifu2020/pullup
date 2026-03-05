@@ -163,7 +163,7 @@ export default function FeedScreen() {
 
     return (
       <FadeInView style={styles.friendsPlayingSection}>
-        <View style={styles.sectionHeaderRow}>
+        <View style={[styles.sectionHeaderRow, styles.sectionHeaderAccent]}>
           <View style={styles.liveDot} />
           <Text style={styles.sectionHeaderText}>Friends are playing</Text>
         </View>
@@ -538,6 +538,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginBottom: 10,
+  },
+  sectionHeaderAccent: {
+    paddingLeft: 10,
+    marginLeft: 4,
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.accentWarm,
   },
   liveDot: {
     width: 8,

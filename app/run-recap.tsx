@@ -107,11 +107,11 @@ export default function RunRecapScreen() {
     }
   };
 
-  const handlePlayAgain = () => {
-    if (run?.facility) {
+  const handleQuickRematch = () => {
+    if (run?.id && run?.facility) {
       router.push({
         pathname: '/create-run',
-        params: { facilityId: run.facility.id },
+        params: { rematchRunId: run.id },
       });
     }
   };
@@ -278,9 +278,9 @@ export default function RunRecapScreen() {
 
         {/* Actions */}
         <View style={styles.actionsSection}>
-          <TouchableOpacity style={styles.playAgainButton} onPress={handlePlayAgain}>
+          <TouchableOpacity style={styles.playAgainButton} onPress={handleQuickRematch}>
             <Ionicons name="refresh" size={20} color="#fff" />
-            <Text style={styles.playAgainText}>Play Again</Text>
+            <Text style={styles.playAgainText}>Quick Rematch — Same time next week?</Text>
           </TouchableOpacity>
 
           <TouchableOpacity

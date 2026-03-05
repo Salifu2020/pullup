@@ -1,18 +1,31 @@
+import { View, StyleSheet } from 'react-native';
 import { Tabs } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { AnimatedTabIcon } from '../../src/components/AnimatedTabIcon';
 
 export default function TabsLayout() {
   return (
-    <Tabs
+    <View style={styles.wrapper}>
+      <LinearGradient
+        colors={[
+          'rgba(52,199,89,0.06)',
+          'transparent',
+          'rgba(27,122,66,0.04)',
+        ]}
+        locations={[0, 0.35, 1]}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
+      <Tabs
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
           backgroundColor: '#0a1a10',
           borderTopColor: 'rgba(255,255,255,0.08)',
           borderTopWidth: 1,
-          height: 80,
-          paddingBottom: 24,
-          paddingTop: 8,
+          height: 60,
+          paddingBottom: 12,
+          paddingTop: 6,
         },
         tabBarActiveTintColor: '#34C759',
         tabBarInactiveTintColor: 'rgba(255,255,255,0.4)',
@@ -63,5 +76,10 @@ export default function TabsLayout() {
         }}
       />
     </Tabs>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  wrapper: { flex: 1 },
+});
