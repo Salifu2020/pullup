@@ -145,7 +145,7 @@ function RunDetailsScreenContent() {
   const countdownDisplay = useMemo(() => {
     if (!run || !timeUntil || timeUntil.totalSeconds <= 0) return null;
     const runStatus = getRunStatus(run);
-    if (runStatus !== 'upcoming') return null;
+    if (runStatus !== 'upcoming' && runStatus !== 'confirmed') return null;
     if (timeUntil.totalSeconds > 3600) return null; // Only show circle for < 1 hour
     const progress = 1 - (timeUntil.totalSeconds / 3600);
     const text = formatCountdown(timeUntil) || '';
@@ -1193,7 +1193,7 @@ function RunDetailsScreenContent() {
             </View>
           </View>
 
-          {status === 'upcoming' && countdown && timeUntil && timeUntil.totalSeconds > 0 ? (
+          {(status === 'upcoming' || status === 'confirmed') && countdown && timeUntil && timeUntil.totalSeconds > 0 ? (
             <View style={styles.summaryLineRow}>
               <Ionicons name="time-outline" size={16} color="#5ac8fa" />
               <Text style={styles.summaryLineText}>{`Starts in ${countdown}`}</Text>
@@ -1309,7 +1309,7 @@ function RunDetailsScreenContent() {
         </View>
 
         {/* Weather Alert (Rain Check) */}
-        {weatherAlert && !weatherAlertDismissed && status === 'upcoming' && (
+        {weatherAlert && !weatherAlertDismissed && (status === 'upcoming' || status === 'confirmed') && (
           <View style={styles.section}>
             <RainCheckAlertCard
               alert={weatherAlert}
@@ -1916,7 +1916,7 @@ function RunDetailsScreenContent() {
                 </View>
                 <Text style={styles.countdownCircleText}>Starts in {countdownDisplay.text}</Text>
               </View>
-            ) : countdown && status === 'upcoming' && timeUntil && timeUntil.totalSeconds > 0 ? (
+            ) : countdown && (status === 'upcoming' || status === 'confirmed') && timeUntil && timeUntil.totalSeconds > 0 ? (
               <View style={styles.countdownCircleRow}>
                 <Ionicons name="time-outline" size={16} color="#5ac8fa" />
                 <Text style={styles.countdownCircleText}>Starts in {countdown}</Text>

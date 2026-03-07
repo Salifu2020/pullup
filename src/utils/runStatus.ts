@@ -1,6 +1,6 @@
 import { Run } from '../types';
 
-export type RunStatusType = 'upcoming' | 'in_progress' | 'full' | 'cancelled' | 'almost_full';
+export type RunStatusType = 'upcoming' | 'in_progress' | 'full' | 'cancelled' | 'almost_full' | 'confirmed';
 
 export interface RunStatusInfo {
   type: RunStatusType;
@@ -9,10 +9,24 @@ export interface RunStatusInfo {
   icon: string;
 }
 
+/** Run with optional participant_count (used when participants array not loaded) */
+type RunWithCount = Run & { participant_count?: number };
+
+function getPlayerCount(run: RunWithCount): number {
+  if (run.participants && run.participants.length > 0) {
+    return run.participants.length;
+  }
+  if (typeof (run as RunWithCount).participant_count === 'number') {
+    return (run as RunWithCount).participant_count!;
+  }
+  return 0;
+}
+
 /**
- * Get run status based on current time, participant count, and run status
+ * Get run status based on current time, participant count, and run status.
+ * 90%+ filled → confirmed (game is happening).
  */
-export function getRunStatus(run: Run): RunStatusType {
+export function getRunStatus(run: RunWithCount): RunStatusType {
   // Check if cancelled first
   if (run.status === 'cancelled') {
     return 'cancelled';
@@ -24,13 +38,19 @@ export function getRunStatus(run: Run): RunStatusType {
   }
 
   // Check if full
-  const playerCount = run.participants?.length || 0;
+  const playerCount = getPlayerCount(run);
   if (playerCount >= run.max_players) {
     return 'full';
   }
 
-  // Check if almost full (2 or fewer spots left)
   const spotsLeft = run.max_players - playerCount;
+
+  // 90%+ filled → confirmed (game is happening)
+  if (playerCount >= run.max_players * 0.9 && spotsLeft > 0) {
+    return 'confirmed';
+  }
+
+  // Check if almost full (2 or fewer spots left)
   if (spotsLeft <= 2 && spotsLeft > 0) {
     return 'almost_full';
   }
@@ -71,6 +91,13 @@ export function getRunStatusInfo(status: RunStatusType): RunStatusInfo {
         label: 'Full',
         color: '#FF9500',
         icon: 'lock-closed-outline',
+      };
+    case 'confirmed':
+      return {
+        type: 'confirmed',
+        label: 'Confirmed',
+        color: '#34C759',
+        icon: 'checkmark-circle-outline',
       };
     case 'almost_full':
       return {
@@ -149,8 +176,8 @@ export function formatCountdown(timeUntil: ReturnType<typeof getTimeUntilStart>)
 /**
  * Check if run is almost full (2 or fewer spots left)
  */
-export function isAlmostFull(run: Run): boolean {
-  const playerCount = run.participants?.length || 0;
+export function isAlmostFull(run: RunWithCount): boolean {
+  const playerCount = getPlayerCount(run);
   const spotsLeft = run.max_players - playerCount;
   return spotsLeft <= 2 && spotsLeft > 0;
 }
@@ -158,8 +185,8 @@ export function isAlmostFull(run: Run): boolean {
 /**
  * Get spots left message
  */
-export function getSpotsLeftMessage(run: Run): string | null {
-  const playerCount = run.participants?.length || 0;
+export function getSpotsLeftMessage(run: RunWithCount): string | null {
+  const playerCount = getPlayerCount(run);
   const spotsLeft = run.max_players - playerCount;
 
   if (spotsLeft <= 0) {

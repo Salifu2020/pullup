@@ -2,6 +2,7 @@ import { supabase } from './supabase';
 import { Run, Facility, User } from '../types';
 import { getFriends } from './userConnections';
 import { calculateDistance } from '../utils/distance';
+import { getWeatherAtTime } from './weather';
 
 export type SuggestionReason = 
   | 'friends_going'
@@ -11,7 +12,8 @@ export type SuggestionReason =
   | 'skill_match'
   | 'nearby'
   | 'popular'
-  | 'new_facility';
+  | 'new_facility'
+  | 'good_weather';
 
 export interface RunSuggestion {
   run: Run & { facility?: Facility };
@@ -40,7 +42,12 @@ const WEIGHTS = {
   nearby: 10,
   popular: 5,
   new_facility: 5,
+  good_weather: 12,
 };
+
+// Weather codes: 0=Clear, 1=Mainly clear, 2=Partly cloudy (good for outdoor play)
+const GOOD_WEATHER_CODES = [0, 1, 2];
+const MAX_PRECIP_FOR_GOOD_WEATHER = 30;
 
 /**
  * Analyzes user history to extract preferences
@@ -257,6 +264,10 @@ function generateReasonText(reasons: SuggestionReason[], friendsGoing?: User[]):
     parts.push('Try somewhere new');
   }
 
+  if (reasons.includes('good_weather')) {
+    parts.push('Great weather for outdoor play');
+  }
+
   return parts.slice(0, 2).join(' • ') || 'Recommended for you';
 }
 
@@ -286,6 +297,28 @@ export async function getSmartSuggestions(
   if (runs.length === 0) {
     return [];
   }
+
+  // Pre-fetch weather for all runs in parallel (cache helps for same facility)
+  const weatherByRunId = new Map<string, { weatherCode: number; precipitationProbability?: number }>();
+  await Promise.all(
+    runs
+      .filter((r) => r.facility)
+      .map(async (run) => {
+        try {
+          const w = await getWeatherAtTime({
+            lat: run.facility!.latitude,
+            lon: run.facility!.longitude,
+            timeISO: run.start_time,
+          });
+          weatherByRunId.set(run.id, {
+            weatherCode: w.weatherCode,
+            precipitationProbability: w.precipitationProbability,
+          });
+        } catch {
+          // Skip on failure
+        }
+      })
+  );
 
   // Score each run
   const suggestions: RunSuggestion[] = [];
@@ -370,6 +403,16 @@ export async function getSmartSuggestions(
       }
     }
 
+    // Weather-aware boost: clear/partly cloudy, low chance of rain
+    const weatherData = weatherByRunId.get(run.id);
+    if (weatherData) {
+      const precip = weatherData.precipitationProbability ?? 0;
+      if (GOOD_WEATHER_CODES.includes(weatherData.weatherCode) && precip < MAX_PRECIP_FOR_GOOD_WEATHER) {
+        score += WEIGHTS.good_weather;
+        reasons.push('good_weather');
+      }
+    }
+
     // Only include runs with some relevance
     if (score > 0 || reasons.length > 0) {
       suggestions.push({
@@ -437,6 +480,14 @@ export function getSuggestionBadge(suggestion: RunSuggestion): { icon: string; t
       icon: 'location',
       text: 'Nearby',
       color: '#AF52DE',
+    };
+  }
+
+  if (suggestion.reasons.includes('good_weather')) {
+    return {
+      icon: 'sunny',
+      text: 'Great weather',
+      color: '#FF9500',
     };
   }
 

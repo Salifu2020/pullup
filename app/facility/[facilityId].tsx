@@ -853,7 +853,7 @@ export default function FacilityScreen() {
               />
             </View>
           ) : null}
-          {status === 'upcoming' && countdown && timeUntil && timeUntil.totalSeconds > 0 && (
+          {(status === 'upcoming' || status === 'confirmed') && countdown && timeUntil && timeUntil.totalSeconds > 0 && (
             <View style={styles.countdownContainer}>
               <Ionicons name="time-outline" size={14} color="#5ac8fa" />
               <Text style={styles.countdownText}>Starts in {countdown}</Text>
