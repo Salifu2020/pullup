@@ -470,16 +470,6 @@ body::before {
   position: relative;
 }
 
-.store-badge-primary .store-badge-img {
-  height: 50px;
-}
-
-@media (min-width: 480px) {
-  .store-badge-primary .store-badge-img {
-    height: 56px;
-  }
-}
-
 .store-badge-primary::before {
   content: '';
   position: absolute;
@@ -537,7 +527,7 @@ body::before {
   margin-right: auto;
 }
 
-/* QR code: desktop only — "Scan to download" */
+/* QR code: desktop floating card */
 .hero-qr {
   display: none;
 }
@@ -547,14 +537,32 @@ body::before {
     flex-direction: column;
     align-items: center;
     gap: 8px;
-    margin-top: 20px;
+    position: absolute;
+    bottom: -10px;
+    right: -40px;
+    background: rgba(10, 26, 16, 0.7);
+    padding: 16px;
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(52, 199, 89, 0.2);
+    z-index: 10;
+    transition: transform 0.3s ease;
   }
+  
+  .hero-qr:hover {
+    transform: translateY(-4px) scale(1.05);
+  }
+
   .hero-qr img {
-    border-radius: 8px;
+    border-radius: 10px;
   }
+  
   .hero-qr-label {
     font-size: 13px;
-    color: var(--text-muted);
+    font-weight: 700;
+    color: var(--text);
   }
 }
 
