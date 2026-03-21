@@ -379,13 +379,24 @@ body::before {
   .hero-content {
     text-align: left;
     flex: 1;
-    max-width: 400px;
+    max-width: 420px;
   }
 
   .hero-content .subheadline,
-  .hero-content .cta-row {
+  .hero-content .cta-row,
+  .hero-content .coming-soon,
+  .hero-content .hero-social-proof {
     margin-left: 0;
     margin-right: 0;
+    text-align: left;
+  }
+
+  .cta-row {
+    justify-content: flex-start;
+  }
+
+  .hero-qr {
+    align-items: flex-start;
   }
 
   .hero-visual {
