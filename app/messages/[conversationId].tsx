@@ -1707,7 +1707,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#e8f5e9',
+    color: Colors.textLight,
   },
   headerTyping: {
     fontSize: 11,
@@ -1962,7 +1962,7 @@ const styles = StyleSheet.create({
   runPreviewFacility: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#e8f5e9',
+    color: Colors.textLight,
   },
   runPreviewMeta: {
     fontSize: 12,
@@ -2005,7 +2005,7 @@ const styles = StyleSheet.create({
   linkPreviewTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#e8f5e9',
+    color: Colors.textLight,
   },
   linkPreviewDesc: {
     fontSize: 12,
@@ -2105,7 +2105,7 @@ const styles = StyleSheet.create({
   emptyMessagesTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#cde6d0',
+    color: Colors.textGreenMid,
   },
   emptyMessagesText: {
     color: Colors.textIconMuted,
@@ -2181,7 +2181,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     fontSize: 15,
-    color: '#e8f5e9',
+    color: Colors.textLight,
     maxHeight: 100,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',

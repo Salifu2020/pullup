@@ -14,6 +14,8 @@ import {
   Animated,
 } from 'react-native';
 import { Image } from 'expo-image';
+import Reanimated from 'react-native-reanimated';
+const AnimatedImage = Reanimated.createAnimatedComponent(Image);
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -73,6 +75,13 @@ import { AddPlaylistModal } from '../src/components/AddPlaylistModal';
 import { PayToJoinModal } from '../src/components/PayToJoinModal';
 import { CarpoolSection } from '../src/components/CarpoolSection';
 import { FillProbabilityBadge } from '../src/components/FillProbabilityBadge';
+import {
+  RunActionBar,
+  RunDetailsTab,
+  RunPeopleTab,
+  RunDiscussionTab,
+} from '../src/components/RunDetails';
+import { Colors } from '../src/styles/typography';
 
 function RunDetailsScreenContent() {
   const { runId, showPayment } = useLocalSearchParams<{ runId: string; showPayment?: string }>();
@@ -1077,775 +1086,85 @@ function RunDetailsScreenContent() {
   // Friends NOT going (for invite)
   const friendsNotGoing = allFriends.filter(f => !friendsGoing.some(fg => fg.id === f.id));
 
+  const isPostRun = run.status === 'completed' || status === 'completed';
+
   const tabContent =
     activeTab === 'details' ? (
-      <>
-        {/* Post-Run Recap CTA */}
-        {isPostRun && isJoined && (
-          <View style={styles.postRunCard}>
-            <LinearGradient
-              colors={['rgba(52,199,89,0.15)', 'rgba(27,122,66,0.08)']}
-              style={styles.postRunGradient}
-            >
-              <View style={styles.postRunIconWrap}>
-                <Ionicons name="trophy" size={28} color="#34C759" />
-              </View>
-              <Text style={styles.postRunTitle}>Game Complete!</Text>
-              <Text style={styles.postRunSubtitle}>
-                Rate your teammates and see how the game went
-              </Text>
-              <View style={styles.postRunActions}>
-                <TouchableOpacity
-                  style={styles.postRunBtn}
-                  onPress={() => setActiveTab('discussion')}
-                >
-                  <Ionicons name="star" size={16} color="#fff" />
-                  <Text style={styles.postRunBtnText}>Rate Players</Text>
-                </TouchableOpacity>
-                {run.id && (
-                  <>
-                    <TouchableOpacity
-                      style={styles.postRunBtn}
-                      onPress={() => router.push({ pathname: '/create-run', params: { rematchRunId: run.id } })}
-                    >
-                      <Ionicons name="refresh" size={16} color="#fff" />
-                      <Text style={styles.postRunBtnText}>Quick Rematch</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.postRunBtnSecondary}
-                      onPress={() => router.push({ pathname: '/run-recap', params: { runId: run.id } })}
-                    >
-                      <Ionicons name="stats-chart" size={16} color="#34C759" />
-                      <Text style={styles.postRunBtnSecondaryText}>View Recap</Text>
-                    </TouchableOpacity>
-                  </>
-                )}
-              </View>
-            </LinearGradient>
-          </View>
-        )}
-
-        {/* Friends Going Callout */}
-        {friendsGoing.length > 0 ? (
-          <View style={styles.friendsGoingCard}>
-            <View style={styles.friendsGoingHeader}>
-              <Ionicons name="people" size={16} color="#34C759" />
-              <Text style={styles.friendsGoingTitle}>
-                {friendsGoing.length} {friendsGoing.length === 1 ? 'Friend' : 'Friends'} Going
-              </Text>
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.friendsGoingScroll}>
-              {friendsGoing.map((friend) => (
-                <TouchableOpacity
-                  key={friend.id}
-                  style={styles.friendGoingChip}
-                  onPress={() => router.push(`/player/${friend.id}`)}
-                >
-                  {friend.avatar_url ? (
-                    <Image source={{ uri: friend.avatar_url }} style={styles.friendGoingAvatar} contentFit="cover" />
-                  ) : (
-                    <View style={styles.friendGoingAvatarPlaceholder}>
-                      <Text style={styles.friendGoingInitial}>{(friend.name || '?')[0].toUpperCase()}</Text>
-                    </View>
-                  )}
-                  <Text style={styles.friendGoingName} numberOfLines={1}>{friend.name?.split(' ')[0] || 'Friend'}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-            {friendsNotGoing.length > 0 ? (
-              <TouchableOpacity style={styles.inviteFriendsBtn} onPress={handleShareRun}>
-                <Ionicons name="person-add-outline" size={14} color="#34C759" />
-                <Text style={styles.inviteFriendsBtnText}>Invite {friendsNotGoing.length} more</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        ) : friendsNotGoing.length > 0 && isJoined ? (
-          <TouchableOpacity style={styles.inviteFriendsCardEmpty} onPress={handleShareRun}>
-            <Ionicons name="people-outline" size={20} color="#667" />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.inviteFriendsEmptyTitle}>No friends in this game yet</Text>
-              <Text style={styles.inviteFriendsEmptySubtitle}>Invite {friendsNotGoing.length} friends to join!</Text>
-            </View>
-            <Ionicons name="share-outline" size={18} color="#34C759" />
-          </TouchableOpacity>
-        ) : null}
-
-        {/* Summary Card */}
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryTopRow}>
-            <View style={[styles.statusBadge, { backgroundColor: statusInfo.color + '20' }]}>
-              <Ionicons name={statusInfo.icon as any} size={16} color={statusInfo.color} />
-              <Text style={[styles.statusText, { color: statusInfo.color }]}>{statusInfo.label}</Text>
-            </View>
-            <View style={styles.summaryTopRight}>
-              {run.template_id ? (
-                <View style={styles.templateBadge}>
-                  <Ionicons name="repeat" size={14} color="#AF52DE" />
-                  <Text style={styles.templateBadgeText}>Recurring</Text>
-                </View>
-              ) : null}
-              {isJoined ? (
-                <View style={styles.joinedPill}>
-                  <Ionicons name="checkmark-circle" size={14} color="#34C759" />
-                  <Text style={styles.joinedPillText}>{checkedIn ? 'Checked in' : 'Joined'}</Text>
-                </View>
-              ) : null}
-            </View>
-          </View>
-
-          {(status === 'upcoming' || status === 'confirmed') && countdown && timeUntil && timeUntil.totalSeconds > 0 ? (
-            <View style={styles.summaryLineRow}>
-              <Ionicons name="time-outline" size={16} color="#5ac8fa" />
-              <Text style={styles.summaryLineText}>{`Starts in ${countdown}`}</Text>
-            </View>
-          ) : null}
-
-          {spotsLeftMessage ? (
-            <View style={styles.summaryLineRow}>
-              <Ionicons name="warning" size={16} color="#FF9500" />
-              <Text style={styles.summaryLineText}>{spotsLeftMessage}</Text>
-            </View>
-          ) : null}
-
-          {/* Waitlist info when run is full */}
-          {status === 'full' && waitlistList.length > 0 && (
-            <View style={styles.summaryLineRow}>
-              <Ionicons name="people-outline" size={16} color="#FF9500" />
-              <Text style={styles.summaryLineText}>
-                {waitlistList.length === 1 
-                  ? '1 person on waitlist' 
-                  : `${waitlistList.length} people on waitlist`}
-                {waitlistStatus 
-                  ? ` • You're #${waitlistStatus.position}` 
-                  : ''}
-              </Text>
-            </View>
-          )}
-
-          {(run.price_cents ?? 500) > 0 && (
-            <View style={styles.entryFeeBanner}>
-              <Ionicons name="card" size={22} color="#34C759" />
-              <View style={styles.entryFeeContent}>
-                <Text style={styles.entryFeeLabel}>Entry fee</Text>
-                <Text style={styles.entryFeeAmount}>${((run.price_cents ?? 500) / 100).toFixed(2)}</Text>
-              </View>
-            </View>
-          )}
-          <View style={styles.summaryGrid}>
-            <View style={styles.summaryCell}>
-              <Text style={styles.summaryKicker}>When</Text>
-              <Text style={styles.summaryValue}>{`${formatDate(run.start_time)} • ${formatTime(run.start_time)}`}</Text>
-            </View>
-            <View style={styles.summaryCell}>
-              <Text style={styles.summaryKicker}>Game</Text>
-              <Text style={styles.summaryValue}>{`${run.format} • ${playerCount}/${run.max_players}`}</Text>
-            </View>
-          </View>
-
-          {/* Run Fill Prediction */}
-          <FillProbabilityBadge runId={run.id} variant="full" />
-
-          {/* Duration and End Time */}
-          {run.duration_minutes && (
-            <View style={styles.summaryLineRow}>
-              <Ionicons name="hourglass-outline" size={16} color="#5ac8fa" />
-              <Text style={styles.summaryLineText}>
-                {`${run.duration_minutes >= 60 ? `${Math.floor(run.duration_minutes / 60)}h${run.duration_minutes % 60 > 0 ? ` ${run.duration_minutes % 60}m` : ''}` : `${run.duration_minutes}m`} • Ends ~${new Date(new Date(run.start_time).getTime() + run.duration_minutes * 60000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`}
-              </Text>
-            </View>
-          )}
-
-          {/* Tags */}
-          {tagDetails.length > 0 && (
-            <View style={styles.tagsContainer}>
-              {tagDetails.map((tag) => (
-                <View
-                  key={tag.tag_name}
-                  style={[styles.tagBadge, { backgroundColor: tag.color + '20', borderColor: tag.color }]}
-                >
-                  {tag.icon && (
-                    <Ionicons name={tag.icon as any} size={12} color={tag.color} />
-                  )}
-                  <Text style={[styles.tagBadgeText, { color: tag.color }]}>{tag.display_name}</Text>
-                </View>
-              ))}
-            </View>
-          )}
-
-          {distance !== null ? (
-            <TouchableOpacity
-              style={styles.summaryLineRow}
-              activeOpacity={0.8}
-              onPress={async () => {
-                if (!run?.facility) return;
-                const ok = await openDirections({
-                  latitude: run.facility.latitude,
-                  longitude: run.facility.longitude,
-                  address: run.facility.address,
-                  label: run.facility.name,
-                });
-                if (!ok) Alert.alert('Error', 'Could not open directions');
-              }}
-            >
-              <Ionicons name="location-outline" size={16} color="#666" />
-              <Text style={styles.summaryLineText}>
-                {distance < 0.1 ? `${Math.round(distance * 5280)} ft away` : `${distance.toFixed(2)} mi away`}
-                {'  '}•{'  '}
-                <Text style={styles.directionsLinkText}>Get directions</Text>
-              </Text>
-            </TouchableOpacity>
-          ) : null}
-
-          {isJoined && !checkedIn ? (
-            <View style={styles.summaryHintRow}>
-              <Ionicons name={canCheckIn ? 'checkmark-circle' : 'information-circle-outline'} size={16} color={canCheckIn ? '#34C759' : '#999'} />
-              <Text style={styles.summaryHintText}>
-                {canCheckIn
-                  ? 'You’re close enough to check in.'
-                  : 'Check-in unlocks within 0.06 mi (100m) of the facility.'}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-
-        {/* Weather Alert (Rain Check) */}
-        {weatherAlert && !weatherAlertDismissed && (status === 'upcoming' || status === 'confirmed') && (
-          <View style={styles.section}>
-            <RainCheckAlertCard
-              alert={weatherAlert}
-              weather={weatherData || undefined}
-              facilityName={run.facility?.name}
-              onDismiss={() => setWeatherAlertDismissed(true)}
-            />
-          </View>
-        )}
-
-        {/* Options (collapsed by default): Weather + Calendar + Reminders + Playlist */}
-        <View style={styles.section}>
-          <TouchableOpacity
-            style={styles.toolsHeaderRow}
-            activeOpacity={0.9}
-            onPress={() => setToolsExpanded((v) => !v)}
-          >
-            <View style={styles.toolsHeaderLeft}>
-              <Ionicons name="options-outline" size={16} color="#666" />
-              <Text style={styles.label}>Options</Text>
-            </View>
-            <View style={styles.toolsHeaderRight}>
-              <Text style={styles.toolsHintText}>Weather • Calendar • Reminders • Playlist</Text>
-              <Ionicons
-                name={toolsExpanded ? 'chevron-up' : 'chevron-down'}
-                size={18}
-                color="#999"
-              />
-            </View>
-          </TouchableOpacity>
-
-          {toolsExpanded ? (
-            <View style={styles.toolsBody}>
-              {/* Weather */}
-              {run.facility ? (
-                <View style={styles.toolsBlock}>
-                  <Text style={styles.toolsBlockTitle}>Weather</Text>
-                  <View style={styles.weatherRow}>
-                    <WeatherBadge
-                      lat={run.facility.latitude}
-                      lon={run.facility.longitude}
-                      timeISO={run.start_time}
-                      size="md"
-                      showPrecip
-                    />
-                    <Text style={styles.weatherHint}>{`Forecast for around start time`}</Text>
-                  </View>
-                </View>
-              ) : null}
-
-              {/* Calendar */}
-              {isJoined ? (
-                <View style={styles.toolsBlock}>
-                  <Text style={styles.toolsBlockTitle}>Calendar</Text>
-                  <TouchableOpacity
-                    style={[styles.chatButton, styles.calendarButton]}
-                    onPress={calendarEventId ? handleRemoveFromCalendar : handleAddToCalendar}
-                    disabled={calendarLoading}
-                  >
-                    {calendarLoading ? (
-                      <ActivityIndicator color="#fff" />
-                    ) : (
-                      <>
-                        <Ionicons name="calendar" size={20} color="#fff" />
-                        <Text style={styles.chatButtonText}>
-                          {calendarEventId ? 'Remove from Calendar' : 'Add to Calendar'}
-                        </Text>
-                        <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.6)" />
-                      </>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              ) : null}
-
-              {/* Reminders */}
-              {isJoined ? (
-                <View style={styles.toolsBlock}>
-                  <Text style={styles.toolsBlockTitle}>Reminders</Text>
-                  <Text style={styles.reminderHintText}>
-                    Set reminders for this run (overrides your default settings).
-                  </Text>
-                  <View style={styles.reminderChipsRow}>
-                    {[60, 30, 15, 10, 5].map((m) => {
-                      const selected = runReminderMinutes.includes(m);
-                      return (
-                        <TouchableOpacity
-                          key={m}
-                          style={[styles.reminderChip, selected && styles.reminderChipActive]}
-                          onPress={() => toggleRunReminderMinute(m)}
-                          disabled={savingRunReminders}
-                        >
-                          <Ionicons
-                            name="notifications-outline"
-                            size={14}
-                            color={selected ? '#fff' : '#999'}
-                          />
-                          <Text style={[styles.reminderChipText, selected && styles.reminderChipTextActive]}>
-                            {`${m}m`}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                  <View style={styles.reminderButtonsRow}>
-                    <TouchableOpacity
-                      style={styles.reminderSecondaryBtn}
-                      onPress={handleClearRunReminderOverride}
-                      disabled={savingRunReminders}
-                    >
-                      <Text style={styles.reminderSecondaryText}>Use Default</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.reminderPrimaryBtn}
-                      onPress={handleSaveRunReminderOverride}
-                      disabled={savingRunReminders}
-                    >
-                      {savingRunReminders ? (
-                        <ActivityIndicator color="#fff" />
-                      ) : (
-                        <Text style={styles.reminderPrimaryText}>Save</Text>
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              ) : (
-                <Text style={styles.toolsSignedOutHint}>Join this run to use Calendar & Reminders.</Text>
-              )}
-
-              {/* Game Day Music (inside Options) */}
-              <View style={styles.toolsBlock}>
-                <View style={styles.musicHeader}>
-                  <View style={styles.musicHeaderLeft}>
-                    <Ionicons name="musical-notes" size={18} color="#1DB954" />
-                    <Text style={styles.toolsBlockTitle}>Game Day Music</Text>
-                  </View>
-                  {isJoined && (
-                    <TouchableOpacity
-                      style={styles.addPlaylistBtn}
-                      onPress={() => setShowAddPlaylistModal(true)}
-                    >
-                      <Ionicons name="add" size={18} color="#34C759" />
-                      <Text style={styles.addPlaylistBtnText}>Add</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-                {playlists.length > 0 ? (
-                  <View style={styles.playlistsList}>
-                    {playlists.map((playlist) => (
-                      <MusicPlaylistCard
-                        key={playlist.id}
-                        playlist={playlist}
-                        isOwner={playlist.userId === user?.id}
-                        onRemove={() => handleRemovePlaylist(playlist.id)}
-                        compact
-                      />
-                    ))}
-                  </View>
-                ) : (
-                  <View style={styles.noPlaylistsContainer}>
-                    <Ionicons name="musical-notes-outline" size={32} color="#ccc" />
-                    <Text style={styles.noPlaylistsText}>No playlists shared yet</Text>
-                    {isJoined && (
-                      <Text style={styles.noPlaylistsHint}>
-                        Share your game day playlist from Spotify or Audiomack!
-                      </Text>
-                    )}
-                  </View>
-                )}
-              </View>
-            </View>
-          ) : null}
-        </View>
-      </>
+      <RunDetailsTab
+        run={run}
+        user={user}
+        isPostRun={isPostRun}
+        isJoined={isJoined}
+        checkedIn={checkedIn}
+        friendsGoing={friendsGoing}
+        friendsNotGoing={friendsNotGoing}
+        statusInfo={statusInfo}
+        status={status}
+        countdown={countdown}
+        timeUntil={timeUntil}
+        countdownDisplay={countdownDisplay}
+        spotsLeftMessage={spotsLeftMessage}
+        waitlistList={waitlistList}
+        waitlistStatus={waitlistStatus}
+        playerCount={playerCount}
+        distance={distance}
+        canCheckIn={canCheckIn}
+        weatherAlert={weatherAlert}
+        weatherAlertDismissed={weatherAlertDismissed}
+        weatherData={weatherData}
+        tagDetails={tagDetails}
+        toolsExpanded={toolsExpanded}
+        calendarEventId={calendarEventId}
+        calendarLoading={calendarLoading}
+        runReminderMinutes={runReminderMinutes}
+        savingRunReminders={savingRunReminders}
+        playlists={playlists}
+        onShareRun={handleShareRun}
+        onSetActiveTab={setActiveTab}
+        onToggleTools={() => setToolsExpanded((v) => !v)}
+        onAddToCalendar={handleAddToCalendar}
+        onRemoveFromCalendar={handleRemoveFromCalendar}
+        onToggleReminderMinute={toggleRunReminderMinute}
+        onSaveReminders={handleSaveRunReminderOverride}
+        onClearReminders={handleClearRunReminderOverride}
+        onRemovePlaylist={handleRemovePlaylist}
+        onOpenAddPlaylist={() => setShowAddPlaylistModal(true)}
+        onDismissWeatherAlert={() => setWeatherAlertDismissed(true)}
+        formatDate={formatDate}
+        formatTime={formatTime}
+      />
     ) : activeTab === 'people' ? (
-      <>
-        {friendsGoing.length > 0 ? (
-          <View style={styles.section}>
-            <Text style={styles.label}>Friends Going</Text>
-            <View style={styles.friendsList}>
-              {friendsGoing.map((friend) => (
-                <TouchableOpacity
-                  key={friend.id}
-                  style={styles.friendItem}
-                  onPress={() => router.push(`/player/${friend.id}`)}
-                >
-                  {friend.avatar_url ? (
-                    <Image source={{ uri: friend.avatar_url }} style={styles.friendAvatar} contentFit="cover" />
-                  ) : (
-                    <View style={styles.friendAvatarPlaceholder}>
-                      <Ionicons name="person" size={16} color="#666" />
-                    </View>
-                  )}
-                  <Text style={styles.friendName}>{friend.name || 'Anonymous'}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        ) : null}
-
-        {run.participants && run.participants.length > 0 ? (
-          <View style={styles.section}>
-            <Text style={styles.label}>Participants</Text>
-            <View style={styles.participantsList}>
-              {run.participants.map((participant) => {
-                const participantUser = participant.user;
-                const isCurrentUser = participant.user_id === user?.id;
-                return (
-                  <TouchableOpacity
-                    key={participant.id}
-                    style={styles.participantCard}
-                    onPress={() => {
-                      if (!isCurrentUser) router.push(`/player/${participant.user_id}`);
-                      else router.push('/(tabs)/profile');
-                    }}
-                  >
-                    <View style={styles.participantAvatar}>
-                      {participantUser?.avatar_url ? (
-                        <Image
-                          source={{ uri: participantUser.avatar_url }}
-                          style={styles.participantAvatarImage}
-                          contentFit="cover"
-                        />
-                      ) : (
-                        <Ionicons
-                          name="person"
-                          size={24}
-                          color={isCurrentUser ? '#34C759' : '#666'}
-                        />
-                      )}
-                    </View>
-                    <View style={styles.participantInfo}>
-                      <View style={styles.participantNameRow}>
-                        <Text style={styles.participantName}>
-                          {`${participantUser?.name || 'Anonymous'}${isCurrentUser ? ' (You)' : ''}`}
-                        </Text>
-                        {participantUser?.skill_level ? (
-                          <View
-                            style={[
-                              styles.skillBadge,
-                              { backgroundColor: getSkillLevelColor(participantUser.skill_level) + '20' },
-                            ]}
-                          >
-                            <Ionicons
-                              name={getSkillLevelIcon(participantUser.skill_level) as any}
-                              size={10}
-                              color={getSkillLevelColor(participantUser.skill_level)}
-                            />
-                            <Text
-                              style={[
-                                styles.skillBadgeText,
-                                { color: getSkillLevelColor(participantUser.skill_level) },
-                              ]}
-                            >
-                              {getSkillLevelLabel(participantUser.skill_level)}
-                            </Text>
-                          </View>
-                        ) : null}
-                      </View>
-                      <View style={styles.participantMeta}>
-                        {participant.checked_in ? (
-                          <View style={styles.checkedInBadge}>
-                            <Ionicons name="checkmark-circle" size={14} color="#34C759" />
-                            <Text style={styles.checkedInText}>Checked in</Text>
-                          </View>
-                        ) : null}
-                      </View>
-                    </View>
-                    {!isCurrentUser ? <Ionicons name="chevron-forward" size={20} color="#999" /> : null}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        ) : (
-          <View style={styles.section}>
-            <Text style={styles.label}>Participants</Text>
-            <Text style={styles.discussionEmptyText}>No one has joined yet.</Text>
-          </View>
-        )}
-
-        {/* Carpool / Ride Share */}
-        {run.participants && run.participants.length > 0 && (
-          <CarpoolSection
-            runId={run.id}
-            participants={run.participants}
-            currentUserId={user?.id}
-            isJoined={isJoined}
-            onUpdate={fetchRunDetails}
-          />
-        )}
-
-        {/* Team Balancer Button */}
-        {run.participants && run.participants.length >= 2 && (
-          <View style={styles.section}>
-            <TouchableOpacity
-              style={styles.teamBalancerButton}
-              onPress={() => router.push({ pathname: '/team-balancer', params: { runId: run.id } })}
-            >
-              <Ionicons name="git-branch-outline" size={20} color="#fff" />
-              <Text style={styles.teamBalancerButtonText}>Balance Teams</Text>
-              <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.5)" />
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Waitlist Section */}
-        {waitlistList.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.waitlistHeader}>
-              <Text style={styles.label}>Waitlist</Text>
-              <View style={styles.waitlistCountBadge}>
-                <Ionicons name="time-outline" size={14} color="#FF9500" />
-                <Text style={styles.waitlistCountText}>{waitlistList.length} waiting</Text>
-              </View>
-            </View>
-            <Text style={styles.waitlistHint}>
-              Players are automatically added when spots open up, in position order.
-            </Text>
-            <View style={styles.waitlistListContainer}>
-              {waitlistList.map((waitlistEntry) => {
-                const isCurrentUser = waitlistEntry.user_id === user?.id;
-                return (
-                  <TouchableOpacity
-                    key={waitlistEntry.id}
-                    style={[
-                      styles.waitlistCard,
-                      isCurrentUser && styles.waitlistCardHighlighted,
-                    ]}
-                    onPress={() => {
-                      if (!isCurrentUser) router.push(`/player/${waitlistEntry.user_id}`);
-                      else router.push('/(tabs)/profile');
-                    }}
-                  >
-                    <View style={styles.waitlistPositionBadge}>
-                      <Text style={styles.waitlistPositionText}>#{waitlistEntry.position}</Text>
-                    </View>
-                    <View style={styles.waitlistUserAvatar}>
-                      {waitlistEntry.user?.avatar_url ? (
-                        <Image
-                          source={{ uri: waitlistEntry.user.avatar_url }}
-                          style={styles.waitlistAvatarImage}
-                          contentFit="cover"
-                        />
-                      ) : (
-                        <Ionicons
-                          name="person"
-                          size={20}
-                          color={isCurrentUser ? '#FF9500' : '#666'}
-                        />
-                      )}
-                    </View>
-                    <View style={styles.waitlistUserInfo}>
-                      <Text style={[
-                        styles.waitlistUserName,
-                        isCurrentUser && styles.waitlistUserNameHighlighted,
-                      ]}>
-                        {`${waitlistEntry.user?.name || 'Anonymous'}${isCurrentUser ? ' (You)' : ''}`}
-                      </Text>
-                      <Text style={styles.waitlistJoinedTime}>
-                        {`Joined ${new Date(waitlistEntry.created_at).toLocaleDateString()}`}
-                      </Text>
-                    </View>
-                    {!isCurrentUser && (
-                      <Ionicons name="chevron-forward" size={18} color="#999" />
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        )}
-      </>
+      <RunPeopleTab
+        run={run}
+        user={user}
+        friendsGoing={friendsGoing}
+        waitlistList={waitlistList}
+        waitlistStatus={waitlistStatus}
+        isJoined={isJoined}
+        onShareRun={handleShareRun}
+        onUpdate={fetchRunDetails}
+      />
     ) : (
-      <>
-        <View style={styles.section}>
-          <View style={styles.discussionHeader}>
-            <Text style={styles.label}>Discussion</Text>
-            {comments.length > 0 ? (
-              <Text style={styles.discussionCount}>{`${comments.length} comments`}</Text>
-            ) : null}
-          </View>
-
-          {commentsLoading ? (
-            <ActivityIndicator color="#5ac8fa" />
-          ) : comments.length === 0 ? (
-            <Text style={styles.discussionEmptyText}>
-              No comments yet. Be the first to start the discussion.
-            </Text>
-          ) : (
-            <View style={styles.commentsList}>
-              {(() => {
-                const parents = comments.filter((c) => !c.parent_id);
-                const repliesByParent = new Map<string, RunCommentWithMeta[]>();
-                comments
-                  .filter((c) => c.parent_id)
-                  .forEach((c) => {
-                    const pid = c.parent_id as string;
-                    repliesByParent.set(pid, [...(repliesByParent.get(pid) || []), c]);
-                  });
-
-                const renderComment = (comment: RunCommentWithMeta, isReply = false) => {
-                  const isMine = comment.user_id === user?.id;
-                  return (
-                    <View key={comment.id} style={[styles.commentCard, isReply && styles.replyCard]}>
-                      <View style={styles.commentTopRow}>
-                        <View style={styles.commentAuthorRow}>
-                          {comment.user?.avatar_url ? (
-                            <Image
-                              source={{ uri: comment.user.avatar_url }}
-                              style={styles.commentAvatar}
-                              contentFit="cover"
-                            />
-                          ) : (
-                            <View style={styles.commentAvatarPlaceholder}>
-                              <Ionicons name="person" size={14} color="#666" />
-                            </View>
-                          )}
-                          <Text style={styles.commentAuthor}>{comment.user?.name || 'Anonymous'}</Text>
-                        </View>
-
-                        <View style={styles.commentActionsRow}>
-                          <TouchableOpacity
-                            onPress={() => handleToggleLike(comment)}
-                            style={styles.commentActionBtn}
-                          >
-                            <Ionicons
-                              name={comment.likedByMe ? 'heart' : 'heart-outline'}
-                              size={16}
-                              color={comment.likedByMe ? '#FF3B30' : '#999'}
-                            />
-                            <Text style={styles.commentActionText}>{comment.likeCount || 0}</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            onPress={() => setReplyTo(comment)}
-                            style={styles.commentActionBtn}
-                          >
-                            <Ionicons name="chatbubble-ellipses-outline" size={16} color="#999" />
-                            <Text style={styles.commentActionText}>Reply</Text>
-                          </TouchableOpacity>
-                          {isMine ? (
-                            <TouchableOpacity
-                              onPress={() => handleDeleteComment(comment.id)}
-                              style={styles.commentActionBtn}
-                            >
-                              <Ionicons name="trash-outline" size={16} color="#FF3B30" />
-                            </TouchableOpacity>
-                          ) : null}
-                        </View>
-                      </View>
-
-                      <Text style={styles.commentContent}>{comment.content}</Text>
-
-                      {!isReply
-                        ? (repliesByParent.get(comment.id) || []).map((r) => renderComment(r, true))
-                        : null}
-                    </View>
-                  );
-                };
-
-                return parents.map((p) => renderComment(p, false));
-              })()}
-            </View>
-          )}
-
-          {!user ? (
-            <Text style={styles.discussionHintText}>Sign in to view and post comments.</Text>
-          ) : !isJoined ? (
-            <Text style={styles.discussionHintText}>Join this run to post comments.</Text>
-          ) : null}
-        </View>
-
-        {/* Player Ratings */}
-        {canRatePlayers() && run.participants && run.participants.length > 1 ? (
-          <View style={styles.section}>
-            <Text style={styles.label}>Rate Players</Text>
-            <View style={styles.ratingsList}>
-              {run.participants
-                .filter((participant) => participant.user_id !== user?.id)
-                .map((participant) => {
-                  const participantUser = participant.user;
-                  const ratedUserId = participant.user_id;
-                  const rating = ratingValues[ratedUserId] || {
-                    overall: 0,
-                    sportsmanship: 0,
-                    skill: 0,
-                    punctuality: 0,
-                    comment: '',
-                  };
-
-                  return (
-                    <View key={participant.id} style={styles.ratingCard}>
-                      <View style={styles.ratingHeader}>
-                        <Text style={styles.ratingName}>{participantUser?.name || 'Anonymous'}</Text>
-                        {rating.overall > 0 ? (
-                          <View style={styles.ratingSubmittedBadge}>
-                            <Ionicons name="checkmark-circle" size={12} color="#34C759" />
-                            <Text style={styles.ratingSubmittedText}>Rated</Text>
-                          </View>
-                        ) : null}
-                      </View>
-                      {renderStarRow(ratedUserId, 'Overall', 'overall')}
-                      {renderStarRow(ratedUserId, 'Sportsmanship', 'sportsmanship')}
-                      {renderStarRow(ratedUserId, 'Skill', 'skill')}
-                      {renderStarRow(ratedUserId, 'Punctuality', 'punctuality')}
-                      <TextInput
-                        style={styles.ratingCommentInput}
-                        placeholder="Optional comment"
-                        placeholderTextColor="#999"
-                        value={rating.comment}
-                        onChangeText={(text) => updateRatingValue(ratedUserId, 'comment', text)}
-                        multiline
-                      />
-                      <TouchableOpacity
-                        style={styles.submitRatingButton}
-                        onPress={() => handleSubmitRating(ratedUserId)}
-                        disabled={submittingRatings[ratedUserId]}
-                      >
-                        {submittingRatings[ratedUserId] ? (
-                          <ActivityIndicator color="#fff" />
-                        ) : (
-                          <>
-                            <Ionicons name="star" size={16} color="#fff" />
-                            <Text style={styles.submitRatingText}>Submit Rating</Text>
-                          </>
-                        )}
-                      </TouchableOpacity>
-                    </View>
-                  );
-                })}
-            </View>
-          </View>
-        ) : null}
-      </>
+      <RunDiscussionTab
+        run={run}
+        user={user}
+        isJoined={isJoined}
+        comments={comments}
+        commentsLoading={commentsLoading}
+        newComment={newComment}
+        replyTo={replyTo}
+        commentSubmitting={commentSubmitting}
+        ratingValues={ratingValues}
+        submittingRatings={submittingRatings}
+        onNewCommentChange={setNewComment}
+        onReplyToChange={setReplyTo}
+        onSubmitComment={handleSubmitComment}
+        onToggleLike={handleToggleLike}
+        onDeleteComment={handleDeleteComment}
+        onUpdateRating={updateRatingValue}
+        onSubmitRating={handleSubmitRating}
+      />
     );
-
-  const isPostRun = run.status === 'completed' || (status === 'completed');
 
   return (
     <KeyboardAvoidingView
@@ -1856,7 +1175,14 @@ function RunDetailsScreenContent() {
       {/* Hero Header */}
       <View style={styles.heroContainer}>
         {run.facility?.image_url ? (
-          <Image source={{ uri: run.facility.image_url }} style={styles.heroImage} contentFit="cover" />
+          <AnimatedImage 
+            sharedTransitionTag={`facility-img-${run.facility.id}`} 
+            source={{ uri: run.facility.image_url }} 
+            style={styles.heroImage} 
+            contentFit="cover" 
+            placeholder={{ blurhash: 'LGF5]+Yk^6#M@-5c,1J5@[or[Q6.' }}
+            transition={200}
+          />
         ) : (
           <View style={styles.heroImagePlaceholder}>
             <Ionicons name="basketball-outline" size={48} color="rgba(52,199,89,0.3)" />
@@ -2052,114 +1378,24 @@ function RunDetailsScreenContent() {
         {tabContent}
       </ScrollView>
 
-      {activeTab === 'discussion' ? (
-        <View style={styles.discussionComposerBar}>
-          {replyTo ? (
-            <View style={styles.replyingToRow}>
-              <Text style={styles.replyingToText}>
-                {`Replying to ${replyTo.user?.name || 'Anonymous'}`}
-              </Text>
-              <TouchableOpacity onPress={() => setReplyTo(null)} style={styles.replyingToClose}>
-                <Ionicons name="close" size={16} color="#999" />
-              </TouchableOpacity>
-            </View>
-          ) : null}
-
-          {user ? (
-            <>
-              {!isJoined ? (
-                <Text style={styles.discussionHintText}>Join this run to post comments.</Text>
-              ) : null}
-              <View style={[styles.commentComposer, { marginTop: 0 }]}>
-                <TextInput
-                  value={newComment}
-                  onChangeText={setNewComment}
-                  placeholder={replyTo ? 'Write a reply…' : 'Write a comment…'}
-                  placeholderTextColor="#999"
-                  style={styles.commentInput}
-                  multiline
-                  editable={isJoined}
-                />
-                <TouchableOpacity
-                  onPress={handleSubmitComment}
-                  style={styles.commentSendBtn}
-                  disabled={commentSubmitting || !newComment.trim() || !isJoined}
-                >
-                  {commentSubmitting ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
-                    <Ionicons name="send" size={18} color="#fff" />
-                  )}
-                </TouchableOpacity>
-              </View>
-            </>
-          ) : (
-            <Text style={styles.discussionHintText}>Sign in to post comments.</Text>
-          )}
-        </View>
-      ) : null}
-
-      <View style={styles.bottomBar}>
-        {isJoined ? (
-          <TouchableOpacity
-            style={styles.bottomIconBtn}
-            onPress={() => router.push({ pathname: '/run-chat', params: { runId: run.id } })}
-            activeOpacity={0.9}
-          >
-            <Ionicons name="chatbubbles" size={18} color="#34C759" />
-          </TouchableOpacity>
-        ) : null}
-
-        <TouchableOpacity
-          style={[
-            styles.bottomPrimaryBtn,
-            primaryAction.disabled && styles.bottomPrimaryBtnDisabled,
-          ]}
-          onPress={handlePrimaryActionPress}
-          activeOpacity={0.9}
-          disabled={primaryAction.disabled}
-        >
-          {primaryAction.key === 'join' && (joining || checkingConflicts) ? (
-            <ActivityIndicator color="#fff" />
-          ) : primaryAction.key === 'join_waitlist' || primaryAction.key === 'leave_waitlist' ? (
-            waitlistLoading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <>
-                <Ionicons name="time-outline" size={18} color="#fff" />
-                <Text style={styles.bottomPrimaryText}>{primaryAction.label}</Text>
-              </>
-            )
-          ) : primaryAction.key === 'check_in' ? (
-            checkingIn ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <>
-                <Ionicons name="location" size={18} color="#fff" />
-                <Text style={styles.bottomPrimaryText}>{primaryAction.label}</Text>
-              </>
-            )
-          ) : primaryAction.key === 'leave' ? (
-            leaving ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <>
-                <Ionicons name="exit-outline" size={18} color="#fff" />
-                <Text style={styles.bottomPrimaryText}>{primaryAction.label}</Text>
-              </>
-            )
-          ) : (
-            <Text style={styles.bottomPrimaryText}>{primaryAction.label}</Text>
-          )}
-        </TouchableOpacity>
-      </View>
+      <RunActionBar
+        primaryAction={primaryAction}
+        isJoined={isJoined}
+        joining={joining}
+        checkingConflicts={checkingConflicts}
+        waitlistLoading={waitlistLoading}
+        checkingIn={checkingIn}
+        leaving={leaving}
+        runId={run.id}
+        onPress={handlePrimaryActionPress}
+      />
 
       <ScrollToTopButton
         visible={showScrollTop}
         theme="dark"
         direction="top"
         onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
-        style={{ bottom: activeTab === 'discussion' ? 220 : 136 }}
+        style={{ bottom: 136 }}
       />
 
       <ScrollToTopButton
@@ -2167,7 +1403,7 @@ function RunDetailsScreenContent() {
         theme="dark"
         direction="bottom"
         onPress={() => scrollRef.current?.scrollToEnd({ animated: true })}
-        style={{ bottom: activeTab === 'discussion' ? 168 : 84 }}
+        style={{ bottom: 84 }}
       />
 
       {/* Share Sheet */}
@@ -2564,7 +1800,7 @@ const styles = StyleSheet.create({
   postRunTitle: {
     fontSize: 18,
     fontWeight: '900',
-    color: '#e8f5e9',
+    color: Colors.textLight,
     marginBottom: 4,
   },
   postRunSubtitle: {
@@ -2665,7 +1901,7 @@ const styles = StyleSheet.create({
   friendGoingName: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#cde6d0',
+    color: Colors.textGreenMid,
     textAlign: 'center',
   },
   inviteFriendsBtn: {
@@ -2698,7 +1934,7 @@ const styles = StyleSheet.create({
   inviteFriendsEmptyTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#cde6d0',
+    color: Colors.textGreenMid,
   },
   inviteFriendsEmptySubtitle: {
     fontSize: 12,
@@ -2710,9 +1946,9 @@ const styles = StyleSheet.create({
   summaryCard: {
     borderRadius: 16,
     padding: 14,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.15)',
     marginBottom: 16,
   },
   summaryTopRow: {
@@ -2753,7 +1989,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     fontWeight: '700',
-    color: '#cde6d0',
+    color: Colors.textGreenMid,
   },
   entryFeeBanner: {
     flexDirection: 'row',
@@ -2788,7 +2024,7 @@ const styles = StyleSheet.create({
   summaryValue: {
     fontSize: 14,
     fontWeight: '900',
-    color: '#e8f5e9',
+    color: Colors.textLight,
   },
   summaryHintRow: {
     marginTop: 6,
@@ -2852,9 +2088,9 @@ const styles = StyleSheet.create({
     marginTop: 8,
     padding: 12,
     borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.12)',
   },
   toolsBlock: {
     marginBottom: 14,
@@ -2862,7 +2098,7 @@ const styles = StyleSheet.create({
   toolsBlockTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#cde6d0',
+    color: Colors.textGreenMid,
     marginBottom: 8,
   },
   toolsSignedOutHint: {
@@ -2921,7 +2157,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#e8f5e9',
+    color: Colors.textLight,
   },
   shareButton: {
     marginLeft: 'auto',
@@ -2936,7 +2172,7 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: 'bold',
     marginBottom: 8,
-    color: '#e8f5e9',
+    color: Colors.textLight,
   },
   address: {
     fontSize: 16,
@@ -3009,7 +2245,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.05)',
   },
   reminderSecondaryText: {
-    color: '#cde6d0',
+    color: Colors.textGreenMid,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -3033,7 +2269,7 @@ const styles = StyleSheet.create({
   },
   value: {
     fontSize: 18,
-    color: '#e8f5e9',
+    color: Colors.textLight,
     fontWeight: '500',
   },
   checkInStatus: {
@@ -3254,7 +2490,7 @@ const styles = StyleSheet.create({
   ratingName: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#e8f5e9',
+    color: Colors.textLight,
   },
   ratingSubmittedBadge: {
     flexDirection: 'row',
@@ -3297,7 +2533,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     minHeight: 40,
     fontSize: 13,
-    color: '#e8f5e9',
+    color: Colors.textLight,
   },
   submitRatingButton: {
     marginTop: 10,
@@ -3396,7 +2632,7 @@ const styles = StyleSheet.create({
   commentAuthor: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#cde6d0',
+    color: Colors.textGreenMid,
   },
   commentActionsRow: {
     flexDirection: 'row',
@@ -3415,7 +2651,7 @@ const styles = StyleSheet.create({
   },
   commentContent: {
     fontSize: 13,
-    color: '#b8d4be',
+    color: Colors.textGreenMuted,
     lineHeight: 18,
   },
   replyingToRow: {
@@ -3459,7 +2695,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13,
-    color: '#e8f5e9',
+    color: Colors.textLight,
     minHeight: 42,
     maxHeight: 120,
   },
@@ -3540,7 +2776,7 @@ const styles = StyleSheet.create({
   participantName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#e8f5e9',
+    color: Colors.textLight,
     marginBottom: 4,
   },
   participantMeta: {
@@ -3634,7 +2870,7 @@ const styles = StyleSheet.create({
   waitlistUserName: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#e8f5e9',
+    color: Colors.textLight,
     marginBottom: 2,
   },
   waitlistUserNameHighlighted: {

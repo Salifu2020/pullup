@@ -20,7 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useRouter } from 'expo-router';
 import { lightHaptic, successHaptic, errorHaptic } from '../../src/utils/haptics';
-import BackgroundParticles from '../../src/components/BackgroundParticles';
+import { AmbientBackground } from '../../src/components/AmbientBackground';
 import { signInWithGoogle, signInWithApple, isAppleSignInAvailable } from '../../src/services/oauthLogin';
 import { supabase } from '../../src/services/supabase';
 import { hasCompletedOnboarding } from '../../src/services/onboarding';
@@ -346,12 +346,7 @@ export default function SignUpScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={['#0a1a10', '#132b1a', '#183322', '#132b1a', '#0a1a10']}
-        locations={[0, 0.25, 0.5, 0.75, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-      <BackgroundParticles />
+      <AmbientBackground />
 
       <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
       <KeyboardAvoidingView

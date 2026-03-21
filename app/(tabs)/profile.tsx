@@ -12,6 +12,20 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withRepeat,
+  withSequence,
+  withTiming,
+  Easing,
+  useAnimatedScrollHandler,
+  interpolate,
+  Extrapolation,
+} from 'react-native-reanimated';
+import { AmbientBackground } from '../../src/components/AmbientBackground';
+import { FillBar } from '../../src/components/FillBar';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useNotificationCenter } from '../../src/contexts/NotificationCenterContext';
@@ -51,6 +65,37 @@ function ProfileNotificationBell() {
   );
 }
 
+function AnimatedBadgeItem({ badge, index, scrollX, onCardPress }: { badge: any, index: number, scrollX: any, onCardPress: () => void }) {
+  const ITEM_SIZE = 80;
+  const animatedBadgeStyle = useAnimatedStyle(() => {
+    const inputRange = [
+      (index - 2) * ITEM_SIZE,
+      (index - 1) * ITEM_SIZE,
+      index * ITEM_SIZE,
+      (index + 1) * ITEM_SIZE,
+      (index + 2) * ITEM_SIZE,
+    ];
+    const scale = interpolate(
+      scrollX.value,
+      inputRange,
+      [0.8, 0.9, 1.1, 0.9, 0.8],
+      Extrapolation.CLAMP
+    );
+    return { transform: [{ scale }] };
+  });
+
+  return (
+    <Animated.View style={animatedBadgeStyle}>
+      <TouchableOpacity style={styles.badgeItem} onPress={onCardPress}>
+        <View style={[styles.badgeIcon, { backgroundColor: badge.achievement.color + '30' }]}>
+          <Ionicons name={badge.achievement.icon as any} size={26} color={badge.achievement.color} />
+        </View>
+        <Text style={styles.badgeTitle} numberOfLines={1}>{badge.achievement.title}</Text>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+}
+
 export default function ProfileTabScreen() {
   const { user: authUser } = useAuth();
   const router = useRouter();
@@ -73,6 +118,30 @@ export default function ProfileTabScreen() {
   const [earnedBadges, setEarnedBadges] = useState<EarnedBadge[]>([]);
   const [showShareSheet, setShowShareSheet] = useState(false);
   const [shareContent, setShareContent] = useState<ShareContent | null>(null);
+
+  const scrollX = useSharedValue(0);
+  const avatarPulse = useSharedValue(1);
+
+  useEffect(() => {
+    avatarPulse.value = withRepeat(
+      withSequence(
+        withTiming(1.06, { duration: 2500, easing: Easing.inOut(Easing.ease) }),
+        withTiming(1, { duration: 2500, easing: Easing.inOut(Easing.ease) })
+      ),
+      -1,
+      true
+    );
+  }, []);
+
+  const avatarAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: avatarPulse.value }],
+  }));
+
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollX.value = event.contentOffset.x;
+    },
+  });
 
   useEffect(() => {
     if (authUser) {
@@ -168,6 +237,11 @@ export default function ProfileTabScreen() {
 
   return (
     <View style={styles.container}>
+      <View style={StyleSheet.absoluteFill}>
+        <AmbientBackground />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,26,16,0.5)' }]} />
+      </View>
+
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle} accessibilityRole="header">Profile</Text>
@@ -181,21 +255,25 @@ export default function ProfileTabScreen() {
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         {/* ── Hero Card ────────────────────────────── */}
-        <LinearGradient colors={['rgba(52,199,89,0.12)', 'rgba(10,26,16,0)']} style={styles.heroGradient}>
+        <View style={styles.heroGradientContainer}>
+          <LinearGradient colors={['rgba(10,26,16,0.1)', 'rgba(10,26,16,0.8)']} style={StyleSheet.absoluteFill} locations={[0.3, 1]} />
+          
           <View style={styles.heroSection}>
             {/* Avatar */}
-            <TouchableOpacity style={styles.avatarWrapper} onPress={handlePickAvatar} disabled={uploadingAvatar}>
-              {user?.avatar_url ? (
-                <Image source={{ uri: user.avatar_url }} style={styles.avatar} contentFit="cover" transition={200} />
-              ) : (
-                <View style={styles.avatar}><Ionicons name="person" size={44} color="rgba(255,255,255,0.4)" /></View>
-              )}
-              {uploadingAvatar ? (
-                <View style={styles.avatarOverlay}><ActivityIndicator color="#fff" /></View>
-              ) : (
-                <View style={styles.avatarEditBadge}><Ionicons name="camera" size={14} color="#fff" /></View>
-              )}
-            </TouchableOpacity>
+            <Animated.View style={[styles.avatarWrapper, avatarAnimatedStyle]}>
+              <TouchableOpacity onPress={handlePickAvatar} disabled={uploadingAvatar}>
+                {user?.avatar_url ? (
+                  <Image source={{ uri: user.avatar_url }} style={styles.avatar} contentFit="cover" transition={200} />
+                ) : (
+                  <View style={styles.avatar}><Ionicons name="person" size={44} color="rgba(255,255,255,0.4)" /></View>
+                )}
+                {uploadingAvatar ? (
+                  <View style={styles.avatarOverlay}><ActivityIndicator color="#fff" /></View>
+                ) : (
+                  <View style={styles.avatarEditBadge}><Ionicons name="camera" size={14} color="#fff" /></View>
+                )}
+              </TouchableOpacity>
+            </Animated.View>
 
             {/* Name / Edit */}
             {editing ? (
@@ -257,35 +335,43 @@ export default function ProfileTabScreen() {
               </View>
             )}
           </View>
-        </LinearGradient>
+        </View>
 
         {/* ── Stats Overview ───────────────────────── */}
         <View style={styles.statsSection}>
           <View style={styles.statsRow}>
-            <TouchableOpacity style={styles.statBox} onPress={() => handleShareStats('runs')}>
-              <Ionicons name="football-outline" size={20} color="#34C759" />
-              <Text style={styles.statBoxValue}>{stats.totalRuns}</Text>
-              <Text style={styles.statBoxLabel}>Runs</Text>
+            <TouchableOpacity style={{ flex: 1 }} onPress={() => handleShareStats('runs')}>
+              <BlurView intensity={20} tint="dark" style={styles.statBox}>
+                <Ionicons name="football-outline" size={20} color="#34C759" />
+                <Text style={styles.statBoxValue}>{stats.totalRuns}</Text>
+                <Text style={styles.statBoxLabel}>Runs</Text>
+              </BlurView>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.statBox} onPress={() => router.push('/friends')}>
-              <Ionicons name="people-outline" size={20} color="#5ac8fa" />
-              <Text style={styles.statBoxValue}>{friendsCount}</Text>
-              <Text style={styles.statBoxLabel}>Friends</Text>
+            <TouchableOpacity style={{ flex: 1 }} onPress={() => router.push('/friends')}>
+              <BlurView intensity={20} tint="dark" style={styles.statBox}>
+                <Ionicons name="people-outline" size={20} color="#5ac8fa" />
+                <Text style={styles.statBoxValue}>{friendsCount}</Text>
+                <Text style={styles.statBoxLabel}>Friends</Text>
+              </BlurView>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.statBox} onPress={() => handleShareStats('checkIns')}>
-              <Ionicons name="checkmark-circle-outline" size={20} color="#FF9500" />
-              <Text style={styles.statBoxValue}>{stats.checkIns}</Text>
-              <Text style={styles.statBoxLabel}>Check-ins</Text>
+            <TouchableOpacity style={{ flex: 1 }} onPress={() => handleShareStats('checkIns')}>
+              <BlurView intensity={20} tint="dark" style={styles.statBox}>
+                <Ionicons name="checkmark-circle-outline" size={20} color="#FF9500" />
+                <Text style={styles.statBoxValue}>{stats.checkIns}</Text>
+                <Text style={styles.statBoxLabel}>Check-ins</Text>
+              </BlurView>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.statBox} onPress={() => handleShareStats('streak')}>
-              <Ionicons name="flame-outline" size={20} color="#FF3B30" />
-              <Text style={styles.statBoxValue}>{stats.currentStreak}</Text>
-              <Text style={styles.statBoxLabel}>Streak</Text>
+            <TouchableOpacity style={{ flex: 1 }} onPress={() => handleShareStats('streak')}>
+              <BlurView intensity={20} tint="dark" style={styles.statBox}>
+                <Ionicons name="flame-outline" size={20} color="#FF3B30" />
+                <Text style={styles.statBoxValue}>{stats.currentStreak}</Text>
+                <Text style={styles.statBoxLabel}>Streak</Text>
+              </BlurView>
             </TouchableOpacity>
           </View>
 
           {/* Attendance Bar */}
-          <View style={styles.attendanceCard}>
+          <BlurView intensity={20} tint="dark" style={styles.attendanceCard}>
             <View style={styles.attendanceHeader}>
               <Text style={styles.attendanceTitle}>Attendance Rate</Text>
               <Text style={styles.attendancePct}>{stats.attendanceRate}%</Text>
@@ -297,26 +383,26 @@ export default function ProfileTabScreen() {
               <Text style={styles.attendanceFooterText}>{stats.completedRuns} completed</Text>
               <Text style={styles.attendanceFooterText}>{stats.upcomingRuns} upcoming</Text>
             </View>
-          </View>
+          </BlurView>
 
           {/* Streaks */}
           {(stats.currentStreak > 0 || stats.longestStreak > 0) && (
             <View style={styles.streakRow}>
-              <View style={styles.streakCard}>
+              <BlurView intensity={20} tint="dark" style={styles.streakCard}>
                 <Ionicons name="flame" size={22} color="#FF9500" />
                 <Text style={styles.streakCardValue}>{stats.currentStreak}</Text>
                 <Text style={styles.streakCardLabel}>Current</Text>
-              </View>
-              <View style={styles.streakCard}>
+              </BlurView>
+              <BlurView intensity={20} tint="dark" style={styles.streakCard}>
                 <Ionicons name="trophy" size={22} color="#FFD700" />
                 <Text style={styles.streakCardValue}>{stats.longestStreak}</Text>
                 <Text style={styles.streakCardLabel}>Best</Text>
-              </View>
-              <View style={styles.streakCard}>
+              </BlurView>
+              <BlurView intensity={20} tint="dark" style={styles.streakCard}>
                 <Ionicons name="calendar-outline" size={22} color="#5ac8fa" />
                 <Text style={styles.streakCardValue}>{stats.totalWeeksPlayed}</Text>
                 <Text style={styles.streakCardLabel}>Weeks</Text>
-              </View>
+              </BlurView>
             </View>
           )}
         </View>
@@ -331,16 +417,23 @@ export default function ProfileTabScreen() {
                 <Ionicons name="chevron-forward" size={14} color="#34C759" />
               </TouchableOpacity>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.badgeScroll}>
-              {earnedBadges.slice(0, 10).map((badge) => (
-                <TouchableOpacity key={badge.achievement.id} style={styles.badgeItem} onPress={() => router.push('/achievements')}>
-                  <View style={[styles.badgeIcon, { backgroundColor: badge.achievement.color + '20' }]}>
-                    <Ionicons name={badge.achievement.icon as any} size={22} color={badge.achievement.color} />
-                  </View>
-                  <Text style={styles.badgeTitle} numberOfLines={1}>{badge.achievement.title}</Text>
-                </TouchableOpacity>
+            <Animated.ScrollView 
+              horizontal 
+              showsHorizontalScrollIndicator={false} 
+              contentContainerStyle={styles.badgeScroll}
+              onScroll={scrollHandler}
+              scrollEventThrottle={16}
+            >
+              {earnedBadges.slice(0, 10).map((badge, index) => (
+                <AnimatedBadgeItem 
+                  key={badge.achievement.id}
+                  badge={badge}
+                  index={index}
+                  scrollX={scrollX}
+                  onCardPress={() => router.push('/achievements')}
+                />
               ))}
-            </ScrollView>
+            </Animated.ScrollView>
           </View>
         )}
 
@@ -354,11 +447,14 @@ export default function ProfileTabScreen() {
                 { label: 'Skill', value: ratingSummary.averageSkill, icon: 'flash-outline', color: '#FF9500' },
                 { label: 'Punctuality', value: ratingSummary.averagePunctuality, icon: 'time-outline', color: '#5ac8fa' },
               ].map((r) => (
-                <View key={r.label} style={styles.ratingItem}>
+                <BlurView intensity={20} tint="dark" key={r.label} style={styles.ratingItem}>
                   <Ionicons name={r.icon as any} size={18} color={r.color} />
                   <Text style={styles.ratingItemValue}>{r.value.toFixed(1)}</Text>
                   <Text style={styles.ratingItemLabel}>{r.label}</Text>
-                </View>
+                  <View style={{ width: '80%', marginTop: 8 }}>
+                    <FillBar current={Math.max(r.value, 0.1)} max={5} />
+                  </View>
+                </BlurView>
               ))}
             </View>
           </View>
@@ -370,10 +466,10 @@ export default function ProfileTabScreen() {
             <Text style={styles.sectionTitle}>By Sport</Text>
             <View style={styles.sportGrid}>
               {stats.sportTypeStats.slice(0, 4).map((s) => (
-                <View key={s.sportType} style={styles.sportItem}>
+                <BlurView intensity={20} tint="dark" key={s.sportType} style={styles.sportItem}>
                   <Text style={styles.sportItemValue}>{s.count}</Text>
                   <Text style={styles.sportItemLabel}>{s.sportType}</Text>
-                </View>
+                </BlurView>
               ))}
             </View>
           </View>
@@ -384,13 +480,13 @@ export default function ProfileTabScreen() {
           <View style={styles.facilitiesSection}>
             <Text style={styles.sectionTitle}>Top Facilities</Text>
             {stats.favoriteFacilities.slice(0, 3).map((item, idx) => (
-              <View key={item.facility.id} style={styles.facilityRow}>
+              <BlurView intensity={20} tint="dark" key={item.facility.id} style={styles.facilityRow}>
                 <View style={[styles.facilityRank, idx === 0 && styles.facilityRankGold]}>
                   <Text style={styles.facilityRankText}>#{idx + 1}</Text>
                 </View>
                 <Text style={styles.facilityName} numberOfLines={1}>{item.facility.name}</Text>
                 <Text style={styles.facilityCount}>{item.count} runs</Text>
-              </View>
+              </BlurView>
             ))}
           </View>
         )}
@@ -446,9 +542,9 @@ const styles = StyleSheet.create({
   content: { flex: 1 },
 
   // ── Hero ────
-  heroGradient: { paddingBottom: 4 },
-  heroSection: { alignItems: 'center', paddingTop: 8, paddingBottom: 20, paddingHorizontal: 20 },
-  avatarWrapper: { position: 'relative', marginBottom: 14 },
+  heroGradientContainer: { overflow: 'hidden', paddingBottom: 4 },
+  heroSection: { alignItems: 'center', paddingTop: 28, paddingBottom: 20, paddingHorizontal: 20 },
+  avatarWrapper: { position: 'relative', marginBottom: 14, shadowColor: '#34C759', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.6, shadowRadius: 20, elevation: 12 },
   avatar: { width: 88, height: 88, borderRadius: 44, backgroundColor: 'rgba(255,255,255,0.08)', justifyContent: 'center', alignItems: 'center', overflow: 'hidden', borderWidth: 3, borderColor: 'rgba(52,199,89,0.3)' },
   avatarOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 44, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
   avatarEditBadge: { position: 'absolute', bottom: -2, right: -2, width: 28, height: 28, borderRadius: 14, backgroundColor: '#34C759', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#0a1a10' },

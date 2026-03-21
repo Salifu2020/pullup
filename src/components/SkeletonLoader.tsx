@@ -1,7 +1,18 @@
-import React from 'react';
-import { View, StyleSheet, Animated, Dimensions } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, StyleSheet, Dimensions } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withRepeat,
+  withTiming,
+  Easing,
+  interpolate,
+} from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+const AnimatedLinearGradient = Animated.createAnimatedComponent(LinearGradient);
 
 interface SkeletonLoaderProps {
   width?: number | string;
@@ -16,43 +27,50 @@ export function SkeletonLoader({
   borderRadius = 8,
   style,
 }: SkeletonLoaderProps) {
-  const animatedValue = React.useRef(new Animated.Value(0)).current;
+  const progress = useSharedValue(0);
 
-  React.useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(animatedValue, {
-          toValue: 1,
-          duration: 1000,
-          useNativeDriver: true,
-        }),
-        Animated.timing(animatedValue, {
-          toValue: 0,
-          duration: 1000,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-  }, [animatedValue]);
+  useEffect(() => {
+    progress.value = withRepeat(
+      withTiming(1, {
+        duration: 1200,
+        easing: Easing.linear,
+      }),
+      -1,
+      false
+    );
+  }, []);
 
-  const opacity = animatedValue.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.3, 0.7],
+  const animatedStyle = useAnimatedStyle(() => {
+    const translateX = interpolate(
+      progress.value,
+      [0, 1],
+      [-SCREEN_WIDTH, SCREEN_WIDTH]
+    );
+
+    return {
+      transform: [{ translateX }],
+    };
   });
 
   return (
-    <Animated.View
+    <View
       style={[
         styles.skeleton,
-        {
-          width,
-          height,
-          borderRadius,
-          opacity,
-        },
+        { width, height, borderRadius },
         style,
       ]}
-    />
+    >
+      <AnimatedLinearGradient
+        colors={[
+          'rgba(255, 255, 255, 0)',
+          'rgba(255, 255, 255, 0.12)',
+          'rgba(255, 255, 255, 0)',
+        ]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={[StyleSheet.absoluteFill, animatedStyle, { width: SCREEN_WIDTH }]}
+      />
+    </View>
   );
 }
 

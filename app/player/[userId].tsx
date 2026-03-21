@@ -946,7 +946,7 @@ const styles = StyleSheet.create({
   heroName: {
     fontSize: 24,
     fontWeight: '900',
-    color: '#e8f5e9',
+    color: Colors.textLight,
     marginBottom: 2,
     textAlign: 'center',
   },
@@ -975,7 +975,7 @@ const styles = StyleSheet.create({
   heroBadgeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#cde6d0',
+    color: Colors.textGreenMid,
   },
   heroBadgeSubtext: {
     fontSize: 11,
@@ -1050,7 +1050,7 @@ const styles = StyleSheet.create({
   quickActionLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#cde6d0',
+    color: Colors.textGreenMid,
   },
   quickActionBtnFill: {
     flex: 1.5,
@@ -1097,7 +1097,7 @@ const styles = StyleSheet.create({
   statBoxValue: {
     fontSize: 22,
     fontWeight: '900',
-    color: '#e8f5e9',
+    color: Colors.textLight,
   },
   statBoxLabel: {
     fontSize: 11,
@@ -1121,7 +1121,7 @@ const styles = StyleSheet.create({
   streakCardValue: {
     fontSize: 20,
     fontWeight: '900',
-    color: '#e8f5e9',
+    color: Colors.textLight,
   },
   streakCardLabel: {
     fontSize: 11,
@@ -1171,13 +1171,13 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#e8f5e9',
+    color: Colors.textLight,
     marginBottom: 14,
   },
   subSectionTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#cde6d0',
+    color: Colors.textGreenMid,
     marginBottom: 10,
   },
   // Rating Cards
@@ -1198,7 +1198,7 @@ const styles = StyleSheet.create({
   overallRatingBig: {
     fontSize: 36,
     fontWeight: '900',
-    color: '#e8f5e9',
+    color: Colors.textLight,
   },
   starsRow: {
     flexDirection: 'row',
@@ -1245,7 +1245,7 @@ const styles = StyleSheet.create({
   ratingBarValue: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#cde6d0',
+    color: Colors.textGreenMid,
     width: 28,
     textAlign: 'right',
   },
@@ -1293,7 +1293,7 @@ const styles = StyleSheet.create({
   reviewAuthor: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#cde6d0',
+    color: Colors.textGreenMid,
   },
   reviewRatingBadge: {
     flexDirection: 'row',
@@ -1311,7 +1311,7 @@ const styles = StyleSheet.create({
   },
   reviewComment: {
     fontSize: 13,
-    color: '#b8d4be',
+    color: Colors.textGreenMuted,
     lineHeight: 18,
   },
   // Positions
@@ -1380,7 +1380,7 @@ const styles = StyleSheet.create({
   sharedRunFacility: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#e8f5e9',
+    color: Colors.textLight,
     marginBottom: 2,
   },
   sharedRunDate: {
@@ -1421,7 +1421,7 @@ const styles = StyleSheet.create({
   runFacilityName: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#e8f5e9',
+    color: Colors.textLight,
     marginBottom: 2,
   },
   runFormat: {

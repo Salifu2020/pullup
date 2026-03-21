@@ -7,6 +7,7 @@ import {
   TextStyle,
   ActivityIndicator,
 } from 'react-native';
+import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, FontSize, FontWeight, T } from '../styles/typography';
 import { mediumHaptic } from '../utils/haptics';
@@ -97,6 +98,22 @@ export function Button({
   const config = sizeConfig[size];
   const isDisabled = disabled || loading;
 
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePressIn = () => {
+    if (isDisabled) return;
+    scale.value = withSpring(0.96, { damping: 15, stiffness: 300 });
+  };
+
+  const handlePressOut = () => {
+    if (isDisabled) return;
+    scale.value = withSpring(1, { damping: 15, stiffness: 300 });
+  };
+
   const handlePress = () => {
     if (isDisabled) return;
     if (!noHaptic) mediumHaptic();
@@ -104,7 +121,7 @@ export function Button({
   };
 
   const variantStyles = getVariantStyles(variant, isDisabled);
-  const containerStyle: ViewStyle[] = [
+  const containerStyle: (ViewStyle | false | undefined)[] = [
     styles.base,
     config.padding,
     fullWidth && styles.fullWidth,
@@ -115,14 +132,16 @@ export function Button({
   const textColor = variantStyles.textColor;
 
   return (
-    <Pressable
-      onPress={handlePress}
-      disabled={isDisabled}
-      style={({ pressed }) => [
-        ...containerStyle,
-        style,
-        pressed && !isDisabled && styles.pressed,
-      ]}
+    <Animated.View style={[{ width: fullWidth ? '100%' : undefined }, style, animatedStyle]}>
+      <Pressable
+        onPress={handlePress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        disabled={isDisabled}
+        style={({ pressed }) => [
+          ...containerStyle,
+          pressed && !isDisabled && styles.pressed,
+        ]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: isDisabled }}
@@ -158,7 +177,8 @@ export function Button({
           style={styles.iconRight}
         />
       ) : null}
-    </Pressable>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -228,9 +248,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accent,
     shadowColor: Colors.accent,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOpacity: 0.6,
+    shadowRadius: 12,
+    elevation: 8,
   },
 
   // Secondary: accent border, light fill

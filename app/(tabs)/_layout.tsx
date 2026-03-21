@@ -1,6 +1,7 @@
 import { View, StyleSheet } from 'react-native';
 import { Tabs } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 import { AnimatedTabIcon } from '../../src/components/AnimatedTabIcon';
 
 export default function TabsLayout() {
@@ -19,8 +20,12 @@ export default function TabsLayout() {
       <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarBackground: () => (
+          <BlurView intensity={80} tint="dark" style={StyleSheet.absoluteFill} />
+        ),
         tabBarStyle: {
-          backgroundColor: '#0a1a10',
+          backgroundColor: 'transparent',
+          position: 'absolute',
           borderTopColor: 'rgba(255,255,255,0.08)',
           borderTopWidth: 1,
           height: 60,

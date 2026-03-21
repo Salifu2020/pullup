@@ -16,7 +16,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { LocationProvider, useLocation } from '../../src/contexts/LocationContext';
-import { useNotificationCenter } from '../../src/contexts/NotificationCenterContext';
 import { Facility, Run } from '../../src/types';
 import { supabase } from '../../src/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
@@ -29,12 +28,14 @@ import { mediumHaptic, successHaptic } from '../../src/utils/haptics';
 import { ScrollToTopButton } from '../../src/components/ScrollToTopButton';
 import { SmartSuggestions } from '../../src/components/SmartSuggestions';
 import { RunsNearYou } from '../../src/components/RunsNearYou';
+import { WeatherSuggestions } from '../../src/components/WeatherSuggestions';
 import { openDirections } from '../../src/utils/directions';
 import { isFacilityOpen } from '../../src/services/facilities';
 import { FacilityCard } from '../../src/components/FacilityCard';
 import { cacheFacilities, getCachedFacilities } from '../../src/services/offlineCache';
 import { parseFacilities } from '../../src/utils/validation';
 import { T, Colors, FontSize, FontWeight } from '../../src/styles/typography';
+import { NotificationBell } from '../../src/components/NotificationBell';
 
 type SortOption = 'name' | 'distance';
 
@@ -126,7 +127,6 @@ function QuickJoinCard({ run, router }: { run: QuickJoinRun; router: any }) {
 function HomeScreenContent() {
   const { user } = useAuth();
   const { location } = useLocation();
-  const { unreadCount, openSheet: openNotifications } = useNotificationCenter();
   const router = useRouter();
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [runCountsByFacilityId, setRunCountsByFacilityId] = useState<Record<string, number>>({});
@@ -386,19 +386,7 @@ function HomeScreenContent() {
             >
               <Ionicons name="map" size={18} color="#fff" />
             </TouchableOpacity>
-            <TouchableOpacity
-              onPress={openNotifications}
-              style={styles.notificationButton}
-              accessibilityRole="button"
-              accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
-            >
-              <Ionicons name="notifications-outline" size={20} color="#fff" />
-              {unreadCount > 0 && (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount.toString()}</Text>
-                </View>
-              )}
-            </TouchableOpacity>
+            <NotificationBell />
           </View>
         </View>
 
@@ -501,6 +489,11 @@ function HomeScreenContent() {
                 />
               )}
 
+              {/* Weather Suggestions */}
+              {location && !hasActiveFilters && (
+                <WeatherSuggestions />
+              )}
+
               {/* Runs Near You */}
               {user && !hasActiveFilters && (
                 <RunsNearYou
@@ -579,13 +572,6 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', marginRight: 4,
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3.84, elevation: 5,
   },
-  notificationButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginRight: 4, position: 'relative' },
-  badge: {
-    position: 'absolute', top: 4, right: 4, backgroundColor: '#FF3B30', borderRadius: 10,
-    minWidth: 20, height: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 2, borderColor: '#0a1a10',
-  },
-  badgeText: { ...T.micro },
-
   // ── Filters ────
   controlsRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 8, gap: 8 },
   sportFiltersScrollView: { flexShrink: 1 },
@@ -613,6 +599,8 @@ const styles = StyleSheet.create({
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingTop: 12, paddingBottom: 10 },
   sectionHeaderAccent: { paddingLeft: 10, marginLeft: 4, borderLeftWidth: 3, borderLeftColor: Colors.accentWarm, borderRadius: 1 },
   sectionHeaderAccentGreen: { paddingLeft: 10, marginLeft: 4, borderLeftWidth: 3, borderLeftColor: Colors.accent, borderRadius: 1 },
+  sectionAccentBar: { width: 3, height: 16, borderRadius: 1.5, backgroundColor: Colors.accentWarm },
+  sectionAccentBarGreen: { backgroundColor: Colors.accent },
   sectionTitle: { ...T.sectionHeader, fontWeight: FontWeight.bold, flex: 1 },
   sectionCount: { ...T.body, color: Colors.textMuted, marginRight: 4 },
 

@@ -8,10 +8,12 @@ import {
   StyleSheet,
   Alert,
 } from 'react-native';
+import { BlurView } from 'expo-blur';
 import { useStripe } from '@stripe/stripe-react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../services/supabase';
 import { createPaymentIntent, confirmPaymentAndJoin } from '../services/runPayments';
+import { isRateLimited, getResetTime } from '../services/rateLimit';
 
 interface PayToJoinModalProps {
   visible: boolean;
@@ -99,7 +101,7 @@ export function PayToJoinModal({
 
   return (
     <Modal visible={visible} transparent animationType="slide">
-      <View style={styles.overlay}>
+      <BlurView style={styles.overlay} intensity={40} tint="dark">
         <View style={styles.sheet}>
           <View style={styles.header}>
             <Text style={styles.title}>Payment Required</Text>
@@ -135,7 +137,7 @@ export function PayToJoinModal({
             <Text style={styles.cancelText}>Cancel</Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </BlurView>
     </Modal>
   );
 }
@@ -143,7 +145,6 @@ export function PayToJoinModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'flex-end',
   },
   sheet: {

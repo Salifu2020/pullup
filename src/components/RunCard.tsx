@@ -8,6 +8,8 @@ import { supabase } from '../services/supabase';
 import { shareRun } from '../utils/shareRun';
 import { getTagsByNames, DEFAULT_TAG_SUGGESTIONS } from '../services/runTags';
 import { FillProbabilityBadge } from './FillProbabilityBadge';
+import { Colors, T, Spacing } from '../styles/typography';
+import { FillBar } from './FillBar';
 
 interface RunCardProps {
   run: Run;
@@ -169,9 +171,12 @@ export default function RunCard({ run, onJoin }: RunCardProps) {
         </ScrollView>
       )}
 
-      <Text style={styles.players}>
-        {`${playerCount}/${run.max_players} players`}
-      </Text>
+      <FillBar
+        current={playerCount}
+        max={run.max_players}
+        showLabel
+        style={styles.fillBarContainer}
+      />
       {user && !isJoined && !isFull && (
         <TouchableOpacity
           style={styles.button}
@@ -195,64 +200,68 @@ export default function RunCard({ run, onJoin }: RunCardProps) {
 
 const styles = StyleSheet.create({
   container: {
-    width: 250,
-    padding: 12,
-    backgroundColor: '#fff',
+    padding: Spacing.card,
+    backgroundColor: Colors.bgCard,
+    borderRadius: Spacing.cardRadius,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.accent,
+    overflow: 'hidden',
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 4,
   },
   facilityName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 4,
-    color: '#000',
+    ...T.cardTitle,
+    flex: 1,
+    marginRight: 8,
   },
   shareButton: {
     width: 28,
     height: 28,
     borderRadius: 8,
-    backgroundColor: '#eef4ff',
+    backgroundColor: Colors.accentSubtle,
+    borderWidth: 1,
+    borderColor: Colors.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   time: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 4,
+    ...T.bodySmall,
+    marginBottom: 2,
   },
   format: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 4,
+    ...T.caption,
+    marginBottom: 6,
   },
   feeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(52,199,89,0.15)',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    backgroundColor: Colors.accentSubtle,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
     borderRadius: 10,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: 'rgba(52,199,89,0.3)',
+    borderColor: Colors.accentBorder,
   },
   feeLabel: {
-    fontSize: 13,
-    color: '#333',
-    fontWeight: '600',
+    ...T.bodySmall,
+    color: Colors.textSecondary,
   },
   feeAmount: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#34C759',
+    color: Colors.accent,
     marginLeft: 'auto',
   },
   tagsScrollView: {
-    marginBottom: 4,
+    marginBottom: 6,
     maxHeight: 24,
   },
   tagsContainer: {
@@ -274,36 +283,31 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   moreTagsText: {
-    fontSize: 10,
-    color: '#666',
+    ...T.micro,
+    color: Colors.textMuted,
     marginLeft: 2,
   },
-  players: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 8,
+  fillBarContainer: {
+    marginTop: 4,
+    marginBottom: 10,
   },
   button: {
-    backgroundColor: '#34C759',
-    borderRadius: 6,
-    padding: 10,
+    backgroundColor: Colors.accent,
+    borderRadius: 8,
+    paddingVertical: 10,
     alignItems: 'center',
   },
   buttonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
+    ...T.button,
   },
   joined: {
-    color: '#34C759',
-    fontSize: 14,
-    fontWeight: '600',
+    ...T.bodySmall,
+    color: Colors.accent,
     textAlign: 'center',
   },
   full: {
-    color: '#FF3B30',
-    fontSize: 14,
-    fontWeight: '600',
+    ...T.bodySmall,
+    color: Colors.error,
     textAlign: 'center',
   },
 });

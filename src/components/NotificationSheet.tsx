@@ -11,6 +11,7 @@ import {
   TouchableWithoutFeedback,
   Platform,
 } from 'react-native';
+import { BlurView } from 'expo-blur';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useNotificationCenter } from '../contexts/NotificationCenterContext';
@@ -184,6 +185,7 @@ export function NotificationSheet() {
 
       {/* Sheet */}
       <Animated.View style={[styles.sheet, { transform: [{ translateY: slideAnim }] }]}>
+        <BlurView intensity={90} tint="dark" style={StyleSheet.absoluteFill} />
         {/* Handle */}
         <View style={styles.handleContainer}>
           <View style={styles.handle} />
@@ -257,7 +259,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: SHEET_HEIGHT,
-    backgroundColor: '#0f2518',
+    backgroundColor: 'transparent',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     overflow: 'hidden',

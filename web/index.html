@@ -151,6 +151,7 @@
   </script>
 </head>
 <body>
+  <a href="#download" class="skip-link">Skip to main content</a>
   <div class="page">
     <header class="header" id="header">
       <nav class="nav">
@@ -168,33 +169,73 @@
     </header>
 
     <main class="hero" id="download">
-      <h1 class="headline">Find & join pickup games near you</h1>
-      <p class="subheadline">
-        Soccer, basketball, volleyball and more. Discover local runs, pay to join, and get in the game.
-      </p>
-      <div class="cta-row">
-        <a href="https://apps.apple.com/app/pullup" class="store-badge" aria-label="Download on the App Store" target="_blank" rel="noopener noreferrer">
-          <img
-            src="badges/app-store-badge.svg"
-            alt="Download on the App Store"
-            class="store-badge-img"
-            width="165"
-            height="55"
-            decoding="async"
-          />
-        </a>
-        <a href="https://play.google.com/store/apps/details?id=com.pullup.app" class="store-badge" aria-label="Get it on Google Play" target="_blank" rel="noopener noreferrer">
-          <img
-            src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png"
-            alt="Get it on Google Play"
-            class="store-badge-img"
-            width="185"
-            height="55"
-            decoding="async"
-          />
-        </a>
+      <div class="hero-inner">
+        <div class="hero-content">
+          <h1 class="headline">Find & join pickup games near you</h1>
+          <p class="subheadline">
+            Soccer, basketball, volleyball and more. Discover local runs, pay to join, and get in the game.
+          </p>
+          <div class="cta-row">
+            <a href="https://apps.apple.com/app/pullup" id="store-apple" class="store-badge" aria-label="Download on the App Store" target="_blank" rel="noopener noreferrer">
+              <img
+                src="badges/app-store-badge.svg"
+                alt="Download on the App Store"
+                class="store-badge-img"
+                width="165"
+                height="55"
+                decoding="async"
+              />
+            </a>
+            <a href="https://play.google.com/store/apps/details?id=com.pullup.app" id="store-google" class="store-badge" aria-label="Get it on Google Play" target="_blank" rel="noopener noreferrer">
+              <img
+                src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png"
+                alt="Get it on Google Play"
+                class="store-badge-img"
+                width="185"
+                height="55"
+                decoding="async"
+              />
+            </a>
+          </div>
+          <p class="coming-soon">Download free on the App Store & Google Play</p>
+          <p class="hero-social-proof">Find courts and fields near you — join your next game.</p>
+          <div class="hero-qr" aria-hidden="true">
+            <img src="https://api.qrserver.com/v1/create-qr-code/?data=https%3A%2F%2Fpullup.app&amp;size=120x120&amp;bgcolor=0a1a10&amp;color=34C759" width="120" height="120" alt="" decoding="async" />
+            <span class="hero-qr-label">Scan to download</span>
+          </div>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="hero-illustration">
+            <div class="hero-bg-photo" aria-hidden="true"></div>
+            <svg class="hero-bg-shapes" viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="80" cy="120" r="80" fill="rgba(52,199,89,0.06)"/>
+              <circle cx="320" cy="280" r="100" fill="rgba(27,122,66,0.08)"/>
+              <circle cx="200" cy="80" r="50" fill="rgba(52,199,89,0.04)"/>
+              <path d="M50 200 Q100 150 150 200 T250 200 T350 200" stroke="rgba(52,199,89,0.12)" stroke-width="1" fill="none"/>
+            </svg>
+          </div>
+          <div class="hero-phone-wrap" id="hero-phone">
+            <div class="hero-phone">
+              <div class="hero-phone-notch"></div>
+              <div class="hero-phone-screen">
+                <div class="hero-app-preview">
+                  <div class="hero-app-header">
+                    <span class="hero-app-title">PullUp</span>
+                  </div>
+                  <div class="hero-app-cards">
+                    <div class="hero-app-card hero-app-card-1 hero-app-card-photo" style="--hero-img:url('https://images.unsplash.com/photo-1546519638-68e109498ffc?w=320&q=80')"></div>
+                    <div class="hero-app-card hero-app-card-2 hero-app-card-photo" style="--hero-img:url('https://images.unsplash.com/photo-1579952363873-27f3bade9f55?w=320&q=80')"></div>
+                    <div class="hero-app-card hero-app-card-3 hero-app-card-photo" style="--hero-img:url('https://images.unsplash.com/photo-1612872086440-88ac0e287c2c?w=320&q=80')"></div>
+                  </div>
+                  <div class="hero-app-map">
+                    <svg viewBox="0 0 100 60" fill="none"><path d="M10 30 Q30 15 50 30 T90 30" stroke="rgba(52,199,89,0.4)" stroke-width="2" fill="none"/><circle cx="50" cy="30" r="4" fill="#34C759"/></svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-      <p class="coming-soon">Coming soon to the App Store & Google Play</p>
     </main>
 
     <section class="features" id="features">
@@ -301,5 +342,28 @@
       <p class="footer-copy">© PullUp. Find your next game.</p>
     </footer>
   </div>
+  <script>
+    (function() {
+      var ua = navigator.userAgent || '';
+      var apple = document.getElementById('store-apple');
+      var google = document.getElementById('store-google');
+      if (apple && google) {
+        if (/iPhone|iPad|iPod/i.test(ua)) apple.classList.add('store-badge-primary');
+        else if (/Android/i.test(ua)) google.classList.add('store-badge-primary');
+        else apple.classList.add('store-badge-primary');
+      }
+    })();
+    (function() {
+      var phone = document.getElementById('hero-phone');
+      if (!phone) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      function onScroll() {
+        var y = window.scrollY || window.pageYOffset;
+        var rate = Math.min(y * 0.15, 24);
+        phone.style.transform = 'translateY(' + rate + 'px)';
+      }
+      window.addEventListener('scroll', onScroll, { passive: true });
+    })();
+  </script>
 </body>
 </html>

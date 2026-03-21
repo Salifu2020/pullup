@@ -10,6 +10,10 @@ import { NotificationSheet } from '../src/components/NotificationSheet';
 import { initErrorTracking } from '../src/services/errorTracking';
 import { startProximityMonitoring } from '../src/services/geofenceCheckIn';
 import { startAnalytics, identifyUser, Analytics } from '../src/services/analytics';
+import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
+
+SplashScreen.preventAutoHideAsync();
 
 /**
  * Global auth guard that redirects unauthenticated users away from protected routes.
@@ -63,11 +67,26 @@ function AnalyticsTracker() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    PlusJakartaSans_400Regular: require('../assets/fonts/PlusJakartaSans_400Regular.ttf'),
+    PlusJakartaSans_600SemiBold: require('../assets/fonts/PlusJakartaSans_600SemiBold.ttf'),
+    PlusJakartaSans_700Bold: require('../assets/fonts/PlusJakartaSans_700Bold.ttf'),
+    PlusJakartaSans_800ExtraBold: require('../assets/fonts/PlusJakartaSans_800ExtraBold.ttf'),
+  });
+
   useEffect(() => {
     initErrorTracking();
     startAnalytics();
     Analytics.appOpened();
   }, []);
+
+  useEffect(() => {
+    if (fontsLoaded) {
+      SplashScreen.hideAsync();
+    }
+  }, [fontsLoaded]);
+
+  if (!fontsLoaded) return null;
 
   const publishableKey = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? 'pk_test_placeholder';
 
