@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 import { Colors, FontSize, FontWeight } from '../styles/typography';
 
 interface HeaderAction {
@@ -64,7 +65,7 @@ export function ScreenHeader({
   const rightWidth = rightElement ? undefined : Math.max(40, actionCount * 48);
 
   return (
-    <View style={styles.header}>
+    <BlurView intensity={80} tint="dark" style={styles.header}>
       {/* Left: back button or spacer */}
       {hideBack ? (
         <View style={styles.pill} />
@@ -124,7 +125,7 @@ export function ScreenHeader({
       ) : (
         <View style={{ width: 40 }} />
       )}
-    </View>
+    </BlurView>
   );
 }
 
@@ -136,8 +137,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: Platform.OS === 'ios' ? 56 : 44,
     paddingBottom: 14,
+    backgroundColor: 'rgba(10,26,16,0.65)',
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: 'rgba(255,255,255,0.08)',
   },
 
   // Pill-shaped circle button (back / close / action)

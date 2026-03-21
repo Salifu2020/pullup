@@ -43,16 +43,16 @@ const styles = StyleSheet.create({
   base: {
     backgroundColor: Colors.bgCardDark,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: 'rgba(255,255,255,0.12)',
   },
   elevated: {
-    backgroundColor: Colors.bgCardDarkElevated,
-    borderColor: 'rgba(255,255,255,0.08)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.18)',
+    shadowColor: Colors.accent,
+    shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowRadius: 16,
+    elevation: 8,
   },
   rounded: {
     borderRadius: Spacing.cardRadius,

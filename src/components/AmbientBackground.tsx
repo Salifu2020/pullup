@@ -71,9 +71,9 @@ export function AmbientBackground() {
       <View style={[StyleSheet.absoluteFill, { backgroundColor: '#051009' }]} />
       
       {/* Animated Blobs */}
-      <Blob color={Colors.accent} initialX={-W * 0.3} initialY={-H * 0.1} duration={14000} />
-      <Blob color={Colors.accentWarm || '#FF9500'} initialX={W * 0.4} initialY={H * 0.2} duration={18000} invert />
-      <Blob color="#00C7BE" initialX={-W * 0.2} initialY={H * 0.6} duration={16000} />
+      <Blob color="rgba(52,199,89,0.85)" initialX={-W * 0.3} initialY={-H * 0.1} duration={14000} />
+      <Blob color="rgba(175,82,222,0.65)" initialX={W * 0.4} initialY={H * 0.2} duration={18000} invert />
+      <Blob color="rgba(0,199,190,0.75)" initialX={-W * 0.2} initialY={H * 0.6} duration={16000} />
 
       {/* Extreme blur layer to turn blobs into a mesh gradient */}
       <BlurView intensity={100} tint="dark" style={StyleSheet.absoluteFill} />
