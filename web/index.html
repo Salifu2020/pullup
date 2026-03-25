@@ -162,6 +162,7 @@
         <div class="nav-links">
           <a href="#features" class="nav-link">Features</a>
           <a href="#how-it-works" class="nav-link">How it works</a>
+          <a href="#testimonials" class="nav-link">Reviews</a>
           <a href="#faq" class="nav-link">FAQ</a>
           <a href="#download" class="nav-cta btn-download">Download</a>
         </div>
@@ -201,11 +202,11 @@
         <div class="hero-visual" aria-hidden="true">
           <div class="hero-illustration">
             <div class="hero-bg-photo" aria-hidden="true"></div>
-            <svg class="hero-bg-shapes" viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <circle cx="80" cy="120" r="80" fill="rgba(52,199,89,0.06)"/>
-              <circle cx="320" cy="280" r="100" fill="rgba(27,122,66,0.08)"/>
-              <circle cx="200" cy="80" r="50" fill="rgba(52,199,89,0.04)"/>
-              <path d="M50 200 Q100 150 150 200 T250 200 T350 200" stroke="rgba(52,199,89,0.12)" stroke-width="1" fill="none"/>
+            <svg class="hero-bg-shapes" viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <circle class="hero-blob hero-blob--1" cx="80" cy="120" r="80" fill="rgba(52,199,89,0.06)"/>
+              <circle class="hero-blob hero-blob--2" cx="320" cy="280" r="100" fill="rgba(27,122,66,0.08)"/>
+              <circle class="hero-blob hero-blob--3" cx="200" cy="80" r="50" fill="rgba(52,199,89,0.04)"/>
+              <path class="hero-blob-path" d="M50 200 Q100 150 150 200 T250 200 T350 200" stroke="rgba(52,199,89,0.12)" stroke-width="1" fill="none"/>
             </svg>
           </div>
           <div class="hero-phone-wrap" id="hero-phone">
@@ -225,7 +226,31 @@
       </div>
     </main>
 
-    <section class="features" id="features">
+    <section class="sports-marquee-wrap reveal" aria-label="Sports available on PullUp">
+      <div class="sports-marquee" aria-hidden="true">
+        <!-- Two identical halves for seamless infinite scroll -->
+        <div class="sports-marquee-track">
+          <span class="marquee-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>Basketball</span>
+          <span class="marquee-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 12 7.5 9l-3 4"/><path d="M12 12v5.5l5 2.5"/><path d="M12 12l4-3 3 4"/></svg>Soccer</span>
+          <span class="marquee-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22A10 10 0 1 0 12 2v20Z"/><path d="M12 12H2"/><path d="M12 12h10"/><path d="m2.5 17 9.5-5"/><path d="m2.5 7 9.5 5"/><path d="m21.5 17-9.5-5"/><path d="m21.5 7-9.5 5"/></svg>Volleyball</span>
+          <span class="marquee-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2v20"/><path d="M2 12h20"/></svg>Tennis</span>
+          <span class="marquee-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 8 11.5 11.5c1.4 1.4 3.6 1.4 5 0 1.4-1.4 1.4-3.6 0-5L11 3"/><path d="M8 6 5 9"/><path d="M11 3 8 6"/><path d="M13 15 2 15"/><path d="m6 8-4-4"/><path d="M22 6c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>Pickleball</span>
+          <span class="marquee-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8"/><path d="M10 20h4"/><path d="M12 4v2"/><circle cx="12" cy="9" r="2"/></svg>Flag Football</span>
+          <span class="marquee-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4"/><path d="M12 18v4"/><path d="m4.93 4.93 2.83 2.83"/><path d="m16.24 16.24 2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="m4.93 19.07 2.83-2.83"/><path d="m16.24 7.76 2.83-2.83"/></svg>Badminton</span>
+        </div>
+        <div class="sports-marquee-track" aria-hidden="true">
+          <span class="marquee-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>Basketball</span>
+          <span class="marquee-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 12 7.5 9l-3 4"/><path d="M12 12v5.5l5 2.5"/><path d="M12 12l4-3 3 4"/></svg>Soccer</span>
+          <span class="marquee-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22A10 10 0 1 0 12 2v20Z"/><path d="M12 12H2"/><path d="M12 12h10"/><path d="m2.5 17 9.5-5"/><path d="m2.5 7 9.5 5"/><path d="m21.5 17-9.5-5"/><path d="m21.5 7-9.5 5"/></svg>Volleyball</span>
+          <span class="marquee-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2v20"/><path d="M2 12h20"/></svg>Tennis</span>
+          <span class="marquee-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 8 11.5 11.5c1.4 1.4 3.6 1.4 5 0 1.4-1.4 1.4-3.6 0-5L11 3"/><path d="M8 6 5 9"/><path d="M11 3 8 6"/><path d="M13 15 2 15"/><path d="m6 8-4-4"/><path d="M22 6c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>Pickleball</span>
+          <span class="marquee-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8"/><path d="M10 20h4"/><path d="M12 4v2"/><circle cx="12" cy="9" r="2"/></svg>Flag Football</span>
+          <span class="marquee-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4"/><path d="M12 18v4"/><path d="m4.93 4.93 2.83 2.83"/><path d="m16.24 16.24 2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="m4.93 19.07 2.83-2.83"/><path d="m16.24 7.76 2.83-2.83"/></svg>Badminton</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="features reveal" id="features">
       <div class="feature">
         <span class="feature-icon" aria-hidden="true">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -259,7 +284,7 @@
       </div>
     </section>
 
-    <section class="how-it-works" id="how-it-works">
+    <section class="how-it-works reveal" id="how-it-works">
       <h2 class="section-title">How it works</h2>
       <p class="section-subtitle">Get from couch to court in three simple steps</p>
       <div class="steps">
@@ -287,24 +312,51 @@
       </div>
     </section>
 
-    <section class="faq" id="faq">
+    <section class="testimonials reveal" id="testimonials" aria-labelledby="testimonials-heading">
+      <h2 class="section-title" id="testimonials-heading">Loved by players</h2>
+      <p class="section-subtitle">Real runs, real courts — join the community</p>
+      <div class="testimonial-grid">
+        <blockquote class="testimonial-card glass-card">
+          <p class="testimonial-quote">“Found a game in under five minutes. Already met my regular squad.”</p>
+          <footer class="testimonial-meta"><span class="testimonial-name">Alex M.</span><span class="testimonial-role">Miami</span></footer>
+        </blockquote>
+        <blockquote class="testimonial-card glass-card">
+          <p class="testimonial-quote">“The map + pay-to-join flow is smooth. No more group chat chaos.”</p>
+          <footer class="testimonial-meta"><span class="testimonial-name">Jordan K.</span><span class="testimonial-role">Austin</span></footer>
+        </blockquote>
+        <blockquote class="testimonial-card glass-card">
+          <p class="testimonial-quote">“Finally a way to see who’s actually showing up before I drive across town.”</p>
+          <footer class="testimonial-meta"><span class="testimonial-name">Sam R.</span><span class="testimonial-role">Denver</span></footer>
+        </blockquote>
+      </div>
+    </section>
+
+    <section class="faq reveal" id="faq">
       <h2 class="section-title">Frequently asked questions</h2>
       <div class="faq-list">
         <details class="faq-item">
           <summary class="faq-question">Is PullUp free?</summary>
-          <p class="faq-answer">The app is free to download. Some runs charge a small entry fee (set by the organizer) to cover facility costs. You only pay when you join a paid run.</p>
+          <div class="faq-answer-wrap">
+            <p class="faq-answer">The app is free to download. Some runs charge a small entry fee (set by the organizer) to cover facility costs. You only pay when you join a paid run.</p>
+          </div>
         </details>
         <details class="faq-item">
           <summary class="faq-question">Which cities is PullUp available in?</summary>
-          <p class="faq-answer">PullUp is growing city by city. We’re starting in select markets and expanding. Download the app to see runs near you—or create your own and help build your local community.</p>
+          <div class="faq-answer-wrap">
+            <p class="faq-answer">PullUp is growing city by city. We’re starting in select markets and expanding. Download the app to see runs near you—or create your own and help build your local community.</p>
+          </div>
         </details>
         <details class="faq-item">
           <summary class="faq-question">How do paid runs work?</summary>
-          <p class="faq-answer">Organizers set the entry fee for each run to cover court or field costs. You pay when you join, and the fee goes to the facility or organizer. Runs can also be free—it’s up to the host.</p>
+          <div class="faq-answer-wrap">
+            <p class="faq-answer">Organizers set the entry fee for each run to cover court or field costs. You pay when you join, and the fee goes to the facility or organizer. Runs can also be free—it’s up to the host.</p>
+          </div>
         </details>
         <details class="faq-item">
           <summary class="faq-question">Can I create my own runs?</summary>
-          <p class="faq-answer">Yes. PullUp lets anyone create runs at any facility. Pick a time, set the format and fee (or make it free), and invite players. You’re in control.</p>
+          <div class="faq-answer-wrap">
+            <p class="faq-answer">Yes. PullUp lets anyone create runs at any facility. Pick a time, set the format and fee (or make it free), and invite players. You’re in control.</p>
+          </div>
         </details>
       </div>
     </section>
@@ -342,14 +394,88 @@
     })();
     (function() {
       var phone = document.getElementById('hero-phone');
-      if (!phone) return;
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      function onScroll() {
-        var y = window.scrollY || window.pageYOffset;
-        var rate = Math.min(y * 0.15, 24);
-        phone.style.transform = 'translateY(' + rate + 'px)';
+      var prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      
+      if (prefersReducedMotion.matches) {
+        document.documentElement.setAttribute('data-reduced-motion', 'true');
       }
-      window.addEventListener('scroll', onScroll, { passive: true });
+      
+      if (phone && !prefersReducedMotion.matches) {
+        function onScroll() {
+          var y = window.scrollY || window.pageYOffset;
+          var rate = Math.min(y * 0.15, 24);
+          phone.style.transform = 'translateY(' + rate + 'px)';
+        }
+        window.addEventListener('scroll', onScroll, { passive: true });
+      }
+
+      const observerOptions = {
+        root: null,
+        rootMargin: '0px',
+        threshold: 0.15
+      };
+
+      const observer = new IntersectionObserver((entries, observer) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('active');
+            observer.unobserve(entry.target);
+          }
+        });
+      }, observerOptions);
+
+      document.querySelectorAll('.reveal').forEach((el) => {
+        if (prefersReducedMotion.matches) {
+          el.classList.add('active'); // skip animation if reduced motion
+        } else {
+          observer.observe(el);
+        }
+      });
+
+      /* Smooth FAQ accordion: open animates height; close uses beforetoggle when supported */
+      document.querySelectorAll('.faq-item').forEach(function (details) {
+        var wrap = details.querySelector('.faq-answer-wrap');
+        if (!wrap) return;
+        wrap.style.overflow = 'hidden';
+        if (!details.open) wrap.style.height = '0px';
+
+        function onResize() {
+          if (details.open) wrap.style.height = wrap.scrollHeight + 'px';
+        }
+        window.addEventListener('resize', onResize);
+
+        details.addEventListener('toggle', function () {
+          if (details.open) {
+            wrap.style.height = '0px';
+            requestAnimationFrame(function () {
+              wrap.style.height = wrap.scrollHeight + 'px';
+            });
+          } else {
+            wrap.style.height = '';
+          }
+        });
+
+        if ('onbeforetoggle' in document.createElement('details')) {
+          details.addEventListener('beforetoggle', function (e) {
+            if (e.newState === 'open') return;
+            e.preventDefault();
+            wrap.style.height = wrap.scrollHeight + 'px';
+            requestAnimationFrame(function () {
+              wrap.style.height = '0px';
+            });
+            wrap.addEventListener(
+              'transitionend',
+              function te(ev) {
+                if (ev.propertyName !== 'height') return;
+                wrap.removeEventListener('transitionend', te);
+                details.open = false;
+                wrap.style.height = '';
+              },
+              { once: true }
+            );
+          });
+        }
+      });
     })();
   </script>
 </body>
