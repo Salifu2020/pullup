@@ -391,7 +391,38 @@ function HomeScreenContent() {
         </View>
 
         {/* ── Filters Row ──────────────────────────────── */}
-        <View style={styles.controlsRow}>
+        {/* ── Search & Sort Row ──────────────────────────────── */}
+        <View style={styles.searchAndSortRow}>
+          <View style={styles.searchInputContainer}>
+            <Ionicons name="search" size={16} color="rgba(255,255,255,0.5)" style={styles.searchIcon} />
+            <TextInput 
+              placeholder="Search..." 
+              placeholderTextColor="rgba(255,255,255,0.4)" 
+              value={query} 
+              onChangeText={setQuery} 
+              style={styles.search} 
+            />
+            {query.length > 0 && (
+              <TouchableOpacity onPress={() => setQuery('')} style={styles.clearBtn}>
+                <Ionicons name="close-circle" size={16} color="rgba(255,255,255,0.5)" />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {location && (
+            <View style={styles.sortContainer}>
+              <TouchableOpacity style={[styles.sortBtn, sortBy === 'distance' && styles.sortBtnActive]} onPress={() => { mediumHaptic(); setSortBy('distance'); }}>
+                <Ionicons name="locate" size={16} color={sortBy === 'distance' ? '#fff' : 'rgba(255,255,255,0.6)'} />
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.sortBtn, sortBy === 'name' && styles.sortBtnActive]} onPress={() => { mediumHaptic(); setSortBy('name'); }}>
+                <Ionicons name="text" size={16} color={sortBy === 'name' ? '#fff' : 'rgba(255,255,255,0.6)'} />
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+
+        {/* ── Filter Chips Row ──────────────────────────────── */}
+        <View style={styles.filterChipsRow}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -417,27 +448,6 @@ function HomeScreenContent() {
               );
             })}
           </ScrollView>
-
-          <View style={styles.searchInputContainer}>
-            <Ionicons name="search" size={14} color="rgba(255,255,255,0.5)" style={styles.searchIcon} />
-            <TextInput placeholder="Search..." placeholderTextColor="rgba(255,255,255,0.6)" value={query} onChangeText={setQuery} style={styles.search} />
-            {query.length > 0 && (
-              <TouchableOpacity onPress={() => setQuery('')} style={styles.clearBtn}>
-                <Ionicons name="close-circle" size={14} color="rgba(255,255,255,0.5)" />
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {location && (
-            <View style={styles.sortContainer}>
-              <TouchableOpacity style={[styles.sortBtn, sortBy === 'distance' && styles.sortBtnActive]} onPress={() => { mediumHaptic(); setSortBy('distance'); }}>
-                <Ionicons name="locate" size={14} color={sortBy === 'distance' ? '#fff' : 'rgba(255,255,255,0.6)'} />
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.sortBtn, sortBy === 'name' && styles.sortBtnActive]} onPress={() => { mediumHaptic(); setSortBy('name'); }}>
-                <Ionicons name="text" size={14} color={sortBy === 'name' ? '#fff' : 'rgba(255,255,255,0.6)'} />
-              </TouchableOpacity>
-            </View>
-          )}
         </View>
 
         {hasActiveFilters && (
@@ -572,25 +582,27 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', marginRight: 4,
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3.84, elevation: 5,
   },
-  // ── Filters ────
-  controlsRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 8, gap: 8 },
-  sportFiltersScrollView: { flexShrink: 1 },
+  // ── Filters & Search ────
+  searchAndSortRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 14, gap: 10 },
+  searchInputContainer: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)', borderRadius: 16, paddingHorizontal: 12, height: 44 },
+  searchIcon: { marginRight: 8 },
+  search: { flex: 1, color: '#fff', paddingVertical: 0, fontSize: FontSize.body },
+  clearBtn: { marginLeft: 8, padding: 6 },
+  sortContainer: { flexDirection: 'row', gap: 8, flexShrink: 0 },
+  sortBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
+  sortBtnActive: { backgroundColor: '#34C759', borderColor: '#34C759', shadowColor: '#34C759', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
+  
+  filterChipsRow: { paddingHorizontal: 4, paddingBottom: 12, marginTop: -2 },
+  sportFiltersScrollView: { flexGrow: 0 },
   sportFiltersContainer: { flexDirection: 'row', gap: 8, paddingRight: 8 },
-  sportChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
-  sportChipSelected: { backgroundColor: '#34C759', borderColor: '#34C759' },
+  sportChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
+  sportChipSelected: { backgroundColor: '#34C759', borderColor: '#34C759', shadowColor: '#34C759', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
   sportChipText: { ...T.bodySmall, color: 'rgba(255,255,255,0.8)' },
   sportChipTextSelected: { color: Colors.textPrimary, fontWeight: FontWeight.bold },
-  openNowChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, backgroundColor: 'rgba(52,199,89,0.15)', borderWidth: 1, borderColor: '#34C759' },
-  openNowChipSelected: { backgroundColor: '#34C759', borderColor: '#34C759' },
-  openNowChipText: { color: Colors.accent, fontSize: FontSize.bodySmall, fontWeight: FontWeight.semiBold },
+  openNowChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: 'rgba(52,199,89,0.12)', borderWidth: 1, borderColor: 'rgba(52,199,89,0.4)' },
+  openNowChipSelected: { backgroundColor: '#34C759', borderColor: '#34C759', shadowColor: '#34C759', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
+  openNowChipText: { color: '#34C759', fontSize: FontSize.bodySmall, fontWeight: FontWeight.semiBold },
   openNowChipTextSelected: { color: Colors.textPrimary, fontWeight: FontWeight.bold },
-  searchInputContainer: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 10, paddingHorizontal: 8, height: 34, minWidth: 100, maxWidth: 180 },
-  searchIcon: { marginRight: 6 },
-  search: { flex: 1, color: '#fff', paddingVertical: 0, fontSize: 13 },
-  clearBtn: { marginLeft: 8, padding: 4 },
-  sortContainer: { flexDirection: 'row', gap: 6, flexShrink: 0 },
-  sortBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
-  sortBtnActive: { backgroundColor: '#34C759', borderColor: '#34C759' },
   clearFiltersButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 16 },
   clearFiltersButtonText: { color: Colors.accent, fontSize: FontSize.bodySmall, fontWeight: FontWeight.semiBold },
 

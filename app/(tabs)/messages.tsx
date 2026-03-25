@@ -181,7 +181,7 @@ function SwipeableRow({
 
       {/* Foreground card */}
       <Animated.View
-        style={{ transform: [{ translateX }] }}
+        style={{ transform: [{ translateX }], backgroundColor: '#0a1a10', borderRadius: 20 }}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
@@ -697,22 +697,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 40,
+    borderRadius: 24,
+    paddingHorizontal: 16,
+    height: 48,
     gap: 8,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.06)',
   },
   searchBarFocused: {
-    borderColor: 'rgba(52,199,89,0.3)',
+    borderColor: 'rgba(52,199,89,0.4)',
     backgroundColor: 'rgba(255,255,255,0.08)',
   },
   searchInput: {
     flex: 1,
     color: Colors.textPrimary,
-    fontSize: FontSize.cardTitle,
-    fontWeight: FontWeight.medium,
+    ...T.body,
   },
 
   // Section labels
@@ -734,8 +733,8 @@ const styles = StyleSheet.create({
 
   // List
   listContent: {
-    paddingHorizontal: 12,
-    paddingTop: 4,
+    paddingHorizontal: 0,
+    paddingTop: 8,
     paddingBottom: 24,
   },
   emptyContainer: {
@@ -746,9 +745,11 @@ const styles = StyleSheet.create({
 
   // Swipeable
   swipeContainer: {
-    marginBottom: 6,
-    borderRadius: 16,
+    marginBottom: 10,
+    marginHorizontal: 16,
+    borderRadius: 20,
     overflow: 'hidden',
+    backgroundColor: '#0a1a10',
   },
   swipeActionsRow: {
     position: 'absolute',
@@ -761,7 +762,7 @@ const styles = StyleSheet.create({
   },
   swipePinAction: {
     flex: 1,
-    backgroundColor: '#1B7A42',
+    backgroundColor: 'rgba(52,199,89,0.8)',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
@@ -781,18 +782,20 @@ const styles = StyleSheet.create({
   conversationCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
-    paddingLeft: 12,
-    backgroundColor: '#0a1a10',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.04)',
-    gap: 12,
+    padding: 16,
+    backgroundColor: 'rgba(255,255,255,0.03)',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.05)',
+    gap: 14,
   },
   conversationCardUnread: {
-    backgroundColor: 'rgba(52,199,89,0.04)',
+    backgroundColor: 'rgba(52,199,89,0.08)',
+    borderColor: 'rgba(52,199,89,0.15)',
   },
   conversationCardPinned: {
-    backgroundColor: 'rgba(27,122,66,0.06)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderColor: 'rgba(255,255,255,0.1)',
   },
 
   // Avatar
@@ -827,7 +830,11 @@ const styles = StyleSheet.create({
     borderRadius: 7,
     backgroundColor: '#34C759',
     borderWidth: 2.5,
-    borderColor: '#0a1a10',
+    borderColor: Colors.bg,
+    shadowColor: '#34C759',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 4,
   },
 
   // Conversation Info

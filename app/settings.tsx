@@ -16,6 +16,7 @@ import { useAuth } from '../src/contexts/AuthContext';
 import { supabase } from '../src/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenHeader } from '../src/components/ScreenHeader';
+import { T, Colors, FontSize, FontWeight, Spacing } from '../src/styles/typography';
 import { mediumHaptic, successHaptic } from '../src/utils/haptics';
 import { SkillLevel } from '../src/types';
 import { updateSkillLevel, getSkillLevelLabel, getSkillLevelColor, getSkillLevelIcon } from '../src/services/skillLevel';
@@ -219,7 +220,6 @@ export default function SettingsScreen() {
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
         {/* ── Account ─────────────────────────────── */}
         <View style={styles.sectionHeaderRow}>
-          <Ionicons name="person-circle-outline" size={20} color="#34C759" />
           <Text style={styles.sectionTitle}>Account</Text>
         </View>
         <View style={styles.sectionCard}>
@@ -227,26 +227,29 @@ export default function SettingsScreen() {
             <Text style={styles.infoLabel}>Email</Text>
             <Text style={styles.infoValue}>{authUser?.email || '—'}</Text>
           </View>
-          <View style={styles.separator} />
+          <View style={styles.separatorRow}><View style={styles.separator} /></View>
           <TouchableOpacity style={styles.menuRow} onPress={handleChangePassword}>
-            <Ionicons name="key-outline" size={20} color="rgba(255,255,255,0.7)" />
+            <View style={[styles.iconSquare, { backgroundColor: 'rgba(52,199,89,0.15)' }]}>
+              <Ionicons name="key" size={18} color="#34C759" />
+            </View>
             <Text style={styles.menuRowText}>Change Password</Text>
-            <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.3)" />
+            <Ionicons name="chevron-forward" size={18} color={Colors.textFaint} />
           </TouchableOpacity>
         </View>
 
         {/* ── Notifications ──────────────────────── */}
         <View style={styles.sectionHeaderRow}>
-          <Ionicons name="notifications-outline" size={20} color="#FF9500" />
           <Text style={styles.sectionTitle}>Notifications</Text>
         </View>
         <View style={styles.sectionCard}>
           <TouchableOpacity style={styles.menuRow} onPress={() => router.push('/notification-preferences')}>
-            <Ionicons name="options-outline" size={20} color="rgba(255,255,255,0.7)" />
+            <View style={[styles.iconSquare, { backgroundColor: 'rgba(255,149,0,0.15)' }]}>
+              <Ionicons name="notifications" size={18} color="#FF9500" />
+            </View>
             <Text style={styles.menuRowText}>Notification Preferences</Text>
-            <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.3)" />
+            <Ionicons name="chevron-forward" size={18} color={Colors.textFaint} />
           </TouchableOpacity>
-          <View style={styles.separator} />
+          <View style={styles.separatorRow}><View style={styles.separator} /></View>
 
           {/* Run Reminders */}
           <View style={styles.reminderSection}>
@@ -300,7 +303,6 @@ export default function SettingsScreen() {
 
         {/* ── Preferences ────────────────────────── */}
         <View style={styles.sectionHeaderRow}>
-          <Ionicons name="color-palette-outline" size={20} color="#AF52DE" />
           <Text style={styles.sectionTitle}>Preferences</Text>
         </View>
         <View style={styles.sectionCard}>
@@ -338,7 +340,7 @@ export default function SettingsScreen() {
             })}
           </View>
 
-          <View style={styles.separator} />
+          <View style={styles.separatorRow}><View style={styles.separator} /></View>
 
           {/* Positions */}
           {authUser && (
@@ -347,24 +349,25 @@ export default function SettingsScreen() {
             </View>
           )}
 
-          <View style={styles.separator} />
+          <View style={styles.separatorRow}><View style={styles.separator} /></View>
 
           {/* Voice Assistant */}
           {isVoiceAssistantAvailable() && (
             <>
               <TouchableOpacity style={styles.menuRow} onPress={() => router.push('/voice-shortcuts')}>
-                <Ionicons name="mic" size={20} color="#AF52DE" />
+                <View style={[styles.iconSquare, { backgroundColor: 'rgba(175,82,222,0.15)' }]}>
+                  <Ionicons name="mic" size={18} color="#AF52DE" />
+                </View>
                 <Text style={styles.menuRowText}>{getVoiceAssistantName()} Shortcuts</Text>
-                <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.3)" />
+                <Ionicons name="chevron-forward" size={18} color={Colors.textFaint} />
               </TouchableOpacity>
-              <View style={styles.separator} />
+              <View style={styles.separatorRow}><View style={styles.separator} /></View>
             </>
           )}
         </View>
 
         {/* ── Security ───────────────────────────── */}
         <View style={styles.sectionHeaderRow}>
-          <Ionicons name="shield-checkmark-outline" size={20} color="#5ac8fa" />
           <Text style={styles.sectionTitle}>Security</Text>
         </View>
         <View style={styles.sectionCard}>
@@ -373,7 +376,9 @@ export default function SettingsScreen() {
             <>
               <View style={styles.switchRow}>
                 <View style={styles.switchRowLeft}>
-                  <Ionicons name={biometricIcon as any} size={20} color="rgba(255,255,255,0.7)" />
+                  <View style={[styles.iconSquare, { backgroundColor: 'rgba(90,200,250,0.15)' }]}>
+                    <Ionicons name={biometricIcon as any} size={18} color="#5ac8fa" />
+                  </View>
                   <View style={styles.switchRowTextContainer}>
                     <Text style={styles.switchRowLabel}>{biometricLabel} Login</Text>
                     <Text style={styles.switchRowHint}>Sign in quickly with {biometricLabel.toLowerCase()}</Text>
@@ -387,32 +392,37 @@ export default function SettingsScreen() {
                   disabled={togglingBiometric}
                 />
               </View>
-              <View style={styles.separator} />
+              <View style={styles.separatorRow}><View style={styles.separator} /></View>
             </>
           )}
 
           <TouchableOpacity style={styles.menuRow} onPress={() => router.push('/community-guidelines')}>
-            <Ionicons name="document-text-outline" size={20} color="rgba(255,255,255,0.7)" />
+            <View style={[styles.iconSquare, { backgroundColor: 'rgba(255,255,255,0.08)' }]}>
+              <Ionicons name="people" size={18} color={Colors.textPrimary} />
+            </View>
             <Text style={styles.menuRowText}>Community Guidelines</Text>
-            <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.3)" />
+            <Ionicons name="chevron-forward" size={18} color={Colors.textFaint} />
           </TouchableOpacity>
-          <View style={styles.separator} />
+          <View style={styles.separatorRow}><View style={styles.separator} /></View>
           <TouchableOpacity style={styles.menuRow} onPress={() => router.push('/privacy-policy')}>
-            <Ionicons name="lock-closed-outline" size={20} color="rgba(255,255,255,0.7)" />
+            <View style={[styles.iconSquare, { backgroundColor: 'rgba(255,255,255,0.08)' }]}>
+              <Ionicons name="lock-closed" size={18} color={Colors.textPrimary} />
+            </View>
             <Text style={styles.menuRowText}>Privacy Policy</Text>
-            <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.3)" />
+            <Ionicons name="chevron-forward" size={18} color={Colors.textFaint} />
           </TouchableOpacity>
-          <View style={styles.separator} />
+          <View style={styles.separatorRow}><View style={styles.separator} /></View>
           <TouchableOpacity style={styles.menuRow} onPress={() => router.push('/terms-of-service')}>
-            <Ionicons name="document-outline" size={20} color="rgba(255,255,255,0.7)" />
+            <View style={[styles.iconSquare, { backgroundColor: 'rgba(255,255,255,0.08)' }]}>
+              <Ionicons name="document-text" size={18} color={Colors.textPrimary} />
+            </View>
             <Text style={styles.menuRowText}>Terms of Service</Text>
-            <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.3)" />
+            <Ionicons name="chevron-forward" size={18} color={Colors.textFaint} />
           </TouchableOpacity>
         </View>
 
         {/* ── Support & Social ──────────────────── */}
         <View style={styles.sectionHeaderRow}>
-          <Ionicons name="mail-outline" size={20} color="#34C759" />
           <Text style={styles.sectionTitle}>Support & Social</Text>
         </View>
         <View style={styles.sectionCard}>
@@ -423,14 +433,16 @@ export default function SettingsScreen() {
               Linking.openURL(CONTACT.mailto);
             }}
           >
-            <Ionicons name="mail-outline" size={20} color="rgba(255,255,255,0.7)" />
+            <View style={[styles.iconSquare, { backgroundColor: 'rgba(255,255,255,0.08)' }]}>
+              <Ionicons name="mail" size={18} color={Colors.textPrimary} />
+            </View>
             <View style={styles.contactInfo}>
               <Text style={styles.menuRowText}>Contact Us</Text>
               <Text style={styles.contactSubtext}>{CONTACT.email}</Text>
             </View>
-            <Ionicons name="open-outline" size={18} color="rgba(255,255,255,0.3)" />
+            <Ionicons name="open-outline" size={18} color={Colors.textFaint} />
           </TouchableOpacity>
-          <View style={styles.separator} />
+          <View style={styles.separatorRow}><View style={styles.separator} /></View>
           <View style={styles.socialRow}>
             <Text style={styles.socialLabel}>Follow us</Text>
             <View style={styles.socialButtons}>
@@ -456,14 +468,15 @@ export default function SettingsScreen() {
         {isAdmin && (
           <>
             <View style={styles.sectionHeaderRow}>
-              <Ionicons name="shield" size={20} color="#FF9500" />
               <Text style={styles.sectionTitle}>Admin</Text>
             </View>
             <View style={styles.sectionCard}>
               <TouchableOpacity style={styles.menuRow} onPress={() => router.push('/admin/dashboard')}>
-                <Ionicons name="speedometer-outline" size={20} color="#FF9500" />
+                <View style={[styles.iconSquare, { backgroundColor: 'rgba(255,149,0,0.15)' }]}>
+                  <Ionicons name="speedometer" size={18} color="#FF9500" />
+                </View>
                 <Text style={[styles.menuRowText, { color: '#FF9500' }]}>Admin Dashboard</Text>
-                <Ionicons name="chevron-forward" size={18} color="rgba(255,149,0,0.5)" />
+                <Ionicons name="chevron-forward" size={18} color={Colors.textFaint} />
               </TouchableOpacity>
             </View>
           </>
@@ -471,14 +484,15 @@ export default function SettingsScreen() {
 
         {/* ── Danger Zone ────────────────────────── */}
         <View style={styles.sectionHeaderRow}>
-          <Ionicons name="warning-outline" size={20} color="#FF3B30" />
           <Text style={[styles.sectionTitle, { color: '#FF3B30' }]}>Danger Zone</Text>
         </View>
         <View style={styles.sectionCard}>
           <TouchableOpacity style={styles.menuRow} onPress={handleDeleteAccount}>
-            <Ionicons name="trash-outline" size={20} color="#FF3B30" />
+            <View style={[styles.iconSquare, { backgroundColor: 'rgba(255,59,48,0.15)' }]}>
+              <Ionicons name="trash" size={18} color="#FF3B30" />
+            </View>
             <Text style={[styles.menuRowText, { color: '#FF3B30' }]}>Delete Account</Text>
-            <Ionicons name="chevron-forward" size={18} color="rgba(255,59,48,0.4)" />
+            <Ionicons name="chevron-forward" size={18} color={Colors.textFaint} />
           </TouchableOpacity>
         </View>
 
@@ -496,33 +510,33 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0a1a10' },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0a1a10' },
+  container: { flex: 1, backgroundColor: Colors.bg },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.bg },
   content: { flex: 1 },
   contentContainer: { paddingHorizontal: 16, paddingBottom: 40 },
 
   // Section Headers
-  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 24, marginBottom: 10, paddingHorizontal: 4 },
-  sectionTitle: { fontSize: 15, fontWeight: '700', color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: 0.5 },
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 32, marginBottom: 12, paddingHorizontal: 4 },
+  sectionTitle: { ...T.sectionHeaderMuted },
 
   // Section Cards
   sectionCard: {
-    backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 16, overflow: 'hidden',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: Colors.bgCard, borderRadius: 20, overflow: 'hidden',
+    borderWidth: 1, borderColor: Colors.border,
   },
 
   // Info Row (static)
-  infoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14 },
-  infoLabel: { fontSize: 15, color: 'rgba(255,255,255,0.5)', fontWeight: '500' },
-  infoValue: { fontSize: 15, color: '#fff', fontWeight: '600' },
+  infoRow: { flexDirection: 'column', paddingHorizontal: 16, paddingVertical: 16, gap: 4 },
+  infoLabel: { ...T.caption, color: Colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5 },
+  infoValue: { ...T.bodyStrong },
 
   // Menu Row (tappable)
-  menuRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
-  menuRowText: { flex: 1, fontSize: 15, color: '#fff', fontWeight: '500' },
+  menuRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, gap: 14 },
+  menuRowText: { flex: 1, ...T.bodyStrong },
   contactInfo: { flex: 1 },
-  contactSubtext: { fontSize: 13, color: 'rgba(255,255,255,0.5)', marginTop: 2 },
-  socialRow: { paddingHorizontal: 16, paddingVertical: 14 },
-  socialLabel: { fontSize: 13, color: 'rgba(255,255,255,0.5)', marginBottom: 10 },
+  contactSubtext: { ...T.caption, marginTop: 2 },
+  socialRow: { paddingHorizontal: 16, paddingVertical: 16 },
+  socialLabel: { ...T.body, color: Colors.textSecondary, marginBottom: 12 },
   socialButtons: { flexDirection: 'row', gap: 12 },
   socialButton: {
     width: 44,
@@ -533,51 +547,54 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
+  iconSquare: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+
   // Switch Row
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12 },
-  switchRowLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  switchRowLeft: { flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1 },
   switchRowTextContainer: { flex: 1 },
-  switchRowLabel: { fontSize: 15, color: '#fff', fontWeight: '500' },
-  switchRowHint: { fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 2 },
+  switchRowLabel: { ...T.bodyStrong },
+  switchRowHint: { ...T.caption, marginTop: 2 },
 
   // Separator
-  separator: { height: 1, backgroundColor: 'rgba(255,255,255,0.06)', marginHorizontal: 16 },
+  separatorRow: { paddingLeft: 64 }, // Indent separator under icons like iOS Core Settings
+  separator: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.border },
 
   // Reminders
-  reminderSection: { paddingHorizontal: 16, paddingVertical: 14 },
-  reminderLabel: { fontSize: 15, color: '#fff', fontWeight: '600', marginBottom: 4 },
-  reminderHint: { fontSize: 13, color: 'rgba(255,255,255,0.4)', marginBottom: 12 },
-  reminderOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  reminderSection: { paddingHorizontal: 16, paddingVertical: 16 },
+  reminderLabel: { ...T.bodyStrong, marginBottom: 4 },
+  reminderHint: { ...T.caption, marginBottom: 16 },
+  reminderOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
   reminderChip: {
-    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
+    paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20,
     backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
   },
-  reminderChipActive: { backgroundColor: '#34C759', borderColor: '#34C759' },
-  reminderChipText: { fontSize: 14, fontWeight: '700', color: 'rgba(255,255,255,0.6)' },
-  reminderChipTextActive: { color: '#fff' },
-  smallSaveBtn: { backgroundColor: '#34C759', borderRadius: 10, paddingVertical: 10, alignItems: 'center' },
-  smallSaveBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  reminderChipActive: { backgroundColor: Colors.accent, borderColor: Colors.accent },
+  reminderChipText: { ...T.bodySmall },
+  reminderChipTextActive: { color: Colors.textPrimary },
+  smallSaveBtn: { backgroundColor: Colors.accent, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
+  smallSaveBtnText: { ...T.buttonSmall, color: Colors.textPrimary },
 
   // Skill Level
-  preferenceSectionLabel: { fontSize: 15, fontWeight: '600', color: '#fff', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10 },
-  skillLevelGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 14 },
+  preferenceSectionLabel: { ...T.bodyStrong, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
+  skillLevelGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 16 },
   skillOption: {
     flex: 1, minWidth: '40%', flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12,
+    paddingHorizontal: 12, paddingVertical: 12, borderRadius: 14,
     borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.04)',
   },
-  skillOptionText: { fontSize: 13, color: 'rgba(255,255,255,0.6)', fontWeight: '500' },
+  skillOptionText: { ...T.bodySmall },
 
   // Positions
-  positionsContainer: { paddingHorizontal: 16, paddingVertical: 8 },
+  positionsContainer: { paddingHorizontal: 16, paddingVertical: 12 },
 
   // Sign Out
   signOutButton: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    marginTop: 24, padding: 16, backgroundColor: '#FF3B30', borderRadius: 14,
+    marginTop: 24, padding: 16, backgroundColor: Colors.bgCard, borderRadius: 20, borderWidth: 1, borderColor: Colors.border,
   },
-  signOutText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  signOutText: { ...T.button, color: Colors.error },
 
   // Version
-  versionText: { textAlign: 'center', color: 'rgba(255,255,255,0.2)', fontSize: 12, marginTop: 16, marginBottom: 8 },
-});
+  versionText: { ...T.caption, textAlign: 'center', marginTop: 16, marginBottom: 8 },
+}); 

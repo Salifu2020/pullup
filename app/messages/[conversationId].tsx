@@ -48,7 +48,7 @@ import {
   RecordingPresets,
   setAudioModeAsync,
 } from 'expo-audio';
-import { Colors } from '../../src/styles/typography';
+import { Colors, T } from '../../src/styles/typography';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const RUN_LINK_REGEX = /\/run-details\?runId=([a-f0-9-]+)/i;
@@ -1765,23 +1765,23 @@ const styles = StyleSheet.create({
   // Bubbles
   messageBubble: {
     maxWidth: '78%',
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 22,
   },
   messageBubbleMe: {
-    backgroundColor: '#1B7A42',
-    borderRadius: 20,
+    backgroundColor: '#34C759',
+    borderRadius: 22,
   },
   messageBubbleOther: {
-    backgroundColor: 'rgba(255,255,255,0.07)',
-    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 22,
   },
   messageBubbleMeTail: {
-    borderBottomRightRadius: 6,
+    borderBottomRightRadius: 4,
   },
   messageBubbleOtherTail: {
-    borderBottomLeftRadius: 6,
+    borderBottomLeftRadius: 4,
   },
   messageBubbleImage: {
     padding: 4,
@@ -1789,9 +1789,8 @@ const styles = StyleSheet.create({
   },
   // Message content
   messageText: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: 15,
-    lineHeight: 21,
+    color: Colors.textPrimary,
+    ...T.body,
   },
   messageTextMe: {
     color: '#fff',
@@ -2157,12 +2156,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'nowrap',
     alignItems: 'flex-end',
-    padding: 10,
+    padding: 12,
     paddingBottom: 34,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(52,199,89,0.1)',
-    gap: 8,
-    backgroundColor: '#0d2618',
+    borderTopColor: 'rgba(255,255,255,0.06)',
+    gap: 10,
+    backgroundColor: 'rgba(10,26,16,0.95)',
   },
   inputActionBtn: {
     width: 40,
@@ -2177,12 +2176,13 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: 22,
+    borderRadius: 24,
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    fontSize: 15,
+    paddingTop: Platform.OS === 'ios' ? 12 : 10,
+    paddingBottom: Platform.OS === 'ios' ? 12 : 10,
+    ...T.body,
     color: Colors.textLight,
-    maxHeight: 100,
+    maxHeight: 120,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
   },
