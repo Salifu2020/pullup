@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../services/supabase';
 import { createPaymentIntent, confirmPaymentAndJoin } from '../services/runPayments';
 import { isRateLimited, getResetTime } from '../services/rateLimit';
+import { successHaptic } from '../utils/haptics';
 
 interface PayToJoinModalProps {
   visible: boolean;
@@ -72,6 +73,7 @@ export function PayToJoinModal({
         token
       );
       if (result.success) {
+        successHaptic();
         onSuccess();
         onClose();
       }

@@ -253,7 +253,7 @@ export default function LeaguesScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} />
           }
           ListEmptyComponent={renderEmpty}
           showsVerticalScrollIndicator={false}

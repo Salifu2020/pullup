@@ -1,5 +1,7 @@
 import { supabase } from './supabase';
 import { cancelAllRunNotifications, scheduleRunReminderNotifications } from './notifications';
+import { syncProactiveAlertsForJoinedRun } from './proactiveNotifications';
+import { Facility } from '../types';
 
 export const DEFAULT_REMINDER_MINUTES = [15];
 
@@ -113,6 +115,15 @@ export async function rescheduleUpcomingRunReminders(userId: string): Promise<vo
     const title = `${r.facility?.name || 'PullUp'} - ${r.format}`;
     await cancelAllRunNotifications(r.id);
     await scheduleRunReminderNotifications(r.id, title, new Date(r.start_time), minutes);
+    const fac = r.facility as Facility | undefined;
+    if (fac) {
+      await syncProactiveAlertsForJoinedRun({
+        runId: r.id,
+        facility: fac,
+        format: r.format,
+        startTime: new Date(r.start_time),
+      });
+    }
   }
 }
 

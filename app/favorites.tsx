@@ -241,7 +241,7 @@ function FavoritesScreenContent() {
           favorites.length === 0 ? styles.emptyContainer : styles.listContainer
         }
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} />
         }
         ListEmptyComponent={
           <EmptyState

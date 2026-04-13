@@ -113,7 +113,7 @@ export function SmartSuggestions({ userId, userLocation, onSeeAll }: SmartSugges
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} />
         }
       >
         {suggestions.map((suggestion) => {

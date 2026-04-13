@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, FontSize, Fonts } from '../styles/typography';
+import { mediumHaptic } from '../utils/haptics';
 
 interface PullUpButtonProps {
   onPress: () => void;
@@ -37,7 +38,10 @@ export default function PullUpButton({ onPress }: PullUpButtonProps) {
     <Animated.View style={[styles.shadow, animatedStyle]}>
       <TouchableOpacity
         style={styles.button}
-        onPress={onPress}
+        onPress={() => {
+          mediumHaptic();
+          onPress();
+        }}
         accessibilityLabel="Create new run"
         accessibilityRole="button"
         activeOpacity={0.8}

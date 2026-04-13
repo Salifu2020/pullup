@@ -222,7 +222,8 @@ export default function NotificationsScreen() {
             <RefreshControl
               refreshing={loading}
               onRefresh={refreshNotifications}
-              tintColor="#5ac8fa"
+              tintColor="#ffffff"
+              colors={['#ffffff']}
             />
           }
           ListEmptyComponent={

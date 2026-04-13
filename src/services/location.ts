@@ -30,3 +30,17 @@ export async function getCurrentLocation(): Promise<Location.LocationObject | nu
     return null;
   }
 }
+
+/** Foreground location only if already granted — no permission prompt or alert. */
+export async function getCurrentLocationIfPermitted(): Promise<Location.LocationObject | null> {
+  const { status } = await Location.getForegroundPermissionsAsync();
+  if (status !== 'granted') return null;
+  try {
+    return await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Balanced,
+    });
+  } catch (error) {
+    if (__DEV__) console.warn('getCurrentLocationIfPermitted:', error);
+    return null;
+  }
+}

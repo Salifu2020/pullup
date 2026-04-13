@@ -277,7 +277,7 @@ export default function RunHistoryScreen() {
         keyExtractor={(item) => item.id}
         renderItem={renderRunItem}
         contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#ffffff" colors={['#ffffff']} progressBackgroundColor="#0a1a10" />}
         ListEmptyComponent={
           <EmptyState
             icon="time-outline"

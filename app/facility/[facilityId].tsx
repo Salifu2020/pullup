@@ -27,10 +27,7 @@ import { useAuth } from '../../src/contexts/AuthContext';
 import { isFacilityFavorited, toggleFavorite } from '../../src/services/facilityFavorites';
 import { getFacilityReviews, getUserReview, upsertReview } from '../../src/services/facilityReviews';
 import { successHaptic, mediumHaptic } from '../../src/utils/haptics';
-import { FacilityReview, WaitlistParticipant } from '../../src/types';
-import { isUserOnWaitlist, joinWaitlist, leaveWaitlist } from '../../src/services/runWaitlist';
-import { getUserReminderMinutes } from '../../src/services/runReminders';
-import { cancelAllRunNotifications, scheduleRunReminderNotifications } from '../../src/services/notifications';
+import { FacilityReview } from '../../src/types';
 import { getFriendsGoingToRun, getFriends } from '../../src/services/userConnections';
 import {
   generateDateFilters,
@@ -39,21 +36,12 @@ import {
   type TimeFilterOption,
   getTimeFilterLabel,
 } from '../../src/utils/dateFilters';
-import {
-  getRunStatus,
-  getRunStatusInfo,
-  getSpotsLeftMessage,
-  formatCountdown,
-} from '../../src/utils/runStatus';
-import { useCountdown } from '../../src/hooks/useCountdown';
-import { shareRun } from '../../src/utils/shareRun';
 import { Colors } from '../../src/styles/typography';
 import { ScrollToTopButton } from '../../src/components/ScrollToTopButton';
-import { WeatherBadge } from '../../src/components/WeatherBadge';
-import { FillProbabilityBadge } from '../../src/components/FillProbabilityBadge';
 import { getOpenCloseStatus } from '../../src/services/facilities';
 import { generateFacilityShareContent } from '../../src/services/socialShare';
 import { Share } from 'react-native';
+import { FacilityRunCard } from '../../src/components/FacilityRunCard';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const GALLERY_HEIGHT = 280;
@@ -385,6 +373,12 @@ export default function FacilityScreen() {
     };
 
     const todayName = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date().getDay()];
+    const now = new Date();
+    const todayRunsCount = allRuns.filter((r) => isSameDay(new Date(r.start_time), now)).length;
+    const nextRun = allRuns[0];
+    const nextRunLabel = nextRun
+      ? new Date(nextRun.start_time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+      : null;
 
     return (
       <View>
@@ -482,6 +476,24 @@ export default function FacilityScreen() {
 
         {/* ── Facility Info ─────────────────────────────── */}
         <View style={styles.facilityHeader}>
+          <View style={styles.heroStatsRow}>
+            <View style={styles.heroStatCard}>
+              <Ionicons name="flash" size={15} color="#34C759" />
+              <Text style={styles.heroStatValue}>{allRuns.length}</Text>
+              <Text style={styles.heroStatLabel}>Upcoming</Text>
+            </View>
+            <View style={styles.heroStatCard}>
+              <Ionicons name="calendar-outline" size={15} color="#5ac8fa" />
+              <Text style={styles.heroStatValue}>{todayRunsCount}</Text>
+              <Text style={styles.heroStatLabel}>Today</Text>
+            </View>
+            <View style={styles.heroStatCard}>
+              <Ionicons name="time-outline" size={15} color="#F59E0B" />
+              <Text style={styles.heroStatValue}>{nextRunLabel || '—'}</Text>
+              <Text style={styles.heroStatLabel}>Next run</Text>
+            </View>
+          </View>
+
           <Text style={styles.name}>{facility.name}</Text>
 
           {/* Rating + Sport badge row */}
@@ -533,14 +545,14 @@ export default function FacilityScreen() {
 
           {/* Description */}
           {facility.description && facility.description.trim().length > 0 && (
-            <View style={styles.descriptionContainer}>
+            <View style={styles.infoCard}>
               <Text style={styles.descriptionText}>{facility.description}</Text>
             </View>
           )}
 
           {/* Contact: Phone & Website */}
           {(facility.phone || facility.website) && (
-            <View style={styles.contactRow}>
+            <View style={[styles.contactRow, styles.infoCard]}>
               {facility.phone && (
                 <TouchableOpacity
                   style={styles.contactChip}
@@ -621,334 +633,6 @@ export default function FacilityScreen() {
     );
   }, [facility, isFavorited, reviews, user, gallerySlides, galleryIndex, allRuns.length, filteredRuns.length, openCloseStatus]);
 
-  const RunCard = ({ item, onJoinOrLeave }: { item: Run; onJoinOrLeave: () => void }) => {
-    const { user } = useAuth();
-    const [isJoined, setIsJoined] = useState(false);
-    const [joining, setJoining] = useState(false);
-    const [waitlistStatus, setWaitlistStatus] = useState<WaitlistParticipant | null>(null);
-    const [waitlistLoading, setWaitlistLoading] = useState(false);
-    const playerCount = item.participants?.length || 0;
-    const start = new Date(item.start_time);
-    const time = start.toLocaleTimeString('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-    });
-    const dateLabel = start.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-    });
-
-    const status = getRunStatus(item);
-    const statusInfo = getRunStatusInfo(status);
-    const spotsLeftMessage = getSpotsLeftMessage(item);
-    const timeUntil = useCountdown(item.start_time);
-    const countdown = timeUntil ? formatCountdown(timeUntil) : null;
-
-    // Check if user is already joined
-    useEffect(() => {
-      if (user && item.participants) {
-        const participant = item.participants.find((p: any) => p.user_id === user.id);
-        setIsJoined(!!participant);
-      }
-    }, [user, item.participants]);
-
-    // Check waitlist status
-    useEffect(() => {
-      if (user && item.id) {
-        isUserOnWaitlist(item.id, user.id).then(setWaitlistStatus).catch(() => {
-          setWaitlistStatus(null);
-        });
-      }
-    }, [user, item.id]);
-
-    const handleJoin = async () => {
-      if (!user || !item) return;
-      if (isJoined) return;
-      if (status === 'full' || status === 'cancelled') return;
-
-      const priceCents = (item as any).price_cents ?? 500;
-      const isCreator = (item as any).created_by === user.id;
-      if (priceCents > 0 && !isCreator) {
-        router.push({ pathname: '/run-details', params: { runId: item.id, showPayment: '1' } });
-        return;
-      }
-
-      setJoining(true);
-      mediumHaptic();
-      try {
-        const { error } = await supabase.from('run_participants').insert({
-          run_id: item.id,
-          user_id: user.id,
-          checked_in: false,
-        });
-
-        if (error) throw error;
-
-        setIsJoined(true);
-        successHaptic();
-
-        if (waitlistStatus) {
-          await leaveWaitlist(item.id, user.id);
-          setWaitlistStatus(null);
-        }
-
-        onJoinOrLeave();
-
-        if (facility) {
-          const startTime = new Date(item.start_time);
-          const runTitle = `${facility.name} - ${item.format}`;
-          const minutes = await getUserReminderMinutes(user.id);
-          await cancelAllRunNotifications(item.id);
-          await scheduleRunReminderNotifications(item.id, runTitle, startTime, minutes);
-        }
-      } catch (e: any) {
-        console.error('Error joining run:', e);
-        Alert.alert('Error', e.message || 'Failed to join game');
-      } finally {
-        setJoining(false);
-      }
-    };
-
-    const handleLeave = async () => {
-      if (!user || !item) return;
-      if (!isJoined) return;
-
-      setJoining(true);
-      mediumHaptic();
-      try {
-        const { error } = await supabase
-          .from('run_participants')
-          .delete()
-          .eq('run_id', item.id)
-          .eq('user_id', user.id);
-
-        if (error) throw error;
-
-        setIsJoined(false);
-        successHaptic();
-        
-        // Refresh runs to update participant count
-        onJoinOrLeave();
-
-        // Cancel any scheduled reminders for this run
-        await cancelAllRunNotifications(item.id);
-      } catch (e: any) {
-        console.error('Error leaving run:', e);
-        Alert.alert('Error', e.message || 'Failed to leave game');
-      } finally {
-        setJoining(false);
-      }
-    };
-
-    const handleJoinWaitlist = async () => {
-      if (!user || !item) return;
-      if (waitlistStatus) return;
-      
-      setWaitlistLoading(true);
-      mediumHaptic();
-      try {
-        const waitlistEntry = await joinWaitlist(item.id, user.id);
-        setWaitlistStatus(waitlistEntry);
-        successHaptic();
-        Alert.alert(
-          'Added to Waitlist',
-          `You're #${waitlistEntry.position} on the waitlist. You'll be notified if a spot opens up!`
-        );
-      } catch (e: any) {
-        console.error('Error joining waitlist:', e);
-        Alert.alert('Error', e.message || 'Failed to join waitlist');
-      } finally {
-        setWaitlistLoading(false);
-      }
-    };
-
-    const handleLeaveWaitlist = async () => {
-      if (!user || !item || !waitlistStatus) return;
-      
-      setWaitlistLoading(true);
-      mediumHaptic();
-      try {
-        await leaveWaitlist(item.id, user.id);
-        setWaitlistStatus(null);
-        successHaptic();
-      } catch (e: any) {
-        console.error('Error leaving waitlist:', e);
-        Alert.alert('Error', e.message || 'Failed to leave waitlist');
-      } finally {
-        setWaitlistLoading(false);
-      }
-    };
-
-    const handleShare = async () => {
-      if (!facility) return;
-      try {
-        await shareRun({
-          run: item,
-          facilityName: facility.name || 'Unknown Facility',
-          address: facility.address || undefined,
-        });
-        mediumHaptic();
-      } catch (error: any) {
-        console.error('Error sharing run:', error);
-        Alert.alert('Error', 'Failed to share run.');
-      }
-    };
-
-    return (
-      <View style={styles.runCard}>
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() =>
-            router.push({ pathname: '/run-details', params: { runId: item.id } })
-          }
-        >
-          <View style={styles.runTop}>
-            <View style={styles.runTopLeft}>
-              <View style={styles.runFormatRow}>
-                <Text style={styles.runFormat}>{item.format}</Text>
-                {item.template_id && (
-                  <View style={styles.templateBadge}>
-                    <Ionicons name="repeat" size={10} color="#AF52DE" />
-                    <Text style={styles.templateBadgeText}>Recurring</Text>
-                  </View>
-                )}
-              </View>
-              <View style={[styles.statusBadge, { backgroundColor: statusInfo.color + '20' }]}>
-                <Ionicons name={statusInfo.icon as any} size={12} color={statusInfo.color} />
-                <Text style={[styles.statusText, { color: statusInfo.color }]}>
-                  {statusInfo.label}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.runTopRight}>
-              <Text style={styles.runPlayers}>
-                {`${playerCount}/${item.max_players} going`}
-              </Text>
-              <TouchableOpacity onPress={handleShare} style={styles.shareRunButton}>
-                <Ionicons name="share-outline" size={16} color="#fff" />
-              </TouchableOpacity>
-            </View>
-          </View>
-          <Text style={styles.runTime}>
-            {dateLabel} • {time}
-          </Text>
-          <FillProbabilityBadge runId={item.id} variant="compact" />
-          {((item as any).price_cents ?? 500) > 0 && (
-            <View style={styles.feeRow}>
-              <Ionicons name="card" size={18} color="#34C759" />
-              <Text style={styles.feeRowLabel}>Entry fee</Text>
-              <Text style={styles.feeRowAmount}>${(((item as any).price_cents ?? 500) / 100).toFixed(0)}</Text>
-            </View>
-          )}
-          {facility ? (
-            <View style={styles.weatherBadgeRow}>
-              <WeatherBadge
-                lat={facility.latitude}
-                lon={facility.longitude}
-                timeISO={item.start_time}
-                size="sm"
-                showPrecip
-              />
-            </View>
-          ) : null}
-          {(status === 'upcoming' || status === 'confirmed') && countdown && timeUntil && timeUntil.totalSeconds > 0 && (
-            <View style={styles.countdownContainer}>
-              <Ionicons name="time-outline" size={14} color="#5ac8fa" />
-              <Text style={styles.countdownText}>Starts in {countdown}</Text>
-            </View>
-          )}
-          {spotsLeftMessage && (
-            <View style={styles.warningContainer}>
-              <Ionicons name="warning" size={14} color="#FF9500" />
-              <Text style={styles.warningText}>{spotsLeftMessage}</Text>
-            </View>
-          )}
-        </TouchableOpacity>
-        
-        {/* Join Game Button */}
-        {user && (
-          <View style={styles.joinButtonContainer}>
-            {isJoined ? (
-              <TouchableOpacity
-                style={[styles.joinButton, styles.leaveButton]}
-                onPress={handleLeave}
-                disabled={joining || status === 'cancelled'}
-              >
-                {joining ? (
-                  <ActivityIndicator color="#fff" size="small" />
-                ) : (
-                  <>
-                    <Ionicons name="checkmark-circle" size={18} color="#fff" />
-                    <Text style={styles.joinButtonText}>Joined</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            ) : status === 'full' ? (
-              waitlistStatus ? (
-                <TouchableOpacity
-                  style={[styles.joinButton, styles.waitlistButton]}
-                  onPress={handleLeaveWaitlist}
-                  disabled={waitlistLoading}
-                >
-                  {waitlistLoading ? (
-                    <ActivityIndicator color="#fff" size="small" />
-                  ) : (
-                    <>
-                      <Ionicons name="time-outline" size={16} color="#fff" />
-                      <Text style={styles.joinButtonText}>Waitlist #{waitlistStatus.position}</Text>
-                      <Ionicons name="close-circle" size={16} color="#fff" />
-                    </>
-                  )}
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  style={[styles.joinButton, styles.waitlistButton]}
-                  onPress={handleJoinWaitlist}
-                  disabled={waitlistLoading}
-                >
-                  {waitlistLoading ? (
-                    <ActivityIndicator color="#fff" size="small" />
-                  ) : (
-                    <>
-                      <Ionicons name="time-outline" size={16} color="#fff" />
-                      <Text style={styles.joinButtonText}>Join Waitlist</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              )
-            ) : status === 'cancelled' ? (
-              <View style={[styles.joinButton, styles.cancelledButton]}>
-                <Ionicons name="close-circle" size={18} color="#fff" />
-                <Text style={styles.joinButtonText}>Cancelled</Text>
-              </View>
-            ) : (
-              <TouchableOpacity
-                style={styles.joinButton}
-                onPress={handleJoin}
-                disabled={joining}
-              >
-                {joining ? (
-                  <ActivityIndicator color="#fff" size="small" />
-                ) : (
-                  <>
-                    <Ionicons name="add-circle" size={18} color="#fff" />
-                    <Text style={styles.joinButtonText}>
-                      {((item as any).price_cents ?? 500) > 0 && (item as any).created_by !== user?.id
-                        ? `Pay $${(((item as any).price_cents ?? 500) / 100).toFixed(0)} & Join`
-                        : 'Join Game'}
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
-      </View>
-    );
-  };
-
   type RunListItem =
     | { kind: 'run'; run: Run }
     | { kind: 'empty'; key: string; message: string };
@@ -1003,6 +687,11 @@ export default function FacilityScreen() {
     return sections;
   }, [filteredRuns, selectedDate]);
 
+  const primaryRun = filteredRuns[0] || null;
+  const primaryRunTimeLabel = primaryRun
+    ? new Date(primaryRun.start_time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    : null;
+
   const renderRunItem = ({ item, index, section }: { item: RunListItem; index: number; section: { data: RunListItem[] } }) => {
     if (item.kind === 'empty') {
       return (
@@ -1020,7 +709,7 @@ export default function FacilityScreen() {
           {!isLast && <View style={styles.timelineLine} />}
         </View>
         <View style={styles.timelineCardWrap}>
-          <RunCard item={item.run} onJoinOrLeave={fetchRuns} />
+          <FacilityRunCard item={item.run} facility={facility} onJoinOrLeave={fetchRuns} />
         </View>
       </View>
     );
@@ -1117,7 +806,7 @@ export default function FacilityScreen() {
             )}
           </View>
         )}
-        <View style={{ height: 40 }} />
+        <View style={{ height: 120 }} />
       </View>
     );
   };
@@ -1224,6 +913,14 @@ export default function FacilityScreen() {
             </TouchableOpacity>
           ) : null}
         </View>
+        {primaryRun && (
+          <View style={styles.nextRunHint}>
+            <Ionicons name="flash-outline" size={14} color="#34C759" />
+            <Text style={styles.nextRunHintText}>
+              Next run: {primaryRun.format} at {primaryRunTimeLabel}
+            </Text>
+          </View>
+        )}
       </View>
 
       <SectionList
@@ -1239,7 +936,7 @@ export default function FacilityScreen() {
         stickySectionHeadersEnabled
         ListHeaderComponent={header}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} />
         }
         onScroll={(e) => {
           const y = e.nativeEvent.contentOffset.y;
@@ -1275,7 +972,7 @@ export default function FacilityScreen() {
             animated: true,
           })
         }
-        style={{ bottom: 150 }}
+        style={{ bottom: 210 }}
       />
 
       <ScrollToTopButton
@@ -1294,8 +991,29 @@ export default function FacilityScreen() {
             animated: true,
           });
         }}
-        style={{ bottom: 90 }}
+        style={{ bottom: 150 }}
       />
+
+      {/* Sticky action rail */}
+      <View style={styles.actionRail}>
+        <TouchableOpacity
+          style={[styles.railButton, !primaryRun && styles.railButtonDisabled]}
+          onPress={() =>
+            primaryRun &&
+            router.push({ pathname: '/run-details', params: { runId: primaryRun.id } })
+          }
+          disabled={!primaryRun}
+        >
+          <Ionicons name="flash" size={16} color="#fff" />
+          <Text style={styles.railButtonText}>{primaryRun ? 'Join Next Run' : 'No Runs Yet'}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.railIconButton} onPress={openDirections}>
+          <Ionicons name="navigate-outline" size={18} color="#34C759" />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.railIconButton} onPress={handleShareFacility}>
+          <Ionicons name="share-social-outline" size={18} color="#34C759" />
+        </TouchableOpacity>
+      </View>
 
       {/* Review Modal */}
       {showReviewModal && (
@@ -1387,6 +1105,35 @@ const styles = StyleSheet.create({
 
   // ── Facility Info Header ───────────────────────
   facilityHeader: { padding: 16 },
+  heroStatsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 14,
+  },
+  heroStatCard: {
+    flex: 1,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  heroStatValue: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  heroStatLabel: {
+    color: 'rgba(255,255,255,0.55)',
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
   name: { color: '#fff', fontSize: 24, fontWeight: '800', marginBottom: 10 },
   infoMetaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 },
   sportBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(52,199,89,0.12)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
@@ -1408,6 +1155,14 @@ const styles = StyleSheet.create({
   directionsCta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#34C759', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 16, marginBottom: 16 },
   directionsCtaText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   descriptionContainer: { marginBottom: 16 },
+  infoCard: {
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+  },
   descriptionText: { color: 'rgba(255,255,255,0.8)', fontSize: 14, lineHeight: 22 },
   contactRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 },
   contactChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(52,199,89,0.12)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, maxWidth: '100%' },
@@ -1443,11 +1198,24 @@ const styles = StyleSheet.create({
   dateChipSelected: { backgroundColor: '#fff', borderColor: '#fff' },
   dateChipText: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '600' },
   dateChipTextSelected: { color: '#0a1a10', fontWeight: '700' },
-  timeFiltersContainer: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  timeFiltersContainer: { flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' },
   timeChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
   timeChipSelected: { backgroundColor: '#34C759', borderColor: '#34C759' },
   timeChipText: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '600' },
   timeChipTextSelected: { color: '#fff', fontWeight: '700' },
+  nextRunHint: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(52,199,89,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.24)',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  nextRunHintText: { color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '700' },
 
   // ── Section Headers ────────────────────────────
   sectionHeader: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 10, backgroundColor: '#0a1a10' },
@@ -1461,49 +1229,6 @@ const styles = StyleSheet.create({
   timelineDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#34C759', borderWidth: 2, borderColor: 'rgba(52,199,89,0.3)', zIndex: 1 },
   timelineLine: { width: 2, flex: 1, backgroundColor: 'rgba(52,199,89,0.15)', marginTop: -1 },
   timelineCardWrap: { flex: 1 },
-
-  // ── Run Card ───────────────────────────────────
-  runCard: { marginRight: 16, marginBottom: 12, padding: 14, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
-  joinButtonContainer: { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)' },
-  joinButton: { backgroundColor: '#34C759', borderRadius: 10, paddingVertical: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  leaveButton: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  fullButton: { backgroundColor: 'rgba(255,149,0,0.3)' },
-  waitlistButton: { backgroundColor: '#FF9500' },
-  cancelledButton: { backgroundColor: 'rgba(255,59,48,0.3)' },
-  joinButtonText: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  runTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 },
-  runTopLeft: { flex: 1, marginRight: 8 },
-  runTopRight: { alignItems: 'flex-end', gap: 8 },
-  shareRunButton: { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
-  runFormatRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 },
-  runFormat: { color: '#fff', fontSize: 16, fontWeight: '800' },
-  templateBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#AF52DE20', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8, gap: 4 },
-  templateBadgeText: { fontSize: 10, fontWeight: '700', color: '#AF52DE' },
-  feeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(52,199,89,0.15)',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    marginTop: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(52,199,89,0.35)',
-  },
-  feeRowLabel: { fontSize: 14, color: 'rgba(255,255,255,0.9)', fontWeight: '600' },
-  feeRowAmount: { fontSize: 20, fontWeight: '800', color: '#34C759', marginLeft: 'auto' },
-  statusBadge: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, gap: 4 },
-  statusText: { fontSize: 11, fontWeight: '700' },
-  runPlayers: { color: '#34C759', fontSize: 14, fontWeight: '700' },
-  runTime: { color: 'rgba(255,255,255,0.75)', marginTop: 6 },
-  weatherBadgeRow: { marginTop: 8, alignItems: 'flex-start' },
-  countdownContainer: { flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 4 },
-  countdownText: { color: '#5ac8fa', fontSize: 12, fontWeight: '600' },
-  warningContainer: { flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 4, backgroundColor: 'rgba(255,149,0,0.15)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, alignSelf: 'flex-start' },
-  warningText: { color: '#FF9500', fontSize: 12, fontWeight: '700' },
-  emptyContainer: { flexGrow: 1, justifyContent: 'center', alignItems: 'center' },
-  emptyText: { color: 'rgba(255,255,255,0.75)', fontSize: 16 },
 
   // ── Reviews Section ────────────────────────────
   reviewsSection: { marginTop: 24, paddingHorizontal: 16 },
@@ -1553,5 +1278,47 @@ const styles = StyleSheet.create({
   reviewInput: { backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 12, padding: 12, color: '#fff', fontSize: 14, minHeight: 100, textAlignVertical: 'top' },
   submitReviewButton: { backgroundColor: '#34C759', borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 20 },
   submitReviewText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  actionRail: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(10,26,16,0.92)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.18)',
+    borderRadius: 16,
+    padding: 10,
+  },
+  railButton: {
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#34C759',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  railButtonDisabled: {
+    backgroundColor: 'rgba(255,255,255,0.15)',
+  },
+  railButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  railIconButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
 

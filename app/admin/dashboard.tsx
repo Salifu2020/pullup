@@ -161,7 +161,7 @@ export default function AdminDashboard() {
 
       <ScrollView
         style={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#ffffff" colors={['#ffffff']} />}
       >
         {/* Statistics Grid */}
         <View style={styles.section}>

@@ -1,11 +1,21 @@
 // Jest setup file
 import '@testing-library/jest-native/extend-expect';
 
-// Mock expo-secure-store
+// Mock expo-secure-store (in-memory so encrypt/decrypt tests reuse the same key)
+const mockSecureStoreMemory = new Map();
 jest.mock('expo-secure-store', () => ({
-  getItemAsync: jest.fn(() => Promise.resolve(null)),
-  setItemAsync: jest.fn(() => Promise.resolve()),
-  deleteItemAsync: jest.fn(() => Promise.resolve()),
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'when_unlocked_this_device_only',
+  getItemAsync: jest.fn((key) =>
+    Promise.resolve(mockSecureStoreMemory.get(key) ?? null)
+  ),
+  setItemAsync: jest.fn((key, value) => {
+    mockSecureStoreMemory.set(key, value);
+    return Promise.resolve();
+  }),
+  deleteItemAsync: jest.fn((key) => {
+    mockSecureStoreMemory.delete(key);
+    return Promise.resolve();
+  }),
 }));
 
 // Mock expo-location
@@ -62,18 +72,40 @@ jest.mock('expo-haptics', () => ({
   },
 }));
 
-// Mock expo-crypto
-jest.mock('expo-crypto', () => ({
-  getRandomBytesAsync: jest.fn((length) =>
-    Promise.resolve(new Uint8Array(length).fill(1))
-  ),
-  digestStringAsync: jest.fn(() =>
-    Promise.resolve('mockedhash123456789')
-  ),
-  CryptoDigestAlgorithm: {
-    SHA256: 'SHA-256',
-  },
-}));
+// Mock expo-crypto (match real APIs: digest for ArrayBuffers, varying IVs for encrypt tests)
+const mockCryptoTestState = { randomBytesSeq: 0 };
+jest.mock('expo-crypto', () => {
+  const nodeCrypto = require('crypto');
+
+  return {
+    getRandomBytesAsync: jest.fn((length) => {
+      const seq = mockCryptoTestState.randomBytesSeq;
+      const arr = new Uint8Array(length);
+      for (let i = 0; i < length; i++) {
+        arr[i] = (seq * 17 + i * 13) % 256;
+      }
+      mockCryptoTestState.randomBytesSeq += 1;
+      return Promise.resolve(arr);
+    }),
+    digestStringAsync: jest.fn((algorithm, data) => {
+      const hex = nodeCrypto.createHash('sha256').update(String(data)).digest('hex');
+      return Promise.resolve(hex);
+    }),
+    digest: jest.fn(async (algorithm, data) => {
+      const buf = Buffer.from(data);
+      const hash = nodeCrypto.createHash('sha256').update(buf).digest();
+      return hash.buffer.slice(hash.byteOffset, hash.byteOffset + hash.byteLength);
+    }),
+    CryptoDigestAlgorithm: {
+      SHA256: 'SHA-256',
+    },
+  };
+});
+
+beforeEach(() => {
+  mockSecureStoreMemory.clear();
+  mockCryptoTestState.randomBytesSeq = 0;
+});
 
 // Mock Supabase client
 jest.mock('./src/services/supabase', () => ({

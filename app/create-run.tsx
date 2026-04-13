@@ -28,8 +28,9 @@ import { Colors, FontSize, FontWeight } from '../src/styles/typography';
 import { mediumHaptic, successHaptic } from '../src/utils/haptics';
 import { calculateDistance } from '../src/utils/distance';
 
-const FORMATS = ['5v5', '7v7', '11v11', 'Singles', 'Doubles', 'Pickup'];
+const FORMATS = ['5v5', '6v6', '7v7', '8v8', '9v9', '10v10', '11v11', 'Pickup'];
 const PRICE_OPTIONS = [
+  { value: 0, label: '$0 (Free)' },
   { value: 300, label: '$3' },
   { value: 500, label: '$5' },
   { value: 1000, label: '$10' },
@@ -46,6 +47,15 @@ const DURATIONS = [
   { value: 180, label: '3 hours' },
 ];
 
+function getDefaultMaxPlayers(format: string): string {
+  const [a, b] = format.split('v').map((p) => parseInt(p, 10));
+  if (!Number.isNaN(a) && !Number.isNaN(b)) {
+    return String(a + b);
+  }
+  if (format === 'Pickup') return '10';
+  return '10';
+}
+
 function CreateRunScreenContent() {
   const router = useRouter();
   const { rematchRunId, facilityId } = useLocalSearchParams<{ rematchRunId?: string; facilityId?: string }>();
@@ -58,7 +68,8 @@ function CreateRunScreenContent() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedFormat, setSelectedFormat] = useState(FORMATS[0]);
   const [selectedDuration, setSelectedDuration] = useState(90);
-  const [selectedPriceCents, setSelectedPriceCents] = useState(500);
+  const [selectedPriceCents, setSelectedPriceCents] = useState(0);
+  const [maxPlayers, setMaxPlayers] = useState<string>(getDefaultMaxPlayers(FORMATS[0]));
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<Record<RunTagCategory, RunTagSuggestion[]>>({
     intensity: [],
@@ -104,9 +115,12 @@ function CreateRunScreenContent() {
 
         if (run.format && FORMATS.includes(run.format)) {
           setSelectedFormat(run.format);
+          setMaxPlayers(String(run.max_players ?? parseInt(getDefaultMaxPlayers(run.format), 10)));
+        } else {
+          setMaxPlayers(String(run.max_players ?? parseInt(getDefaultMaxPlayers(FORMATS[0]), 10)));
         }
         setSelectedDuration(run.duration_minutes ?? 90);
-        setSelectedPriceCents(run.price_cents ?? 500);
+        setSelectedPriceCents(run.price_cents ?? 0);
         setSelectedTags(Array.isArray(run.tags) ? run.tags : []);
 
         // Same day + time, next week
@@ -250,22 +264,21 @@ function CreateRunScreenContent() {
       return;
     }
 
+    const mp = parseInt(maxPlayers, 10);
+    if (Number.isNaN(mp) || mp <= 0) {
+      Alert.alert('Max players', 'Enter a valid number of players.');
+      return;
+    }
+
     setLoading(true);
     try {
-      let maxPlayers = 10;
-      if (selectedFormat.includes('5v5')) maxPlayers = 10;
-      else if (selectedFormat.includes('7v7')) maxPlayers = 14;
-      else if (selectedFormat.includes('11v11')) maxPlayers = 22;
-      else if (selectedFormat === 'Singles') maxPlayers = 2;
-      else if (selectedFormat === 'Doubles') maxPlayers = 4;
-
       const { data, error } = await supabase
         .from('runs')
         .insert({
           facility_id: selectedFacility.id,
           start_time: startTime.toISOString(),
           format: selectedFormat,
-          max_players: maxPlayers,
+          max_players: mp,
           duration_minutes: selectedDuration,
           price_cents: selectedPriceCents,
           tags: selectedTags.length > 0 ? selectedTags : null,
@@ -358,150 +371,337 @@ function CreateRunScreenContent() {
   }, [facilities, favoriteFacilities, recentFacilityIds, location, q]);
 
   const canCreate = selectedFacility && !loading;
+  const startTime = selectedDate;
+  const validationMessage = useMemo(() => {
+    if (!selectedFacility) return 'Select a facility to continue.';
+    if (startTime < new Date()) return 'Pick a future date and time.';
+    return null;
+  }, [selectedFacility, startTime]);
+  const progressSteps = useMemo(() => {
+    return [
+      { key: 'facility', label: 'Facility', done: !!selectedFacility },
+      { key: 'schedule', label: 'Schedule', done: startTime >= new Date() },
+      { key: 'format', label: 'Format', done: !!selectedFormat },
+      { key: 'duration', label: 'Duration', done: !!selectedDuration },
+    ];
+  }, [selectedFacility, startTime, selectedFormat, selectedDuration]);
+  const maxPlayersPreview = (() => {
+    const mp = parseInt(maxPlayers, 10);
+    if (!Number.isNaN(mp) && mp > 0) return mp;
+    return parseInt(getDefaultMaxPlayers(selectedFormat), 10);
+  })();
 
   return (
     <View style={styles.container}>
       {/* Header */}
       <ScreenHeader title={rematchRunId ? 'Quick Rematch' : 'Create Run'} />
+      <View style={styles.progressContainer}>
+        {progressSteps.map((step, index) => (
+          <View key={step.key} style={styles.progressStep}>
+            <View style={[styles.progressDot, step.done && styles.progressDotDone]}>
+              <Text style={[styles.progressDotText, step.done && styles.progressDotTextDone]}>{index + 1}</Text>
+            </View>
+            <Text style={[styles.progressLabel, step.done && styles.progressLabelDone]}>{step.label}</Text>
+          </View>
+        ))}
+      </View>
 
       <ScrollView
         style={styles.content}
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
-        {/* ── Step 1: Facility ──────────────────────────────── */}
-        <View style={styles.stepRow}>
-          <View style={styles.stepBadge}>
-            <Text style={styles.stepBadgeText}>1</Text>
+        {/* Game basics card */}
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionHeaderPill}>
+              <Ionicons name="information-circle-outline" size={14} color={Colors.accent} />
+              <Text style={styles.sectionHeaderPillText}>Game basics</Text>
+            </View>
+            <Text style={styles.sectionHeaderSubtitle}>Where, what, how many</Text>
           </View>
-          <Text style={styles.stepLabel}>Select Facility</Text>
-        </View>
 
-        <View style={[styles.inputContainer, searchFocused && styles.inputContainerFocused]}>
-          <Ionicons name="search" size={18} color={Colors.textMuted} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search facilities..."
-            placeholderTextColor={Colors.textMuted}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            onFocus={() => setSearchFocused(true)}
-            onBlur={() => setSearchFocused(false)}
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
-            </TouchableOpacity>
-          )}
-        </View>
+          <Text style={styles.label}>Facility</Text>
+          <View style={[styles.inputContainer, searchFocused && styles.inputContainerFocused]}>
+            <Ionicons name="search" size={18} color={Colors.textMuted} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search facilities..."
+              placeholderTextColor={Colors.textMuted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
+              </TouchableOpacity>
+            )}
+          </View>
 
-        <ScrollView style={styles.facilityList} nestedScrollEnabled>
-          {groupedFacilities.map((section) => (
-            <View key={section.key} style={styles.sectionGroup}>
-              <View style={styles.sectionHeader}>
-                <Ionicons
-                  name={
-                    section.key === 'favorites'
-                      ? 'heart'
-                      : section.key === 'recent'
-                        ? 'time'
-                        : section.key === 'nearby'
-                          ? 'navigate'
-                          : 'business'
-                  }
-                  size={14}
-                  color={Colors.textMuted}
-                />
-                <Text style={styles.sectionTitle}>{section.title}</Text>
+          <ScrollView style={styles.facilityList} nestedScrollEnabled>
+            {groupedFacilities.map((section) => (
+              <View key={section.key} style={styles.sectionGroup}>
+                <View style={styles.sectionHeader}>
+                  <Ionicons
+                    name={
+                      section.key === 'favorites'
+                        ? 'heart'
+                        : section.key === 'recent'
+                          ? 'time'
+                          : section.key === 'nearby'
+                            ? 'navigate'
+                            : 'business'
+                    }
+                    size={14}
+                    color={Colors.textMuted}
+                  />
+                  <Text style={styles.sectionTitle}>{section.title}</Text>
+                </View>
+                {section.data.map((facility) => {
+                  const isSelected = selectedFacility?.id === facility.id;
+                  return (
+                    <TouchableOpacity
+                      key={facility.id}
+                      style={[styles.facilityItem, isSelected && styles.facilityItemSelected]}
+                      onPress={() => { mediumHaptic(); setSelectedFacility(facility); }}
+                      activeOpacity={0.7}
+                    >
+                      <View style={styles.facilityItemLeft}>
+                        <View style={[styles.facilityIcon, isSelected && styles.facilityIconSelected]}>
+                          <Ionicons
+                            name="location"
+                            size={16}
+                            color={isSelected ? '#fff' : Colors.accent}
+                          />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.facilityName, isSelected && styles.facilityNameSelected]}>
+                            {facility.name}
+                          </Text>
+                          <Text style={styles.facilityType}>{facility.sport_type}</Text>
+                        </View>
+                      </View>
+                      {isSelected && (
+                        <Ionicons name="checkmark-circle" size={22} color={Colors.accent} />
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
-              {section.data.map((facility) => {
-                const isSelected = selectedFacility?.id === facility.id;
-                return (
-                  <TouchableOpacity
-                    key={facility.id}
-                    style={[styles.facilityItem, isSelected && styles.facilityItemSelected]}
-                    onPress={() => { mediumHaptic(); setSelectedFacility(facility); }}
-                    activeOpacity={0.7}
-                  >
-                    <View style={styles.facilityItemLeft}>
-                      <View style={[styles.facilityIcon, isSelected && styles.facilityIconSelected]}>
-                        <Ionicons
-                          name="location"
-                          size={16}
-                          color={isSelected ? '#fff' : Colors.accent}
-                        />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.facilityName, isSelected && styles.facilityNameSelected]}>
-                          {facility.name}
-                        </Text>
-                        <Text style={styles.facilityType}>{facility.sport_type}</Text>
-                      </View>
-                    </View>
-                    {isSelected && (
-                      <Ionicons name="checkmark-circle" size={22} color={Colors.accent} />
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          ))}
-          {groupedFacilities.length === 0 && (
-            <View style={styles.emptyFacilities}>
-              <Ionicons name="search-outline" size={28} color={Colors.textMuted} />
-              <Text style={styles.emptyFacilitiesText}>No facilities found</Text>
-            </View>
-          )}
-        </ScrollView>
+            ))}
+            {groupedFacilities.length === 0 && (
+              <View style={styles.emptyFacilities}>
+                <Ionicons name="search-outline" size={28} color={Colors.textMuted} />
+                <Text style={styles.emptyFacilitiesText}>No facilities found</Text>
+              </View>
+            )}
+          </ScrollView>
 
-        {/* ── Step 2: Date, Time & Entry Fee ───────────────────── */}
-        <View style={styles.stepRow}>
-          <View style={styles.stepBadge}>
-            <Text style={styles.stepBadgeText}>2</Text>
-          </View>
-          <Text style={styles.stepLabel}>Date, Time & Entry Fee</Text>
+          <Text style={styles.helperText}>
+            Choose where this game will be played.
+          </Text>
+
+          <View style={styles.sectionDivider} />
+
+          <Text style={styles.label}>Format</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+            {FORMATS.map((format) => {
+              const isSelected = selectedFormat === format;
+              return (
+                <TouchableOpacity
+                  key={format}
+                  style={[styles.chip, isSelected && styles.chipSelected]}
+                  onPress={() => {
+                    mediumHaptic();
+                    setSelectedFormat(format);
+                    setMaxPlayers(getDefaultMaxPlayers(format));
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
+                    {format}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          <Text style={styles.label}>Max players</Text>
+          <TextInput
+            style={styles.input}
+            value={maxPlayers}
+            onChangeText={setMaxPlayers}
+            keyboardType="numeric"
+            placeholder={getDefaultMaxPlayers(selectedFormat)}
+            placeholderTextColor={Colors.textMuted}
+          />
+          <Text style={styles.helperText}>
+            We’ll use this to show how full the game is.
+          </Text>
+
+          <View style={styles.sectionDivider} />
+
+          <Text style={styles.label}>Entry fee</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+            {PRICE_OPTIONS.map((opt) => {
+              const isSelected = selectedPriceCents === opt.value;
+              return (
+                <TouchableOpacity
+                  key={opt.value}
+                  style={[styles.chip, isSelected && styles.chipSelected]}
+                  onPress={() => { mediumHaptic(); setSelectedPriceCents(opt.value); }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+          <Text style={styles.helperText}>
+            {selectedPriceCents === 0
+              ? 'This run will appear as free to players.'
+              : 'Players must pay this amount before joining.'}
+          </Text>
         </View>
 
-        <TouchableOpacity
-          style={styles.dateButton}
-          onPress={() => { mediumHaptic(); setShowDatePicker(true); }}
-          activeOpacity={0.7}
-        >
-          <View style={styles.dateLeft}>
-            <View style={styles.dateIcon}>
-              <Ionicons name="calendar" size={18} color={Colors.accent} />
+        {/* Schedule card */}
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionHeaderPill}>
+              <Ionicons name="time-outline" size={14} color="#5ac8fa" />
+              <Text style={styles.sectionHeaderPillText}>Schedule</Text>
             </View>
-            <Text style={styles.dateText}>
-              {selectedDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-              {'  ·  '}
-              {selectedDate.toLocaleTimeString('en-US', {
+            <Text style={styles.sectionHeaderSubtitle}>When everyone should pull up</Text>
+          </View>
+
+          <Text style={styles.labelSmall}>Quick picks</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.chipScroll}
+          >
+            {[
+              { key: 'tonight', label: 'Tonight', offsetDays: 0, hour: 19, minute: 30 },
+              { key: 'tomorrow', label: 'Tomorrow', offsetDays: 1, hour: 19, minute: 30 },
+              { key: 'weekend', label: 'This Saturday', offsetToSaturday: true, hour: 11, minute: 0 },
+            ].map((preset) => (
+              <TouchableOpacity
+                key={preset.key}
+                style={styles.chip}
+                activeOpacity={0.7}
+                onPress={() => {
+                  mediumHaptic();
+                  const now = new Date();
+                  let next = new Date(now);
+
+                  if (preset.offsetToSaturday) {
+                    const day = next.getDay();
+                    const diff = (6 - day + 7) % 7 || 7; // 6 = Saturday, ensure future
+                    next.setDate(next.getDate() + diff);
+                  } else {
+                    next.setDate(next.getDate() + preset.offsetDays);
+                  }
+
+                  next.setHours(preset.hour, preset.minute, 0, 0);
+                  if (next < now) {
+                    next.setDate(next.getDate() + 1);
+                  }
+                  setSelectedDate(next);
+                }}
+              >
+                <Text style={styles.chipText}>{preset.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          <TouchableOpacity
+            style={styles.dateButton}
+            onPress={() => { mediumHaptic(); setShowDatePicker(true); }}
+            activeOpacity={0.7}
+          >
+            <View style={styles.dateLeft}>
+              <View style={styles.dateIcon}>
+                <Ionicons name="calendar" size={18} color={Colors.accent} />
+              </View>
+              <Text style={styles.dateText}>
+                {selectedDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                {'  ·  '}
+                {selectedDate.toLocaleTimeString('en-US', {
+                  hour: 'numeric',
+                  minute: '2-digit',
+                  hour12: true,
+                })}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+          </TouchableOpacity>
+
+          <Text style={styles.helperText}>
+            You can adjust this any time before players join.
+          </Text>
+
+          <Text style={styles.labelSmall}>Quick times</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.chipScroll}
+          >
+            {[18, 19, 19.5, 20, 20.5].map((slot) => {
+              const hours = Math.floor(slot);
+              const minutes = slot % 1 === 0.5 ? 30 : 0;
+              const labelDate = new Date(selectedDate);
+              labelDate.setHours(hours, minutes, 0, 0);
+              const label = labelDate.toLocaleTimeString('en-US', {
                 hour: 'numeric',
                 minute: '2-digit',
                 hour12: true,
-              })}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
-        </TouchableOpacity>
+              });
+              return (
+                <TouchableOpacity
+                  key={slot}
+                  style={styles.chip}
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    mediumHaptic();
+                    const next = new Date(selectedDate);
+                    next.setHours(hours, minutes, 0, 0);
+                    setSelectedDate(next);
+                  }}
+                >
+                  <Text style={styles.chipText}>{label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+            <TouchableOpacity
+              style={styles.chip}
+              activeOpacity={0.7}
+              onPress={() => {
+                mediumHaptic();
+                setShowDatePicker(true);
+              }}
+            >
+              <Text style={styles.chipText}>Custom…</Text>
+            </TouchableOpacity>
+          </ScrollView>
 
-        <Text style={styles.priceHint}>Entry fee — players must pay this to join</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-          {PRICE_OPTIONS.map((opt) => {
-            const isSelected = selectedPriceCents === opt.value;
-            return (
-              <TouchableOpacity
-                key={opt.value}
-                style={[styles.chip, isSelected && styles.chipSelected]}
-                onPress={() => { mediumHaptic(); setSelectedPriceCents(opt.value); }}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
-                  {opt.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+          <Text style={styles.scheduleSummary}>
+            You’re scheduling:{' '}
+            {selectedDate.toLocaleDateString('en-US', {
+              weekday: 'short',
+              month: 'short',
+              day: 'numeric',
+            })}{' · '}
+            {selectedDate.toLocaleTimeString('en-US', {
+              hour: 'numeric',
+              minute: '2-digit',
+              hour12: true,
+            })}
+          </Text>
+        </View>
 
         <Modal
           visible={showDatePicker || showTimePicker}
@@ -578,7 +778,11 @@ function CreateRunScreenContent() {
               <TouchableOpacity
                 key={format}
                 style={[styles.chip, isSelected && styles.chipSelected]}
-                onPress={() => { mediumHaptic(); setSelectedFormat(format); }}
+                onPress={() => {
+                  mediumHaptic();
+                  setSelectedFormat(format);
+                  setMaxPlayers(getDefaultMaxPlayers(format));
+                }}
                 activeOpacity={0.7}
               >
                 <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
@@ -588,6 +792,16 @@ function CreateRunScreenContent() {
             );
           })}
         </ScrollView>
+
+        <Text style={styles.label}>Max players</Text>
+        <TextInput
+          style={styles.input}
+          value={maxPlayers}
+          onChangeText={setMaxPlayers}
+          keyboardType="numeric"
+          placeholder={getDefaultMaxPlayers(selectedFormat)}
+          placeholderTextColor={Colors.textMuted}
+        />
 
         {/* ── Step 4: Duration ─────────────────────────────── */}
         <View style={styles.stepRow}>
@@ -687,30 +901,89 @@ function CreateRunScreenContent() {
           </View>
         )}
 
-        {/* ── Create Button ────────────────────────────────── */}
+        <View style={styles.previewCard}>
+          <View style={styles.previewHeader}>
+            <Ionicons name="eye-outline" size={16} color={Colors.accent} />
+            <Text style={styles.previewTitle}>Run Preview</Text>
+          </View>
+          <Text style={styles.previewFacility}>{selectedFacility?.name || 'Select a facility'}</Text>
+          <Text style={styles.previewMeta}>
+            {selectedFormat} • {maxPlayersPreview} players • {new Date(selectedDate.getTime() + selectedDuration * 60000).toLocaleTimeString('en-US', {
+              hour: 'numeric',
+              minute: '2-digit',
+              hour12: true,
+            })} end
+          </Text>
+          <Text style={styles.previewMetaMuted}>
+            {selectedDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} at{' '}
+            {selectedDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}{' '}
+            • {selectedPriceCents === 0 ? 'Free entry' : `$${(selectedPriceCents / 100).toFixed(0)} entry`}
+          </Text>
+        </View>
+
+        {validationMessage && (
+          <View style={styles.validationBanner}>
+            <Ionicons name="alert-circle-outline" size={15} color={Colors.warning} />
+            <Text style={styles.validationText}>{validationMessage}</Text>
+          </View>
+        )}
+
+      </ScrollView>
+
+      {/* Sticky bottom action */}
+      <View style={styles.bottomBar}>
+        <View style={styles.bottomSummary}>
+          <Text style={styles.bottomSummaryTitle}>
+            {selectedFacility?.name || 'Select a facility'}
+          </Text>
+          <Text style={styles.bottomSummaryMeta} numberOfLines={2}>
+            {selectedFormat}{' · '}
+            {maxPlayersPreview} players{' · '}
+            {selectedDate.toLocaleDateString('en-US', {
+              weekday: 'short',
+              month: 'short',
+              day: 'numeric',
+            })}{' · '}
+            {selectedDate.toLocaleTimeString('en-US', {
+              hour: 'numeric',
+              minute: '2-digit',
+              hour12: true,
+            })}{' · '}
+            {selectedPriceCents === 0
+              ? 'Free entry'
+              : `$${(selectedPriceCents / 100).toFixed(0)} entry`}
+          </Text>
+        </View>
         <TouchableOpacity
-          style={[styles.createButton, !canCreate && styles.createButtonDisabled]}
+          style={[
+            styles.bottomCreateBtn,
+            (!canCreate || loading) && styles.bottomCreateBtnDisabled,
+          ]}
           onPress={handleCreateRun}
-          disabled={!canCreate}
-          activeOpacity={0.8}
+          disabled={!canCreate || loading}
+          activeOpacity={0.9}
         >
           <LinearGradient
-            colors={canCreate ? ['#34C759', '#1B7A42'] : ['rgba(52,199,89,0.3)', 'rgba(27,122,66,0.3)']}
+            colors={
+              canCreate && !loading
+                ? ['#34C759', '#1B7A42']
+                : ['rgba(52,199,89,0.3)', 'rgba(27,122,66,0.3)']
+            }
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
-            style={styles.createButtonGradient}
+            style={styles.bottomCreateBtnGradient}
           >
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
               <>
-                <Ionicons name="add-circle" size={20} color="#fff" style={{ marginRight: 8 }} />
-                <Text style={styles.createButtonText}>Create Run</Text>
+                <Ionicons name="add-circle" size={18} color="#fff" style={{ marginRight: 8 }} />
+                <Text style={styles.bottomCreateBtnText}>Create Run</Text>
               </>
             )}
           </LinearGradient>
         </TouchableOpacity>
-      </ScrollView>
+      </View>
     </View>
   );
 }
@@ -731,12 +1004,57 @@ const styles = StyleSheet.create({
 
 
   // ── Content ─────────────────────────────────────────────
+  progressContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+    backgroundColor: Colors.bg,
+  },
+  progressStep: {
+    alignItems: 'center',
+    gap: 4,
+    flex: 1,
+  },
+  progressDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progressDotDone: {
+    backgroundColor: Colors.accent,
+    borderColor: Colors.accent,
+  },
+  progressDotText: {
+    fontSize: 11,
+    fontWeight: FontWeight.bold,
+    color: Colors.textMuted,
+  },
+  progressDotTextDone: {
+    color: '#fff',
+  },
+  progressLabel: {
+    fontSize: 10,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.textMuted,
+  },
+  progressLabelDone: {
+    color: Colors.textSecondary,
+  },
   content: {
     flex: 1,
   },
   contentContainer: {
     paddingHorizontal: 16,
-    paddingBottom: 40,
+    paddingBottom: 120,
   },
 
   // ── Step indicators ─────────────────────────────────────
@@ -1069,6 +1387,60 @@ const styles = StyleSheet.create({
     color: Colors.accent,
     fontWeight: FontWeight.semiBold,
   },
+  previewCard: {
+    marginTop: 14,
+    backgroundColor: Colors.bgCard,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 14,
+    padding: 14,
+  },
+  previewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 8,
+  },
+  previewTitle: {
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.bold,
+    color: Colors.accent,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  previewFacility: {
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.bold,
+    color: Colors.textPrimary,
+    marginBottom: 4,
+  },
+  previewMeta: {
+    fontSize: FontSize.bodySmall,
+    color: Colors.textSecondary,
+    fontWeight: FontWeight.semiBold,
+    marginBottom: 2,
+  },
+  previewMetaMuted: {
+    fontSize: FontSize.caption,
+    color: Colors.textMuted,
+  },
+  validationBanner: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,149,0,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,149,0,0.25)',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  validationText: {
+    fontSize: FontSize.caption,
+    color: Colors.warning,
+    fontWeight: FontWeight.semiBold,
+  },
 
   // ── Create button ───────────────────────────────────────
   createButton: {
@@ -1096,5 +1468,119 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: FontSize.cardTitle,
     fontWeight: FontWeight.bold,
+  },
+
+  // Shared helpers / sections
+  helperText: {
+    fontSize: FontSize.bodySmall,
+    color: Colors.textMuted,
+    marginTop: 6,
+    marginBottom: 10,
+  },
+  sectionCard: {
+    borderRadius: 18,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.35)',
+    backgroundColor: 'rgba(10,26,16,0.96)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 18,
+    elevation: 6,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  sectionHeaderPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(52,199,89,0.15)',
+    gap: 6,
+  },
+  sectionHeaderPillText: {
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.bold,
+    color: Colors.accent,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  sectionHeaderSubtitle: {
+    fontSize: FontSize.bodySmall,
+    color: Colors.textSecondary,
+  },
+  labelSmall: {
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.bold,
+    color: Colors.textMuted,
+    marginTop: 4,
+    marginBottom: 4,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  scheduleSummary: {
+    marginTop: 10,
+    fontSize: FontSize.bodySmall,
+    color: Colors.textSecondary,
+    fontWeight: FontWeight.semiBold,
+  },
+  sectionDivider: {
+    marginVertical: 12,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+
+  // ── Sticky bottom action ──────────────────────────────
+  bottomBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: Colors.bg,
+  },
+  bottomSummary: { flex: 1, paddingRight: 12 },
+  bottomSummaryTitle: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  bottomSummaryMeta: {
+    color: 'rgba(255,255,255,0.6)',
+    fontSize: 12,
+    marginTop: 2,
+    fontWeight: '600',
+  },
+  bottomCreateBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: '#34C759',
+    alignItems: 'stretch',
+    justifyContent: 'center',
+  },
+  bottomCreateBtnDisabled: {
+    backgroundColor: 'rgba(255,255,255,0.2)',
+  },
+  bottomCreateBtnGradient: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomCreateBtnText: {
+    color: '#0a1a10',
+    fontWeight: '900',
+    fontSize: 15,
   },
 });

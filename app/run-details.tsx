@@ -35,6 +35,10 @@ import { useCountdown } from '../src/hooks/useCountdown';
 import { cancelAllRunNotifications } from '../src/contexts/NotificationContext';
 import { getUserReminderMinutes } from '../src/services/runReminders';
 import { scheduleRunReminderNotifications } from '../src/services/notifications';
+import {
+  syncProactiveAlertsForJoinedRun,
+  notifyWaitlistSpotOpenedLocal,
+} from '../src/services/proactiveNotifications';
 import { 
   isUserOnWaitlist, 
   joinWaitlist, 
@@ -47,15 +51,13 @@ import { mediumHaptic, successHaptic } from '../src/utils/haptics';
 import { getFriendsGoingToRun, getFriends } from '../src/services/userConnections';
 import { User } from '../src/types';
 import { getRatingsByRaterForRun, submitPlayerRating } from '../src/services/playerRatings';
-import { getRunShareContent } from '../src/utils/shareRun';
-import { ShareSheet } from '../src/components/ShareSheet';
+import { getRunShareContent, shareRun } from '../src/utils/shareRun';
 import { ShareContent } from '../src/services/socialShare';
 import { getSkillLevelColor, getSkillLevelIcon, getSkillLevelLabel } from '../src/services/skillLevel';
 import { ScrollToTopButton } from '../src/components/ScrollToTopButton';
 import { WeatherBadge } from '../src/components/WeatherBadge';
 import { RainCheckAlertCard } from '../src/components/RainCheckBadge';
 import { checkRunWeather, WeatherAlert, WeatherAtTime } from '../src/services/weather';
-import { ConflictWarningModal } from '../src/components/ConflictWarningModal';
 import { checkForConflicts, RunConflict } from '../src/services/conflictDetection';
 import { getTagsByNames, DEFAULT_TAG_SUGGESTIONS } from '../src/services/runTags';
 import { RunTagSuggestion } from '../src/types';
@@ -71,17 +73,19 @@ import { addRunToCalendar, getSavedCalendarEventId, removeRunFromCalendar } from
 import { getRunReminderMinutes, updateRunReminderOverride } from '../src/services/runReminders';
 import { getRunPlaylists, removePlaylistFromRun, RunPlaylist } from '../src/services/musicIntegration';
 import { MusicPlaylistCard } from '../src/components/MusicPlaylistCard';
-import { AddPlaylistModal } from '../src/components/AddPlaylistModal';
-import { PayToJoinModal } from '../src/components/PayToJoinModal';
 import { CarpoolSection } from '../src/components/CarpoolSection';
 import { FillProbabilityBadge } from '../src/components/FillProbabilityBadge';
 import {
   RunActionBar,
-  RunDetailsTab,
-  RunPeopleTab,
-  RunDiscussionTab,
+  RunDetailsTabContent,
+  RunDetailsOverlays,
 } from '../src/components/RunDetails';
 import { Colors } from '../src/styles/typography';
+import {
+  formatRunDetailsDate,
+  formatRunDetailsTime,
+  getPrimaryAction,
+} from '../src/components/RunDetails/runDetailsViewModel';
 
 function RunDetailsScreenContent() {
   const { runId, showPayment } = useLocalSearchParams<{ runId: string; showPayment?: string }>();
@@ -267,6 +271,36 @@ function RunDetailsScreenContent() {
       setDistance(dist);
     }
   }, [location, run]);
+
+  const wasRunFullForWaitlistRef = useRef<boolean | null>(null);
+
+  useEffect(() => {
+    if (!run || !user || !waitlistStatus || run.status === 'cancelled') {
+      wasRunFullForWaitlistRef.current = null;
+      return;
+    }
+    const n = run.participants?.length ?? 0;
+    const max = run.max_players;
+    const isFull = n >= max;
+
+    if (wasRunFullForWaitlistRef.current === true && !isFull) {
+      notifyWaitlistSpotOpenedLocal({
+        runId: run.id,
+        facilityName: run.facility?.name || 'the venue',
+        format: run.format,
+      }).catch(() => {});
+    }
+    wasRunFullForWaitlistRef.current = isFull;
+  }, [
+    run?.participants?.length,
+    run?.max_players,
+    run?.id,
+    run?.status,
+    run?.facility?.name,
+    run?.format,
+    waitlistStatus,
+    user,
+  ]);
 
   // Cancel notifications if run is cancelled or user leaves
   useEffect(() => {
@@ -568,6 +602,24 @@ function RunDetailsScreenContent() {
     setShowShareSheet(true);
   };
 
+  const handleInviteFriends = async () => {
+    if (!run) return;
+    mediumHaptic();
+
+    try {
+      await shareRun({
+        run,
+        facilityName: run.facility?.name || 'Unknown Facility',
+        address: run.facility?.address || undefined,
+        playerCount: run.participants?.length || 0,
+        isHost: run.created_by === user?.id,
+      });
+    } catch (error: any) {
+      console.error('Error sharing run to friends:', error);
+      Alert.alert('Error', 'Failed to share this run. Please try again.');
+    }
+  };
+
   const handleSubmitComment = async () => {
     if (!user || !runId) return;
     if (!isJoined) {
@@ -722,6 +774,12 @@ function RunDetailsScreenContent() {
       const runTitle = `${run.facility?.name || 'PullUp'} - ${run.format}`;
       await cancelAllRunNotifications(run.id);
       await scheduleRunReminderNotifications(run.id, runTitle, startTime, runReminderMinutes);
+      await syncProactiveAlertsForJoinedRun({
+        runId: run.id,
+        facility: run.facility,
+        format: run.format,
+        startTime,
+      });
 
       successHaptic();
       Alert.alert('Saved', 'This run’s reminders were updated.');
@@ -748,6 +806,12 @@ function RunDetailsScreenContent() {
       const runTitle = `${run.facility?.name || 'PullUp'} - ${run.format}`;
       await cancelAllRunNotifications(run.id);
       await scheduleRunReminderNotifications(run.id, runTitle, startTime, mins);
+      await syncProactiveAlertsForJoinedRun({
+        runId: run.id,
+        facility: run.facility,
+        format: run.format,
+        startTime,
+      });
       successHaptic();
       Alert.alert('Reset', 'This run now uses your default reminder settings.');
     } catch (error: any) {
@@ -835,6 +899,12 @@ function RunDetailsScreenContent() {
         const minutes = await getUserReminderMinutes(user.id);
         await cancelAllRunNotifications(run.id);
         await scheduleRunReminderNotifications(run.id, runTitle, startTime, minutes);
+        await syncProactiveAlertsForJoinedRun({
+          runId: run.id,
+          facility: run.facility,
+          format: run.format,
+          startTime,
+        });
       }
 
       successHaptic();
@@ -863,6 +933,12 @@ function RunDetailsScreenContent() {
       const minutes = await getUserReminderMinutes(user.id);
       await cancelAllRunNotifications(run.id);
       await scheduleRunReminderNotifications(run.id, runTitle, startTime, minutes);
+      await syncProactiveAlertsForJoinedRun({
+        runId: run.id,
+        facility: run.facility,
+        format: run.format,
+        startTime,
+      });
     }
     successHaptic();
     Alert.alert("You're in", 'See you there!');
@@ -994,24 +1070,6 @@ function RunDetailsScreenContent() {
     }
   };
 
-  const formatTime = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleTimeString('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-    });
-  };
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-    });
-  };
-
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
@@ -1039,40 +1097,20 @@ function RunDetailsScreenContent() {
   const spotsLeftMessage = getSpotsLeftMessage(run);
   const countdown = timeUntil ? formatCountdown(timeUntil) : null;
 
-  const primaryAction = (() => {
-    if (status === 'cancelled') {
-      return { key: 'cancelled' as const, label: 'Cancelled', disabled: true };
-    }
-
-    if (!isJoined) {
-      if (status === 'full') {
-        if (waitlistStatus) {
-          return {
-            key: 'leave_waitlist' as const,
-            label: `On Waitlist (#${waitlistStatus.position})`,
-            disabled: waitlistLoading,
-          };
-        }
-        return { key: 'join_waitlist' as const, label: 'Join Waitlist', disabled: waitlistLoading };
-      }
-      const priceCents = run.price_cents ?? 500;
-      const isCreator = run.created_by === user?.id;
-      const requiresPayment = priceCents > 0 && !isCreator;
-      const joinLabel = requiresPayment
-        ? `Pay $${(priceCents / 100).toFixed(0)} & Join`
-        : 'Join Game';
-      return { key: 'join' as const, label: joinLabel, disabled: joining || checkingConflicts };
-    }
-
-    // Joined
-    if (checkedIn) {
-      return { key: 'checked_in' as const, label: 'Checked In', disabled: true };
-    }
-    if (canCheckIn) {
-      return { key: 'check_in' as const, label: 'Check In', disabled: checkingIn };
-    }
-    return { key: 'leave' as const, label: 'Leave Game', disabled: leaving };
-  })();
+  const primaryAction = getPrimaryAction({
+    status,
+    isJoined,
+    waitlistStatus,
+    waitlistLoading,
+    run,
+    user,
+    joining,
+    checkingConflicts,
+    checkedIn,
+    canCheckIn,
+    checkingIn,
+    leaving,
+  });
 
   const handlePrimaryActionPress = async () => {
     if (primaryAction.disabled) return;
@@ -1088,83 +1126,80 @@ function RunDetailsScreenContent() {
 
   const isPostRun = run.status === 'completed' || status === 'completed';
 
-  const tabContent =
-    activeTab === 'details' ? (
-      <RunDetailsTab
-        run={run}
-        user={user}
-        isPostRun={isPostRun}
-        isJoined={isJoined}
-        checkedIn={checkedIn}
-        friendsGoing={friendsGoing}
-        friendsNotGoing={friendsNotGoing}
-        statusInfo={statusInfo}
-        status={status}
-        countdown={countdown}
-        timeUntil={timeUntil}
-        countdownDisplay={countdownDisplay}
-        spotsLeftMessage={spotsLeftMessage}
-        waitlistList={waitlistList}
-        waitlistStatus={waitlistStatus}
-        playerCount={playerCount}
-        distance={distance}
-        canCheckIn={canCheckIn}
-        weatherAlert={weatherAlert}
-        weatherAlertDismissed={weatherAlertDismissed}
-        weatherData={weatherData}
-        tagDetails={tagDetails}
-        toolsExpanded={toolsExpanded}
-        calendarEventId={calendarEventId}
-        calendarLoading={calendarLoading}
-        runReminderMinutes={runReminderMinutes}
-        savingRunReminders={savingRunReminders}
-        playlists={playlists}
-        onShareRun={handleShareRun}
-        onSetActiveTab={setActiveTab}
-        onToggleTools={() => setToolsExpanded((v) => !v)}
-        onAddToCalendar={handleAddToCalendar}
-        onRemoveFromCalendar={handleRemoveFromCalendar}
-        onToggleReminderMinute={toggleRunReminderMinute}
-        onSaveReminders={handleSaveRunReminderOverride}
-        onClearReminders={handleClearRunReminderOverride}
-        onRemovePlaylist={handleRemovePlaylist}
-        onOpenAddPlaylist={() => setShowAddPlaylistModal(true)}
-        onDismissWeatherAlert={() => setWeatherAlertDismissed(true)}
-        formatDate={formatDate}
-        formatTime={formatTime}
-      />
-    ) : activeTab === 'people' ? (
-      <RunPeopleTab
-        run={run}
-        user={user}
-        friendsGoing={friendsGoing}
-        waitlistList={waitlistList}
-        waitlistStatus={waitlistStatus}
-        isJoined={isJoined}
-        onShareRun={handleShareRun}
-        onUpdate={fetchRunDetails}
-      />
-    ) : (
-      <RunDiscussionTab
-        run={run}
-        user={user}
-        isJoined={isJoined}
-        comments={comments}
-        commentsLoading={commentsLoading}
-        newComment={newComment}
-        replyTo={replyTo}
-        commentSubmitting={commentSubmitting}
-        ratingValues={ratingValues}
-        submittingRatings={submittingRatings}
-        onNewCommentChange={setNewComment}
-        onReplyToChange={setReplyTo}
-        onSubmitComment={handleSubmitComment}
-        onToggleLike={handleToggleLike}
-        onDeleteComment={handleDeleteComment}
-        onUpdateRating={updateRatingValue}
-        onSubmitRating={handleSubmitRating}
-      />
-    );
+  const detailsTabProps = {
+    run,
+    user,
+    isPostRun,
+    isJoined,
+    checkedIn,
+    friendsGoing,
+    friendsNotGoing,
+    statusInfo,
+    status,
+    countdown,
+    timeUntil,
+    countdownDisplay,
+    spotsLeftMessage,
+    waitlistList,
+    waitlistStatus,
+    playerCount,
+    distance,
+    canCheckIn,
+    weatherAlert,
+    weatherAlertDismissed,
+    weatherData,
+    tagDetails,
+    toolsExpanded,
+    calendarEventId,
+    calendarLoading,
+    runReminderMinutes,
+    savingRunReminders,
+    playlists,
+    onShareRun: handleInviteFriends,
+    onSetActiveTab: setActiveTab,
+    onToggleTools: () => setToolsExpanded((v) => !v),
+    onAddToCalendar: handleAddToCalendar,
+    onRemoveFromCalendar: handleRemoveFromCalendar,
+    onToggleReminderMinute: toggleRunReminderMinute,
+    onSaveReminders: handleSaveRunReminderOverride,
+    onClearReminders: handleClearRunReminderOverride,
+    onRemovePlaylist: handleRemovePlaylist,
+    onOpenAddPlaylist: () => setShowAddPlaylistModal(true),
+    onDismissWeatherAlert: () => setWeatherAlertDismissed(true),
+    formatDate: formatRunDetailsDate,
+    formatTime: formatRunDetailsTime,
+  };
+
+  const peopleTabProps = {
+    run,
+    user,
+    friendsGoing,
+    waitlistList,
+    waitlistStatus,
+    isJoined,
+    onShareRun: handleInviteFriends,
+    onUpdate: fetchRunDetails,
+  };
+
+  const discussionTabProps = {
+    run,
+    user,
+    isJoined,
+    comments,
+    commentsLoading,
+    newComment,
+    replyTo,
+    commentSubmitting,
+    ratingValues,
+    submittingRatings,
+    onNewCommentChange: setNewComment,
+    onReplyToChange: setReplyTo,
+    onSubmitComment: handleSubmitComment,
+    onToggleLike: handleToggleLike,
+    onDeleteComment: handleDeleteComment,
+    onUpdateRating: updateRatingValue,
+    onSubmitRating: handleSubmitRating,
+  };
 
   return (
     <KeyboardAvoidingView
@@ -1333,12 +1368,12 @@ function RunDetailsScreenContent() {
       <View style={styles.quickActionsStrip}>
         <TouchableOpacity
           style={styles.quickActionBtn}
-          onPress={handleShareRun}
+          onPress={handleInviteFriends}
           accessibilityRole="button"
-          accessibilityLabel="Share run"
+          accessibilityLabel="Invite friends to this run"
         >
           <Ionicons name="share-outline" size={18} color="#34C759" />
-          <Text style={styles.quickActionLabel}>Share</Text>
+          <Text style={styles.quickActionLabel}>Invite friends</Text>
         </TouchableOpacity>
         {run.facility ? (
           <TouchableOpacity
@@ -1375,7 +1410,12 @@ function RunDetailsScreenContent() {
         }}
         scrollEventThrottle={16}
       >
-        {tabContent}
+        <RunDetailsTabContent
+          activeTab={activeTab}
+          detailsTabProps={detailsTabProps}
+          peopleTabProps={peopleTabProps}
+          discussionTabProps={discussionTabProps}
+        />
       </ScrollView>
 
       <RunActionBar
@@ -1406,53 +1446,26 @@ function RunDetailsScreenContent() {
         style={{ bottom: 84 }}
       />
 
-      {/* Share Sheet */}
-      {shareContent && (
-        <ShareSheet
-          visible={showShareSheet}
-          onClose={() => setShowShareSheet(false)}
-          content={shareContent}
-          title="Share Run"
-          onShareComplete={(platform, success) => {
-            if (success) {
-              console.log(`Shared run to ${platform}`);
-            }
-          }}
-        />
-      )}
-
-      {/* Conflict Warning Modal */}
-      <ConflictWarningModal
-        visible={conflictWarningVisible}
+      <RunDetailsOverlays
+        shareContent={shareContent}
+        showShareSheet={showShareSheet}
+        onCloseShareSheet={() => setShowShareSheet(false)}
+        conflictWarningVisible={conflictWarningVisible}
         conflicts={conflicts}
         targetRunFormat={run?.format || ''}
         onJoinAnyway={handleJoinWithConflict}
-        onCancel={() => setConflictWarningVisible(false)}
-        loading={joining}
+        onCancelConflict={() => setConflictWarningVisible(false)}
+        joining={joining}
+        run={run}
+        showPayModal={showPayModal}
+        onClosePayModal={() => setShowPayModal(false)}
+        onPaySuccess={handlePaySuccess}
+        showAddPlaylistModal={showAddPlaylistModal}
+        onCloseAddPlaylistModal={() => setShowAddPlaylistModal(false)}
+        runId={runId}
+        userId={user?.id}
+        onPlaylistAdded={fetchPlaylists}
       />
-
-      {/* Pay to Join Modal */}
-      {run && (
-        <PayToJoinModal
-          visible={showPayModal}
-          onClose={() => setShowPayModal(false)}
-          runId={run.id}
-          priceCents={run.price_cents ?? 500}
-          facilityName={run.facility?.name}
-          onSuccess={handlePaySuccess}
-        />
-      )}
-
-      {/* Add Playlist Modal */}
-      {user && runId && (
-        <AddPlaylistModal
-          visible={showAddPlaylistModal}
-          onClose={() => setShowAddPlaylistModal(false)}
-          runId={runId}
-          userId={user.id}
-          onPlaylistAdded={fetchPlaylists}
-        />
-      )}
     </KeyboardAvoidingView>
   );
 }

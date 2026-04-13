@@ -9,3 +9,6 @@ export type { RunPeopleTabProps } from './RunPeopleTab';
 
 export { RunDiscussionTab } from './RunDiscussionTab';
 export type { RunDiscussionTabProps } from './RunDiscussionTab';
+
+export { RunDetailsTabContent } from './RunDetailsTabContent';
+export { RunDetailsOverlays } from './RunDetailsOverlays';

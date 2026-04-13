@@ -321,7 +321,7 @@ function BrowseFacilitiesContent() {
           sorted.length === 0 ? styles.emptyContainer : styles.listContent
         }
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#34C759" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} progressBackgroundColor="#0a1a10" />
         }
         onEndReached={loadMore}
         onEndReachedThreshold={0.3}

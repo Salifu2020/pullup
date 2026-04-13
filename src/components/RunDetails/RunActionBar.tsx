@@ -9,6 +9,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
+import { mediumHaptic } from '../../utils/haptics';
 
 export type PrimaryActionKey =
   | 'join'
@@ -101,7 +102,10 @@ export function RunActionBar({
           styles.primaryBtn,
           primaryAction.disabled && styles.primaryBtnDisabled,
         ]}
-        onPress={onPress}
+        onPress={() => {
+          mediumHaptic();
+          onPress();
+        }}
         activeOpacity={0.9}
         disabled={primaryAction.disabled}
         accessibilityRole="button"

@@ -32,8 +32,8 @@ export function SkeletonLoader({
   useEffect(() => {
     progress.value = withRepeat(
       withTiming(1, {
-        duration: 1200,
-        easing: Easing.linear,
+        duration: 1500,
+        easing: Easing.inOut(Easing.quad),
       }),
       -1,
       false
@@ -41,10 +41,11 @@ export function SkeletonLoader({
   }, []);
 
   const animatedStyle = useAnimatedStyle(() => {
+    // Sweep further across to accommodate a slanted edge feeling
     const translateX = interpolate(
       progress.value,
       [0, 1],
-      [-SCREEN_WIDTH, SCREEN_WIDTH]
+      [-SCREEN_WIDTH, SCREEN_WIDTH * 1.5]
     );
 
     return {
@@ -56,19 +57,21 @@ export function SkeletonLoader({
     <View
       style={[
         styles.skeleton,
-        { width, height, borderRadius },
+        { width, height, borderRadius, overflow: 'hidden' },
         style,
       ]}
     >
       <AnimatedLinearGradient
         colors={[
-          'rgba(255, 255, 255, 0)',
-          'rgba(255, 255, 255, 0.12)',
-          'rgba(255, 255, 255, 0)',
+          'rgba(52, 199, 89, 0)',
+          'rgba(52, 199, 89, 0.15)',
+          'rgba(180, 255, 200, 0.1)',
+          'rgba(52, 199, 89, 0)',
         ]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={[StyleSheet.absoluteFill, animatedStyle, { width: SCREEN_WIDTH }]}
+        locations={[0, 0.4, 0.5, 1]}
+        start={{ x: 0, y: 0.2 }}
+        end={{ x: 1, y: 0.8 }}
+        style={[StyleSheet.absoluteFill, animatedStyle, { width: SCREEN_WIDTH * 1.5 }]}
       />
     </View>
   );
@@ -269,7 +272,9 @@ export function PlayersListSkeleton() {
 
 const styles = StyleSheet.create({
   skeleton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(10, 26, 16, 0.6)',
+    borderColor: 'rgba(52, 199, 89, 0.08)',
+    borderWidth: 1,
   },
   // Facility Card
   cardContainer: {

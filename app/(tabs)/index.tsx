@@ -307,6 +307,13 @@ function HomeScreenContent() {
     return list;
   }, [filtered, sortBy]);
 
+  const homeStats = useMemo(() => {
+    const openNow = facilitiesWithDistance.filter((f) => !!f.is_open).length;
+    const nearby = facilitiesWithDistance.filter((f) => (f.distance ?? Infinity) <= 3).length;
+    const withRuns = facilitiesWithDistance.filter((f) => (f.upcoming_runs_count ?? 0) > 0).length;
+    return { openNow, nearby, withRuns };
+  }, [facilitiesWithDistance]);
+
   const toggleSportType = (sportType: string) => {
     mediumHaptic();
     const s = new Set(selectedSportTypes);
@@ -390,6 +397,24 @@ function HomeScreenContent() {
           </View>
         </View>
 
+        {/* ── Personalization stats ──────────────────────────────── */}
+        {!hasActiveFilters && (
+          <View style={styles.personalizedStatsRow}>
+            <View style={styles.personalizedStatChip}>
+              <Ionicons name="flash-outline" size={14} color={Colors.accentWarm} />
+              <Text style={styles.personalizedStatText}>{homeStats.withRuns} active facilities</Text>
+            </View>
+            <View style={styles.personalizedStatChip}>
+              <Ionicons name="time-outline" size={14} color={Colors.accent} />
+              <Text style={styles.personalizedStatText}>{homeStats.openNow} open now</Text>
+            </View>
+            <View style={styles.personalizedStatChip}>
+              <Ionicons name="locate-outline" size={14} color="#5ac8fa" />
+              <Text style={styles.personalizedStatText}>{homeStats.nearby} nearby</Text>
+            </View>
+          </View>
+        )}
+
         {/* ── Filters Row ──────────────────────────────── */}
         {/* ── Search & Sort Row ──────────────────────────────── */}
         <View style={styles.searchAndSortRow}>
@@ -468,7 +493,7 @@ function HomeScreenContent() {
           keyExtractor={(item) => item?.id || String(Math.random())}
           renderItem={renderItem}
           contentContainerStyle={sorted.length === 0 ? styles.emptyContainer : undefined}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#34C759" />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} progressBackgroundColor="#0a1a10" />}
           onScroll={(e) => {
             const y = e.nativeEvent.contentOffset.y;
             const layoutH = e.nativeEvent.layoutMeasurement.height;
@@ -482,6 +507,10 @@ function HomeScreenContent() {
               {/* Quick Join */}
               {quickJoinRun && !hasActiveFilters && (
                 <View style={styles.sectionBlock}>
+                  <View style={styles.bestNextRunBanner}>
+                    <Ionicons name="sparkles-outline" size={14} color={Colors.accent} />
+                    <Text style={styles.bestNextRunBannerText}>Best next run for you</Text>
+                  </View>
                   <View style={[styles.sectionHeaderRow, styles.sectionHeaderAccent]}>
                     <View style={styles.sectionAccentBar} />
                     <Ionicons name="flash" size={18} color={Colors.accentWarm} />
@@ -605,9 +634,52 @@ const styles = StyleSheet.create({
   openNowChipTextSelected: { color: Colors.textPrimary, fontWeight: FontWeight.bold },
   clearFiltersButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 16 },
   clearFiltersButtonText: { color: Colors.accent, fontSize: FontSize.bodySmall, fontWeight: FontWeight.semiBold },
+  personalizedStatsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 4,
+    paddingBottom: 10,
+    flexWrap: 'wrap',
+  },
+  personalizedStatChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  personalizedStatText: {
+    ...T.micro,
+    color: Colors.textSecondary,
+    fontWeight: FontWeight.bold,
+  },
 
   // ── Section Headers ────
   sectionBlock: { marginBottom: 8 },
+  bestNextRunBanner: {
+    marginTop: 2,
+    marginBottom: 6,
+    marginHorizontal: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(52,199,89,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.2)',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  bestNextRunBannerText: {
+    ...T.micro,
+    color: Colors.accent,
+    fontWeight: FontWeight.bold,
+  },
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingTop: 12, paddingBottom: 10 },
   sectionHeaderAccent: { paddingLeft: 10, marginLeft: 4, borderLeftWidth: 3, borderLeftColor: Colors.accentWarm, borderRadius: 1 },
   sectionHeaderAccentGreen: { paddingLeft: 10, marginLeft: 4, borderLeftWidth: 3, borderLeftColor: Colors.accent, borderRadius: 1 },

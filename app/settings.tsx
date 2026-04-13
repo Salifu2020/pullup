@@ -17,7 +17,7 @@ import { supabase } from '../src/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenHeader } from '../src/components/ScreenHeader';
 import { T, Colors, FontSize, FontWeight, Spacing } from '../src/styles/typography';
-import { mediumHaptic, successHaptic } from '../src/utils/haptics';
+import { lightHaptic, mediumHaptic, successHaptic } from '../src/utils/haptics';
 import { SkillLevel } from '../src/types';
 import { updateSkillLevel, getSkillLevelLabel, getSkillLevelColor, getSkillLevelIcon } from '../src/services/skillLevel';
 import { getUserReminderMinutes, updateUserReminderMinutes, DEFAULT_REMINDER_MINUTES } from '../src/services/runReminders';
@@ -386,7 +386,10 @@ export default function SettingsScreen() {
                 </View>
                 <Switch
                   value={biometricEnabled}
-                  onValueChange={handleToggleBiometric}
+                  onValueChange={(val) => {
+                    lightHaptic();
+                    handleToggleBiometric(val);
+                  }}
                   trackColor={{ false: 'rgba(255,255,255,0.15)', true: 'rgba(52,199,89,0.5)' }}
                   thumbColor={biometricEnabled ? '#34C759' : '#ccc'}
                   disabled={togglingBiometric}

@@ -1,8 +1,9 @@
 import { View, StyleSheet } from 'react-native';
 import { Tabs } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
-import { AnimatedTabIcon } from '../../src/components/AnimatedTabIcon';
+  import { BlurView } from 'expo-blur';
+  import { AnimatedTabIcon } from '../../src/components/AnimatedTabIcon';
+  import { lightHaptic } from '../../src/utils/haptics';
 
 export default function TabsLayout() {
   return (
@@ -42,6 +43,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
+        listeners={{ tabPress: () => lightHaptic() }}
         options={{
           title: 'Discover',
           tabBarIcon: ({ color, size, focused }) => (
@@ -52,6 +54,7 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="feed"
+        listeners={{ tabPress: () => lightHaptic() }}
         options={{
           title: 'Activity',
           tabBarIcon: ({ color, size, focused }) => (
@@ -62,6 +65,7 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="messages"
+        listeners={{ tabPress: () => lightHaptic() }}
         options={{
           title: 'Messages',
           tabBarIcon: ({ color, size, focused }) => (
@@ -72,6 +76,7 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="profile"
+        listeners={{ tabPress: () => lightHaptic() }}
         options={{
           title: 'Profile',
           tabBarIcon: ({ color, size, focused }) => (

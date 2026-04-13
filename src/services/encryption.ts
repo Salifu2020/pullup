@@ -71,10 +71,12 @@ async function getEncryptionKey(): Promise<string> {
 /**
  * Convert ArrayBuffer to Base64 string
  */
-function arrayBufferToBase64(buffer: Uint8Array): string {
+function arrayBufferToBase64(buffer: Uint8Array | ArrayBuffer): string {
+  const bytes =
+    buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : buffer;
   let binary = '';
-  for (let i = 0; i < buffer.byteLength; i++) {
-    binary += String.fromCharCode(buffer[i]);
+  for (let i = 0; i < bytes.byteLength; i++) {
+    binary += String.fromCharCode(bytes[i]);
   }
   return btoa(binary);
 }
@@ -329,13 +331,22 @@ function isKeyBackupBlob(x: unknown): x is KeyBackupBlob {
  */
 async function deriveKeyFromPassword(password: string, salt: Uint8Array): Promise<Uint8Array> {
   const pwBytes = new TextEncoder().encode(password);
+  const first = concatBytes(salt, pwBytes);
+  const firstBuf = first.buffer.slice(
+    first.byteOffset,
+    first.byteOffset + first.byteLength
+  ) as ArrayBuffer;
   let derived = new Uint8Array(
-    await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, concatBytes(salt, pwBytes))
+    await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, firstBuf)
   );
   for (let i = 1; i < KDF_ITERATIONS; i++) {
     const combined = concatBytes(derived, salt, pwBytes);
+    const combinedBuf = combined.buffer.slice(
+      combined.byteOffset,
+      combined.byteOffset + combined.byteLength
+    ) as ArrayBuffer;
     derived = new Uint8Array(
-      await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, combined)
+      await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, combinedBuf)
     );
   }
   return derived;

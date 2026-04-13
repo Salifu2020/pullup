@@ -25,6 +25,7 @@ import { calculateDistance } from '../src/utils/distance';
 import { mediumHaptic } from '../src/utils/haptics';
 import { FacilityCard } from '../src/components/FacilityCard';
 import { FacilityCardSkeleton } from '../src/components/SkeletonLoader';
+import { MapMarkerPulse } from '../src/components/MapMarkerPulse';
 import { getFacilitiesPaginated, FACILITY_PAGE_SIZE } from '../src/services/facilities';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -262,11 +263,8 @@ function MapBrowseContent() {
   };
 
   const getMarkerColor = (facility: FacilityWithExtras) => {
-    if (selectedFacilityIds.has(facility.id)) return '#FFD700'; // Gold when selected
-    if (facility.upcoming_runs_count && facility.upcoming_runs_count > 0) {
-      return '#34C759'; // Green for facilities with runs
-    }
-    return '#8e8e93'; // Gray for no upcoming runs
+    // Legacy function, replaced by MapMarkerPulse
+    return '#8e8e93';
   };
 
   return (
@@ -401,11 +399,16 @@ function MapBrowseContent() {
                   latitude: facility.latitude,
                   longitude: facility.longitude,
                 }}
-                pinColor={getMarkerColor(facility)}
                 onPress={() => handleMarkerPress(facility)}
                 title={facility.name}
                 description={`${facility.sport_type}${facility.upcoming_runs_count ? ` • ${facility.upcoming_runs_count} runs` : ''}`}
-              />
+                tracksViewChanges={Platform.OS === 'ios' ? true : (facility.upcoming_runs_count ? facility.upcoming_runs_count > 0 : false)}
+              >
+                <MapMarkerPulse
+                  runsCount={facility.upcoming_runs_count || 0}
+                  isSelected={selectedFacilityIds.has(facility.id)}
+                />
+              </Marker>
             ))}
           </MapView>
 
@@ -439,7 +442,7 @@ function MapBrowseContent() {
           style={styles.listView}
           contentContainerStyle={styles.listContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#34C759" />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} progressBackgroundColor="#0a1a10" />
           }
           onEndReached={loadMore}
           onEndReachedThreshold={0.3}

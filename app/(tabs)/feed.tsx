@@ -284,6 +284,14 @@ export default function FeedScreen() {
     );
   }, [items, filter]);
 
+  const summary = useMemo(() => {
+    return {
+      activityCount: items.length,
+      friendsPlayingCount: friendsPlaying.length,
+      weekRuns: digest?.runsJoined ?? 0,
+    };
+  }, [items.length, friendsPlaying.length, digest?.runsJoined]);
+
   // ── Friends Playing Section ────────────────────────────────
 
   const renderFriendsPlaying = () => {
@@ -492,8 +500,26 @@ export default function FeedScreen() {
 
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Activity</Text>
+        <View>
+          <Text style={styles.headerTitle}>Activity</Text>
+          <Text style={styles.headerSubtitle}>Live updates from your courts and friends</Text>
+        </View>
         <NotificationBell />
+      </View>
+
+      <View style={styles.summaryRow}>
+        <View style={styles.summaryChip}>
+          <Ionicons name="pulse-outline" size={14} color={Colors.accent} />
+          <Text style={styles.summaryChipLabel}>{summary.activityCount} updates</Text>
+        </View>
+        <View style={styles.summaryChip}>
+          <Ionicons name="people-outline" size={14} color="#5ac8fa" />
+          <Text style={styles.summaryChipLabel}>{summary.friendsPlayingCount} playing</Text>
+        </View>
+        <View style={styles.summaryChip}>
+          <Ionicons name="flash-outline" size={14} color={Colors.accentWarm} />
+          <Text style={styles.summaryChipLabel}>{summary.weekRuns} this week</Text>
+        </View>
       </View>
 
       {/* Filter tabs */}
@@ -532,7 +558,7 @@ export default function FeedScreen() {
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#34C759" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} progressBackgroundColor="#0a1a10" />
         }
         contentContainerStyle={
           filteredItems.length === 0 ? styles.emptyContainer : styles.listContent
@@ -585,6 +611,33 @@ const styles = StyleSheet.create({
   headerTitle: {
     ...T.screenTitle,
   },
+  headerSubtitle: {
+    ...T.bodySmall,
+    color: Colors.textTertiary,
+    marginTop: 2,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+  },
+  summaryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  summaryChipLabel: {
+    ...T.micro,
+    color: Colors.textSecondary,
+    fontWeight: FontWeight.bold,
+  },
   // Filter tabs
   filterRow: {
     flexDirection: 'row',
@@ -598,12 +651,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 9,
     borderWidth: 1,
     borderColor: Colors.border,
+    backgroundColor: 'rgba(255,255,255,0.03)',
   },
   filterTabActive: {
-    backgroundColor: Colors.accentSubtle,
+    backgroundColor: 'rgba(52,199,89,0.18)',
     borderColor: Colors.accentBorder,
   },
   filterTabText: {
@@ -833,9 +887,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     borderRadius: 16,
     padding: 12,
-    marginBottom: 10,
+    marginBottom: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: 'rgba(255,255,255,0.08)',
     gap: 12,
   },
   feedCardThumbnail: {
@@ -875,7 +929,7 @@ const styles = StyleSheet.create({
   },
   feedSubtitle: {
     ...T.bodySmall,
-    color: '#889e8c',
+    color: 'rgba(255,255,255,0.68)',
     lineHeight: 18,
     marginBottom: 6,
   },
@@ -903,7 +957,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 12,
-    backgroundColor: 'rgba(52,199,89,0.12)',
+    backgroundColor: 'rgba(52,199,89,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.24)',
   },
   actionChipText: {
     ...T.micro,

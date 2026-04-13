@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -57,6 +57,21 @@ function getNotificationColor(type: string): string {
   }
 }
 
+function getNotificationCategory(type: string): string {
+  switch (type) {
+    case 'direct_message':
+      return 'Message';
+    case 'weather_alert':
+      return 'Weather';
+    case 'payment_failed':
+    case 'payment_refunded':
+    case 'payment_disputed':
+      return 'Payment';
+    default:
+      return 'Run';
+  }
+}
+
 function formatTime(dateString: string): string {
   const date = new Date(dateString);
   const now = new Date();
@@ -70,6 +85,21 @@ function formatTime(dateString: string): string {
   if (diffDays < 7) return `${diffDays}d ago`;
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
+
+function getDayBucket(dateString: string): 'Today' | 'Yesterday' | 'Earlier' {
+  const date = new Date(dateString);
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfYesterday = new Date(startOfToday);
+  startOfYesterday.setDate(startOfYesterday.getDate() - 1);
+  if (date >= startOfToday) return 'Today';
+  if (date >= startOfYesterday) return 'Yesterday';
+  return 'Earlier';
+}
+
+type NotificationListRow =
+  | { kind: 'section'; id: string; title: string }
+  | { kind: 'notification'; id: string; notification: Notification };
 
 export function NotificationSheet() {
   const router = useRouter();
@@ -148,28 +178,75 @@ export function NotificationSheet() {
     router.push('/notification-preferences');
   };
 
-  const renderItem = ({ item }: { item: Notification }) => {
-    const icon = getNotificationIcon(item.type);
-    const color = getNotificationColor(item.type);
+  const listRows = useMemo<NotificationListRow[]>(() => {
+    const sections: Record<'Today' | 'Yesterday' | 'Earlier', Notification[]> = {
+      Today: [],
+      Yesterday: [],
+      Earlier: [],
+    };
+    notifications.slice(0, 30).forEach((n) => {
+      sections[getDayBucket(n.created_at)].push(n);
+    });
+    const rows: NotificationListRow[] = [];
+    (['Today', 'Yesterday', 'Earlier'] as const).forEach((title) => {
+      const items = sections[title];
+      if (items.length === 0) return;
+      rows.push({ kind: 'section', id: `section-${title}`, title });
+      items.forEach((notification) => {
+        rows.push({ kind: 'notification', id: notification.id, notification });
+      });
+    });
+    return rows;
+  }, [notifications]);
+
+  const renderItem = ({ item }: { item: NotificationListRow }) => {
+    if (item.kind === 'section') {
+      return (
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionHeaderText}>{item.title}</Text>
+        </View>
+      );
+    }
+    const notification = item.notification;
+    const icon = getNotificationIcon(notification.type);
+    const color = getNotificationColor(notification.type);
+    const category = getNotificationCategory(notification.type);
+    const isUnread = !notification.read;
     return (
       <TouchableOpacity
-        style={[styles.notifItem, !item.read && styles.notifItemUnread]}
-        onPress={() => handleNotificationPress(item)}
+        style={[styles.notifItem, isUnread && styles.notifItemUnread]}
+        onPress={() => handleNotificationPress(notification)}
         activeOpacity={0.8}
       >
         <View style={[styles.notifIcon, { backgroundColor: color + '18' }]}>
           <Ionicons name={icon as any} size={20} color={color} />
         </View>
         <View style={styles.notifContent}>
-          <Text style={styles.notifTitle} numberOfLines={1}>{item.title}</Text>
+          <View style={styles.notifTitleRow}>
+            <Text style={styles.notifTitle} numberOfLines={1}>{notification.title}</Text>
+            <View style={[styles.categoryChip, { borderColor: color + '55', backgroundColor: color + '18' }]}>
+              <Text style={[styles.categoryChipText, { color }]}>{category}</Text>
+            </View>
+          </View>
           <Text style={styles.notifMessage} numberOfLines={2}>
-            {item.type === 'direct_message' && item.data?.preview
-              ? item.data.preview
-              : item.message}
+            {notification.type === 'direct_message' && notification.data?.preview
+              ? notification.data.preview
+              : notification.message}
           </Text>
-          <Text style={styles.notifTime}>{formatTime(item.created_at)}</Text>
+          <Text style={styles.notifTime}>{formatTime(notification.created_at)}</Text>
         </View>
-        {!item.read && <View style={styles.unreadDot} />}
+        <View style={styles.notifRight}>
+          {isUnread && (
+            <TouchableOpacity
+              onPress={() => markNotificationAsRead(notification.id)}
+              style={styles.markReadPill}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name="checkmark-done-outline" size={14} color="#34C759" />
+            </TouchableOpacity>
+          )}
+          {isUnread && <View style={styles.unreadDot} />}
+        </View>
       </TouchableOpacity>
     );
   };
@@ -221,7 +298,7 @@ export function NotificationSheet() {
           </View>
         ) : (
           <FlatList
-            data={notifications.slice(0, 20)}
+            data={listRows}
             keyExtractor={(item) => item.id}
             renderItem={renderItem}
             contentContainerStyle={notifications.length === 0 ? styles.emptyList : styles.list}
@@ -288,15 +365,54 @@ const styles = StyleSheet.create({
   // List
   list: { paddingBottom: 16 },
   emptyList: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  sectionHeader: {
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 8,
+    backgroundColor: 'rgba(255,255,255,0.02)',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.04)',
+  },
+  sectionHeaderText: {
+    color: 'rgba(255,255,255,0.55)',
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
 
   // Notification Item
   notifItem: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 14, gap: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)' },
   notifItemUnread: { backgroundColor: 'rgba(52,199,89,0.06)' },
   notifIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   notifContent: { flex: 1 },
+  notifTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
   notifTitle: { color: '#fff', fontSize: 14, fontWeight: '700', marginBottom: 2 },
+  categoryChip: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  categoryChipText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+    textTransform: 'uppercase',
+  },
   notifMessage: { color: 'rgba(255,255,255,0.6)', fontSize: 13, lineHeight: 18, marginBottom: 2 },
   notifTime: { color: 'rgba(255,255,255,0.3)', fontSize: 11, fontWeight: '500' },
+  notifRight: { alignItems: 'center', justifyContent: 'center', gap: 6 },
+  markReadPill: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(52,199,89,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.3)',
+  },
   unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#34C759', flexShrink: 0 },
 
   // See All
