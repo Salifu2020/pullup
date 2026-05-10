@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>
+    /* Scroll-reveal sections use opacity:0 only when .js is set — avoids “blank” page if script errors later. */
+    document.documentElement.classList.add('js');
+  </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="PullUp — Pickup games for soccer, basketball, volleyball, beach volleyball, tennis, and table tennis. Find runs near you and join in the app." />
@@ -438,28 +442,42 @@
         window.addEventListener('scroll', onScroll, { passive: true });
       }
 
-      const observerOptions = {
-        root: null,
-        rootMargin: '0px',
-        threshold: 0.15
-      };
+      function revealAllSections() {
+        document.querySelectorAll('.reveal').forEach(function (el) {
+          el.classList.add('active');
+        });
+      }
 
-      const observer = new IntersectionObserver((entries, observer) => {
-        entries.forEach(entry => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('active');
-            observer.unobserve(entry.target);
+      try {
+        var observerOptions = {
+          root: null,
+          rootMargin: '0px',
+          threshold: 0.15
+        };
+        var observer =
+          typeof IntersectionObserver !== 'undefined'
+            ? new IntersectionObserver(function (entries, obs) {
+                entries.forEach(function (entry) {
+                  if (entry.isIntersecting) {
+                    entry.target.classList.add('active');
+                    obs.unobserve(entry.target);
+                  }
+                });
+              }, observerOptions)
+            : null;
+
+        document.querySelectorAll('.reveal').forEach(function (el) {
+          if (prefersReducedMotion.matches) {
+            el.classList.add('active');
+          } else if (observer) {
+            observer.observe(el);
+          } else {
+            el.classList.add('active');
           }
         });
-      }, observerOptions);
-
-      document.querySelectorAll('.reveal').forEach((el) => {
-        if (prefersReducedMotion.matches) {
-          el.classList.add('active'); // skip animation if reduced motion
-        } else {
-          observer.observe(el);
-        }
-      });
+      } catch (err) {
+        revealAllSections();
+      }
 
       /* Smooth FAQ accordion: open animates height; close uses beforetoggle when supported */
       document.querySelectorAll('.faq-item').forEach(function (details) {

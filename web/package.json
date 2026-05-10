@@ -1,0 +1,9 @@
+{
+  "name": "pullup-web",
+  "private": true,
+  "description": "Static marketing site (pullup.app)",
+  "scripts": {
+    "build": "echo Static site - no build step",
+    "dev": "npx --yes serve . -l 3333"
+  }
+}
