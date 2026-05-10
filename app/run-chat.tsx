@@ -232,6 +232,7 @@ export default function RunChatScreen() {
 
       <FlatList
         ref={flatListRef}
+        style={styles.messagesScroll}
         data={messages}
         keyExtractor={(item) => item.id}
         renderItem={renderMessage}
@@ -293,13 +294,17 @@ export default function RunChatScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a1a10',
+    backgroundColor: 'transparent',
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#0a1a10',
+    backgroundColor: 'transparent',
+  },
+  messagesScroll: {
+    flex: 1,
+    backgroundColor: 'transparent',
   },
   messagesList: {
     padding: 16,
@@ -397,7 +402,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.08)',
-    backgroundColor: '#0a1a10',
+    backgroundColor: 'rgba(10,26,16,0.92)',
   },
   input: {
     flex: 1,

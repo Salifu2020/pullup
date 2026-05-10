@@ -47,6 +47,7 @@ import { cacheFacilities, getCachedFacilities } from '../../src/services/offline
 import { parseFacilities } from '../../src/utils/validation';
 import { T, Colors, FontSize, FontWeight } from '../../src/styles/typography';
 import { NotificationBell } from '../../src/components/NotificationBell';
+import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 
 type SortOption = 'name' | 'distance';
 
@@ -143,6 +144,7 @@ function HomeScreenContent() {
   const { user } = useAuth();
   const { location } = useLocation();
   const router = useRouter();
+  const bottomTabBarHeight = useBottomTabBarHeight();
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [runCountsByFacilityId, setRunCountsByFacilityId] = useState<Record<string, number>>({});
   const [nextRunByFacilityId, setNextRunByFacilityId] = useState<Record<string, string>>({});
@@ -327,7 +329,7 @@ function HomeScreenContent() {
       return {
         ...f,
         distance: dist,
-        upcoming_runs_count: runCountsByFacilityId[f.id],
+        upcoming_runs_count: runCountsByFacilityId[f.id] ?? 0,
         next_run_time: nextRunByFacilityId[f.id],
         is_open: isFacilityOpen(f),
       };
@@ -545,7 +547,11 @@ function HomeScreenContent() {
           data={sorted}
           keyExtractor={(item: FacilityWithDistance) => item?.id || String(Math.random())}
           renderItem={renderItem}
-          contentContainerStyle={sorted.length === 0 ? styles.emptyContainer : undefined}
+          contentContainerStyle={
+            sorted.length === 0
+              ? [styles.emptyContainer, { paddingBottom: bottomTabBarHeight + 24 }]
+              : { paddingBottom: bottomTabBarHeight + 24 }
+          }
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} progressBackgroundColor="#0a1a10" />}
           onScroll={scrollHandler}
           scrollEventThrottle={16}
@@ -629,7 +635,7 @@ function HomeScreenContent() {
 
 // ── Styles ──────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.bg, paddingHorizontal: 12, paddingTop: 54 },
+  container: { flex: 1, backgroundColor: 'transparent', paddingHorizontal: 12, paddingTop: 54 },
   header: { paddingBottom: 8 },
   headerTopRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 },
   greetingContainer: { flex: 1, marginRight: 12 },
@@ -763,7 +769,7 @@ const styles = StyleSheet.create({
   quickJoinBtnText: { ...T.buttonSmall },
 
   // ── Loading / Empty ────
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.bg },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent' },
   emptyContainer: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 60 },
   emptyIconCircle: { width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(52,199,89,0.08)', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   emptyText: { ...T.emptyTitle },

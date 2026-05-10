@@ -1,29 +1,16 @@
 import { View, StyleSheet } from 'react-native';
 import { Tabs } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
-  import { BlurView } from 'expo-blur';
-  import { AnimatedTabIcon } from '../../src/components/AnimatedTabIcon';
-  import { lightHaptic } from '../../src/utils/haptics';
-  import BackgroundParticles from '../../src/components/BackgroundParticles';
-  import { Colors } from '../../src/styles/typography';
+import { BlurView } from 'expo-blur';
+import { AnimatedTabIcon } from '../../src/components/AnimatedTabIcon';
+import { lightHaptic } from '../../src/utils/haptics';
 
 export default function TabsLayout() {
   return (
     <View style={styles.wrapper}>
-      <LinearGradient
-
-        colors={[
-          'rgba(52,199,89,0.06)',
-          'transparent',
-          'rgba(27,122,66,0.04)',
-        ]}
-        locations={[0, 0.35, 1]}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
       <Tabs
-      sceneContainerStyle={{ backgroundColor: 'transparent' }}
       screenOptions={{
+        /** Bottom tabs use `sceneStyle` (not `sceneContainerStyle`). Without this, `Background` uses theme `colors.background` (often white). */
+        sceneStyle: { backgroundColor: 'transparent' },
         headerShown: false,
         tabBarBackground: () => (
           <BlurView intensity={80} tint="dark" style={StyleSheet.absoluteFill} />
@@ -95,5 +82,6 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  wrapper: { flex: 1, backgroundColor: Colors.bg },
+  /** Transparent: global pitch lives in `app/_layout.tsx` */
+  wrapper: { flex: 1, backgroundColor: 'transparent' },
 });

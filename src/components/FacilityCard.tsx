@@ -193,7 +193,8 @@ export function FacilityCard({
   }
 
   // ── Full (home) ───────────────────────────────────────────────
-  const hasUpcomingRuns = (f.upcoming_runs_count ?? 0) > 0;
+  const upcomingRunsCount = f.upcoming_runs_count ?? 0;
+  const hasUpcomingRuns = upcomingRunsCount > 0;
 
   return (
     <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
@@ -263,13 +264,21 @@ export function FacilityCard({
             </TouchableOpacity>
             <View style={styles.viewRunsHint}>
               <Text style={styles.viewRunsText}>View runs</Text>
-              {f.upcoming_runs_count != null ? (
-                <View style={[styles.runCountBadge, f.upcoming_runs_count > 0 ? styles.runCountBadgeActive : styles.runCountBadgeEmpty]}>
-                  <Text style={[styles.runCountText, f.upcoming_runs_count > 0 ? styles.runCountTextActive : styles.runCountTextEmpty]}>
-                    {f.upcoming_runs_count}
-                  </Text>
-                </View>
-              ) : null}
+              <View
+                style={[
+                  styles.runCountBadge,
+                  hasUpcomingRuns ? styles.runCountBadgeActive : styles.runCountBadgeEmpty,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.runCountText,
+                    hasUpcomingRuns ? styles.runCountTextActive : styles.runCountTextEmpty,
+                  ]}
+                >
+                  {upcomingRunsCount}
+                </Text>
+              </View>
               <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.7)" />
             </View>
           </View>

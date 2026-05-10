@@ -25,7 +25,7 @@ export default function Index() {
 
   if (loading || !onboardingChecked) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0a1a10' }}>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent' }}>
         <ActivityIndicator size="large" color="#34C759" />
       </View>
     );

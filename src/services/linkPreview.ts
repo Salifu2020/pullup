@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { isRunShareContent } from '../utils/shareLinks';
 
 export interface LinkPreviewData {
   url: string;
@@ -34,6 +35,8 @@ export function extractFirstUrl(text: string): string | null {
   if (!match) return null;
   const url = match[0];
   if (/\/run-details\?runId=/i.test(url)) return null;
+  if (/share-preview/i.test(url) && /kind=run/i.test(url)) return null;
+  if (isRunShareContent(url)) return null;
   try {
     new URL(url);
     return url;

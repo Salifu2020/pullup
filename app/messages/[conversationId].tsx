@@ -51,9 +51,14 @@ import {
 import { Colors, T } from '../../src/styles/typography';
 import { ReportContentModal } from '../../src/components/ReportContentModal';
 import { getConnectionStatus } from '../../src/services/userConnections';
+import {
+  extractRunIdFromShareContent,
+  getRunShareWebUrl,
+  isRunShareContent,
+} from '../../src/utils/shareLinks';
+import { getUserReferralCode } from '../../src/services/referrals';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const RUN_LINK_REGEX = /\/run-details\?runId=([a-f0-9-]+)/i;
 const IMAGE_PATTERN = /^__IMG__\|(.+)$/;
 const VOICE_PATTERN = /^__VOICE__\|(.+)$/;
 const VIDEO_PATTERN = /^__VIDEO__\|(.+)$/;
@@ -1031,7 +1036,13 @@ export default function ConversationScreen() {
         Alert.alert('Cannot send', 'Messaging is blocked for this conversation.');
         return;
       }
-      const content = `/run-details?runId=${runId}`;
+      let content = getRunShareWebUrl(runId);
+      try {
+        const ref = await getUserReferralCode(user.id);
+        if (ref?.code) content = getRunShareWebUrl(runId, ref.code);
+      } catch {
+        /* use link without ref */
+      }
       setShowShareRunModal(false);
       mediumHaptic();
       try {
@@ -1212,9 +1223,9 @@ export default function ConversationScreen() {
       const voiceMatch = isVoice ? item.content.match(VOICE_PATTERN) : null;
       const voiceUrl = voiceMatch ? voiceMatch[1] : null;
 
-      // Check for run links
-      const runLinkMatch = !isImage && !isVoice && !isVideo ? item.content.match(RUN_LINK_REGEX) : null;
-      const runId = runLinkMatch ? runLinkMatch[1] : null;
+      // Check for run links (legacy path, https run-details, or share-preview URL)
+      const runId =
+        !isImage && !isVoice && !isVideo ? extractRunIdFromShareContent(item.content) : null;
       const genericUrl = !isImage && !isVoice && !isVideo && !runId ? extractFirstUrl(item.content) : null;
 
       // Reply quote detection
@@ -1479,6 +1490,7 @@ export default function ConversationScreen() {
       {/* Messages */}
       <FlatList
         ref={flatListRef}
+        style={styles.messagesScroll}
         data={messages}
         keyExtractor={(item) => item.id}
         renderItem={renderMessage}
@@ -1538,7 +1550,7 @@ export default function ConversationScreen() {
                 Replying to {replyTo.sender_id === user?.id ? 'yourself' : (friendName || 'them')}
               </Text>
               <Text style={styles.replyBannerText} numberOfLines={1}>
-                {IMAGE_PATTERN.test(replyTo.content) ? 'Photo' : VIDEO_PATTERN.test(replyTo.content) ? 'Video' : VOICE_PATTERN.test(replyTo.content) ? 'Voice message' : RUN_LINK_REGEX.test(replyTo.content) ? 'Run' : replyTo.content}
+                {IMAGE_PATTERN.test(replyTo.content) ? 'Photo' : VIDEO_PATTERN.test(replyTo.content) ? 'Video' : VOICE_PATTERN.test(replyTo.content) ? 'Voice message' : isRunShareContent(replyTo.content) ? 'Run' : replyTo.content}
               </Text>
             </View>
           </View>
@@ -1745,13 +1757,17 @@ export default function ConversationScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a1a10',
+    backgroundColor: 'transparent',
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#0a1a10',
+    backgroundColor: 'transparent',
+  },
+  messagesScroll: {
+    flex: 1,
+    backgroundColor: 'transparent',
   },
   // Header
   header: {

@@ -19,19 +19,7 @@ import { useAuth } from '../../src/contexts/AuthContext';
 import { createLeague, CreateLeagueInput } from '../../src/services/leagues';
 import { mediumHaptic, successHaptic } from '../../src/utils/haptics';
 import { Colors, FontSize, FontWeight } from '../../src/styles/typography';
-
-const SPORT_TYPES = [
-  'Basketball',
-  'Soccer',
-  'Football',
-  'Tennis',
-  'Volleyball',
-  'Baseball',
-  'Softball',
-  'Hockey',
-  'Pickleball',
-  'Other',
-];
+import { HOSTED_SPORT_LABELS } from '../../src/constants/sportTypes';
 
 export default function CreateLeagueScreen() {
   const router = useRouter();
@@ -140,7 +128,7 @@ export default function CreateLeagueScreen() {
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Sport Type *</Text>
             <View style={styles.sportGrid}>
-              {SPORT_TYPES.map((sport) => (
+              {HOSTED_SPORT_LABELS.map((sport) => (
                 <TouchableOpacity
                   key={sport}
                   style={[

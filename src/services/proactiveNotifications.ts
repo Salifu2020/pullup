@@ -19,18 +19,9 @@ export function isFacilityLikelyOutdoor(facility: Facility): boolean {
   if (amenities.some((a) => a.includes('indoor court') || a.includes('indoor gym'))) return false;
   if (sport.includes('outdoor') || sport.includes('beach') || sport.includes('street')) return true;
 
-  const outdoorish = [
-    'soccer',
-    'football',
-    'rugby',
-    'baseball',
-    'softball',
-    'lacrosse',
-    'ultimate',
-    'track',
-    'tennis',
-  ];
-  const indoorish = ['basketball', 'volleyball', 'badminton', 'squash', 'racquetball', 'pickleball'];
+  /** Hosted sports only — rough outdoor vs indoor bias for weather nudges */
+  const outdoorish = ['soccer', 'tennis', 'beach'];
+  const indoorish = ['basketball', 'volleyball', 'table tennis'];
   if (outdoorish.some((k) => sport.includes(k))) return true;
   if (indoorish.some((k) => sport.includes(k))) return false;
   return true;

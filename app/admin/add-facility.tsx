@@ -18,6 +18,7 @@ import { pickImage, uploadImageToStorage } from '../../src/services/imageUpload'
 import * as SecureStore from 'expo-secure-store';
 import { AdminScreenHeader } from '../../src/components/admin/AdminScreenHeader';
 import { AdminColors, AdminRadii } from '../../src/styles/adminTheme';
+import { HOSTED_SPORT_LABELS } from '../../src/constants/sportTypes';
 
 export default function AddFacilityScreen() {
   const router = useRouter();
@@ -51,8 +52,6 @@ export default function AddFacilityScreen() {
   const [operatingHours, setOperatingHours] = useState<{ [key: string]: string }>({});
   
   const availableAmenities = ['Parking', 'Restrooms', 'Equipment', 'Water', 'Lighting', 'Seating'];
-  const SPORT_TYPES = ['Basketball', 'Soccer', 'Football', 'Tennis', 'Volleyball', 'Baseball', 'Softball', 'Hockey', 'Pickleball', 'Other'];
-  const [customSportType, setCustomSportType] = useState('');
   const daysOfWeek = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
   const dayLabels: { [key: string]: string } = {
     monday: 'Monday',
@@ -70,7 +69,6 @@ export default function AddFacilityScreen() {
       await SecureStore.setItemAsync('facility_form_state', JSON.stringify({
         name,
         sportType,
-        customSportType,
         address,
         latitude,
         longitude,
@@ -93,7 +91,6 @@ export default function AddFacilityScreen() {
         if (state.facilityId === params.facilityId || (!params.facilityId && !state.facilityId)) {
           if (state.name) setName(state.name);
           if (state.sportType) setSportType(state.sportType);
-          if (state.customSportType) setCustomSportType(state.customSportType);
           if (state.address) setAddress(state.address);
           // Don't restore coordinates if we have new ones from map picker
           if (!params.selectedLat && !params.selectedLng) {
@@ -223,19 +220,10 @@ export default function AddFacilityScreen() {
       if (data) {
         setName(data.name || '');
         const dbSport = (data.sport_type || '').trim();
-        const presetMatch = SPORT_TYPES.find(
-          (s) => s.toLowerCase() === dbSport.toLowerCase() && s !== 'Other'
+        const presetMatch = HOSTED_SPORT_LABELS.find(
+          (s) => s.toLowerCase() === dbSport.toLowerCase()
         );
-        if (presetMatch) {
-          setSportType(presetMatch);
-          setCustomSportType('');
-        } else if (dbSport) {
-          setSportType('Other');
-          setCustomSportType(dbSport);
-        } else {
-          setSportType('');
-          setCustomSportType('');
-        }
+        setSportType(presetMatch || '');
         setAddress(data.address || '');
         setDescription(data.description || '');
         setPhone(data.phone || '');
@@ -276,9 +264,9 @@ export default function AddFacilityScreen() {
       return;
     }
 
-    const effectiveSport = (sportType === 'Other' ? customSportType : sportType).trim();
-    if (!effectiveSport) {
-      Alert.alert('Missing info', 'Please select or enter a sport type.');
+    const effectiveSport = sportType.trim();
+    if (!effectiveSport || !HOSTED_SPORT_LABELS.some((s) => s === effectiveSport)) {
+      Alert.alert('Missing info', 'Please select a sport type.');
       return;
     }
 
@@ -444,14 +432,11 @@ export default function AddFacilityScreen() {
 
         <Text style={styles.label}>Sport type</Text>
         <View style={styles.sportChipsContainer}>
-          {SPORT_TYPES.map((sport) => (
+          {HOSTED_SPORT_LABELS.map((sport) => (
             <TouchableOpacity
               key={sport}
               style={[styles.sportChip, sportType === sport && styles.sportChipSelected]}
-              onPress={() => {
-                setSportType(sport);
-                if (sport !== 'Other') setCustomSportType('');
-              }}
+              onPress={() => setSportType(sport)}
             >
               <Text style={[styles.sportChipText, sportType === sport && styles.sportChipTextSelected]}>
                 {sport}
@@ -459,15 +444,6 @@ export default function AddFacilityScreen() {
             </TouchableOpacity>
           ))}
         </View>
-        {sportType === 'Other' && (
-          <TextInput
-            style={[styles.input, { marginTop: 8 }]}
-            value={customSportType}
-            onChangeText={setCustomSportType}
-            placeholder="Enter sport type..."
-            placeholderTextColor="rgba(255,255,255,0.5)"
-          />
-        )}
 
         <Text style={styles.label}>Address (optional)</Text>
         <View style={styles.addressRow}>

@@ -1,7 +1,7 @@
 import { Share, Linking, Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import * as ExpoLinking from 'expo-linking';
 import { Run, User } from '../types';
+import { getFacilityShareWebUrl, getRunShareWebUrl } from '../utils/shareLinks';
 import { UserStatistics } from './userStatistics';
 
 // Social media platform types
@@ -162,9 +162,7 @@ export function generateRunShareContent(options: ShareRunOptions): ShareContent 
     hour12: true,
   });
 
-  const url = ExpoLinking.createURL('/run-details', {
-    queryParams: { runId: run.id },
-  });
+  const url = getRunShareWebUrl(run.id);
 
   const hostText = isHost ? "I'm hosting" : "Join me for";
   const spotsText = playerCount !== undefined && run.max_players 
@@ -268,7 +266,7 @@ export function generateFacilityShareContent(options: ShareFacilityOptions): Sha
   const { facilityId, facilityName, sportType, address, rating } = options;
   const sportEmoji = getSportEmoji(sportType);
   
-  const url = ExpoLinking.createURL(`/facility/${facilityId}`);
+  const url = getFacilityShareWebUrl(facilityId);
 
   let message = `${sportEmoji} Check out ${facilityName} on PullUp!`;
   if (rating) {
@@ -498,7 +496,7 @@ async function shareViaEmail(content: ShareContent): Promise<{ success: boolean;
  */
 function getSportEmoji(sportType: string): string {
   const sportEmojis: Record<string, string> = {
-    basketball: '⚽',
+    basketball: '🏀',
     soccer: '⚽',
     football: '🏈',
     tennis: '🎾',
@@ -520,6 +518,8 @@ function getSportEmoji(sportType: string): string {
     gym: '🏋️',
     pickleball: '🏓',
     badminton: '🏸',
+    'beach volleyball': '🏖️',
+    'table tennis': '🏓',
     cricket: '🏏',
     rugby: '🏉',
     lacrosse: '🥍',

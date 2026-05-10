@@ -21,20 +21,9 @@ import { completeOnboarding } from '../../src/services/onboarding';
 import { SkillLevel } from '../../src/types';
 import { mediumHaptic, successHaptic } from '../../src/utils/haptics';
 import { Colors } from '../../src/styles/typography';
+import { ONBOARDING_SPORT_OPTIONS } from '../../src/constants/sportTypes';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-
-// ── Data ──────────────────────────────────────────────────────────
-const SPORT_OPTIONS = [
-  { key: 'basketball', label: 'Basketball', icon: 'basketball-outline', emoji: '⚽' },
-  { key: 'soccer', label: 'Soccer', icon: 'football-outline', emoji: '⚽' },
-  { key: 'volleyball', label: 'Volleyball', icon: 'tennisball-outline', emoji: '🏐' },
-  { key: 'tennis', label: 'Tennis', icon: 'tennisball-outline', emoji: '🎾' },
-  { key: 'football', label: 'Football', icon: 'american-football-outline', emoji: '🏈' },
-  { key: 'baseball', label: 'Baseball', icon: 'baseball-outline', emoji: '⚾' },
-  { key: 'pickleball', label: 'Pickleball', icon: 'tennisball-outline', emoji: '🏓' },
-  { key: 'badminton', label: 'Badminton', icon: 'tennisball-outline', emoji: '🏸' },
-];
 
 const SKILL_LEVELS: { key: SkillLevel; label: string; description: string; icon: string; color: string }[] = [
   { key: 'beginner', label: 'Beginner', description: 'Just getting started', icon: 'leaf-outline', color: '#4CD964' },
@@ -262,7 +251,7 @@ export default function OnboardingScreen() {
               <Text style={styles.stepTitle}>Pick your sports</Text>
               <Text style={styles.stepDescription}>Select the sports you like to play.{'\n'}We'll personalize your feed.</Text>
               <View style={styles.sportGrid}>
-                {SPORT_OPTIONS.map((sport) => {
+                {ONBOARDING_SPORT_OPTIONS.map((sport) => {
                   const sel = selectedSports.has(sport.key);
                   return (
                     <TouchableOpacity

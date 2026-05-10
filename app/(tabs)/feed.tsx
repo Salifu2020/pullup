@@ -40,6 +40,7 @@ import { AnimatedPressable } from '../../src/components/AnimatedPressable';
 import { AnimatedListItem, FadeInView } from '../../src/components/AnimatedList';
 import { FeedScreenSkeleton } from '../../src/components/SkeletonLoader';
 import { T, Colors, FontSize, FontWeight } from '../../src/styles/typography';
+import { CHAT_PITCH_BASE } from '../../src/components/ChatPitchBackground';
 import { NotificationBell } from '../../src/components/NotificationBell';
 import BackgroundParticles from '../../src/components/BackgroundParticles';
 
@@ -555,7 +556,7 @@ export default function FeedScreen() {
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} progressBackgroundColor="#0a1a10" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} progressBackgroundColor={CHAT_PITCH_BASE} />
         }
         contentContainerStyle={
           filteredItems.length === 0 ? styles.emptyContainer : styles.listContent
@@ -594,7 +595,7 @@ export default function FeedScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.bg,
+    backgroundColor: 'transparent',
   },
   // Header
   header: {

@@ -36,6 +36,18 @@ const SPORT_SUGGESTIONS: Record<string, { good: string[]; bad: string[]; icon: s
     icon: 'fitness',
     color: '#2196F3',
   },
+  'beach volleyball': {
+    good: ['Clear', 'Mainly clear', 'Partly cloudy'],
+    bad: ['Rain', 'Rain showers', 'Thunderstorm', 'Wind'],
+    icon: 'sunny',
+    color: '#03A9F4',
+  },
+  'table tennis': {
+    good: ['Clear', 'Mainly clear', 'Partly cloudy'],
+    bad: ['Rain', 'Thunderstorm'],
+    icon: 'tennisball',
+    color: '#9E9E9E',
+  },
   default: {
     good: ['Clear', 'Mainly clear', 'Partly cloudy'],
     bad: ['Rain', 'Rain showers', 'Thunderstorm', 'Snow', 'Freezing rain'],

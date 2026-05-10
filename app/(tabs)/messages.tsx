@@ -10,6 +10,7 @@ import {
   Alert,
   Animated,
   Dimensions,
+  Platform,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -29,7 +30,8 @@ import { AnimatedListItem, FadeInView } from '../../src/components/AnimatedList'
 import { MessagesScreenSkeleton } from '../../src/components/SkeletonLoader';
 import { mediumHaptic, successHaptic } from '../../src/utils/haptics';
 import { T, Colors, FontSize, FontWeight } from '../../src/styles/typography';
-import BackgroundParticles from '../../src/components/BackgroundParticles';
+import { CHAT_PITCH_BASE } from '../../src/components/ChatPitchBackground';
+import { isRunShareContent } from '../../src/utils/shareLinks';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const PINNED_STORAGE_KEY = '@pullup_pinned_conversations';
@@ -59,7 +61,7 @@ function formatLastMessage(msg: any, userId?: string): string {
   const content = msg.content || '';
   if (content.startsWith('__IMG__|')) return '📷 Photo';
   if (content.startsWith('__VOICE__|')) return '🎤 Voice message';
-  if (content.includes('/run-details?runId=')) return '⚽ Shared a run';
+  if (isRunShareContent(content)) return '⚽ Shared a run';
   const prefix = msg.sender_id === userId ? 'You: ' : '';
   return prefix + content;
 }
@@ -182,7 +184,11 @@ function SwipeableRow({
 
       {/* Foreground card */}
       <Animated.View
-        style={{ transform: [{ translateX }], backgroundColor: '#0a1a10', borderRadius: 20 }}
+        style={{
+          transform: [{ translateX }],
+          backgroundColor: Colors.surfaceCard,
+          borderRadius: 20,
+        }}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
@@ -515,7 +521,9 @@ export default function MessagesTabScreen() {
             <NotificationBell />
           </View>
         </View>
-        <MessagesScreenSkeleton />
+        <View style={styles.loadingSkeletonWrap}>
+          <MessagesScreenSkeleton />
+        </View>
       </View>
     );
   }
@@ -524,7 +532,6 @@ export default function MessagesTabScreen() {
 
   return (
     <View style={styles.container}>
-      <BackgroundParticles />
       {/* Header */}
       <View style={styles.header}>
         <View>
@@ -592,11 +599,18 @@ export default function MessagesTabScreen() {
 
       {/* Conversation List */}
       <FlatList
+        style={styles.listScroll}
         data={sortedConversations}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} progressBackgroundColor="#0a1a10" />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor="#ffffff"
+            colors={['#ffffff']}
+            progressBackgroundColor={CHAT_PITCH_BASE}
+          />
         }
         contentContainerStyle={
           sortedConversations.length === 0 ? styles.emptyContainer : styles.listContent
@@ -633,7 +647,14 @@ export default function MessagesTabScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.bg,
+    backgroundColor: 'transparent',
+  },
+  listScroll: {
+    flex: 1,
+    backgroundColor: 'transparent',
+  },
+  loadingSkeletonWrap: {
+    flex: 1,
   },
 
   // Header
@@ -751,7 +772,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     borderRadius: 20,
     overflow: 'hidden',
-    backgroundColor: '#0a1a10',
+    backgroundColor: 'transparent',
   },
   swipeActionsRow: {
     position: 'absolute',
@@ -780,24 +801,62 @@ const styles = StyleSheet.create({
     ...T.micro,
   },
 
-  // Conversation Card
+  // Conversation Card — opaque surface so rows read clearly over pitch background
   conversationCard: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 16,
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    backgroundColor: Colors.surfaceCard,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderColor: Colors.surfaceCardBorder,
     gap: 14,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.35,
+        shadowRadius: 10,
+      },
+      android: {
+        elevation: 5,
+      },
+      default: {},
+    }),
   },
   conversationCardUnread: {
-    backgroundColor: 'rgba(52,199,89,0.08)',
-    borderColor: 'rgba(52,199,89,0.15)',
+    backgroundColor: '#152a1e',
+    borderColor: 'rgba(52, 199, 89, 0.45)',
+    borderWidth: 1,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#34C759',
+        shadowOffset: { width: 0, height: 0 },
+        shadowOpacity: 0.22,
+        shadowRadius: 12,
+      },
+      android: {
+        elevation: 6,
+      },
+      default: {},
+    }),
   },
   conversationCardPinned: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: '#1a2218',
+    borderColor: Colors.accentWarmBorder,
+    borderWidth: 1,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.3,
+        shadowRadius: 10,
+      },
+      android: {
+        elevation: 5,
+      },
+      default: {},
+    }),
   },
 
   // Avatar
@@ -832,7 +891,7 @@ const styles = StyleSheet.create({
     borderRadius: 7,
     backgroundColor: '#34C759',
     borderWidth: 2.5,
-    borderColor: Colors.bg,
+    borderColor: Colors.surfaceCard,
     shadowColor: '#34C759',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.8,

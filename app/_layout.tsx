@@ -8,7 +8,7 @@ import { NotificationCenterProvider } from '../src/contexts/NotificationCenterCo
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
-import { Colors } from '../src/styles/typography';
+import { ChatPitchBackground, CHAT_PITCH_BASE } from '../src/components/ChatPitchBackground';
 import { NotificationSheet } from '../src/components/NotificationSheet';
 import { initErrorTracking } from '../src/services/errorTracking';
 import { startProximityMonitoring } from '../src/services/geofenceCheckIn';
@@ -110,23 +110,32 @@ export default function RootLayout() {
   const publishableKey = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? 'pk_test_placeholder';
 
   const inner = (
-    <View style={{ flex: 1, backgroundColor: Colors.bg }}>
-      <ErrorBoundary>
-        <StripeProvider publishableKey={publishableKey}>
-          <AuthProvider>
-            <NotificationProvider>
-              <NotificationCenterProvider>
-                <StatusBar style="light" />
-                <AuthGuard />
-                <GeofenceMonitor />
-                <AnalyticsTracker />
-                <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right', contentStyle: { backgroundColor: Colors.bg } }} />
-                <NotificationSheet />
-              </NotificationCenterProvider>
-            </NotificationProvider>
-          </AuthProvider>
-        </StripeProvider>
-      </ErrorBoundary>
+    <View style={{ flex: 1, backgroundColor: CHAT_PITCH_BASE }}>
+      <ChatPitchBackground />
+      <View style={{ flex: 1 }}>
+        <ErrorBoundary>
+          <StripeProvider publishableKey={publishableKey}>
+            <AuthProvider>
+              <NotificationProvider>
+                <NotificationCenterProvider>
+                  <StatusBar style="light" />
+                  <AuthGuard />
+                  <GeofenceMonitor />
+                  <AnalyticsTracker />
+                  <Stack
+                    screenOptions={{
+                      headerShown: false,
+                      animation: 'slide_from_right',
+                      contentStyle: { backgroundColor: 'transparent' },
+                    }}
+                  />
+                  <NotificationSheet />
+                </NotificationCenterProvider>
+              </NotificationProvider>
+            </AuthProvider>
+          </StripeProvider>
+        </ErrorBoundary>
+      </View>
     </View>
   );
 
