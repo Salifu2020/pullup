@@ -1032,6 +1032,14 @@ body::after {
   text-decoration: underline;
 }
 
+.legal-cta-wrap {
+  margin-top: 1rem;
+}
+
+.legal-cta-wrap .nav-cta {
+  display: inline-flex;
+}
+
 /* 404 page */
 .error-content {
   text-align: center;

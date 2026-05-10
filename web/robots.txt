@@ -1,0 +1,6 @@
+# https://www.robotstxt.org/robotstxt.html
+User-agent: *
+Allow: /
+
+# Marketing and legal HTML; API and app deep links are not served from this host.
+Sitemap: https://pullup.app/sitemap.xml

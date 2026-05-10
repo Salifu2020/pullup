@@ -4,9 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="PullUp — Pickup games for soccer, basketball, volleyball, beach volleyball, tennis, and table tennis. Find runs near you and join in the app." />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <title>PullUp — Find Pickup Games Near You</title>
+  <link rel="alternate" hreflang="en-US" href="https://pullup.app/" />
+  <link rel="alternate" hreflang="x-default" href="https://pullup.app/" />
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
+  <meta property="og:locale" content="en_US" />
   <meta property="og:title" content="PullUp — Find Pickup Games Near You" />
   <meta property="og:description" content="Soccer, basketball, volleyball, beach volleyball, tennis, and table tennis. Discover local runs, pay to join, and get in the game." />
   <meta property="og:url" content="https://pullup.app/" />
@@ -20,6 +24,7 @@
   <meta name="twitter:description" content="Soccer, basketball, volleyball, beach volleyball, tennis, and table tennis. Discover local runs, pay to join, and get in the game." />
   <meta name="twitter:image" content="https://pullup.app/og-image.png" />
   <link rel="canonical" href="https://pullup.app/" />
+  <meta name="theme-color" content="#083916" />
   <link rel="icon" href="favicon.png" type="image/png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -62,6 +67,7 @@
     "operatingSystem": "iOS, Android",
     "description": "Find and join local pickup games: soccer, basketball, volleyball, beach volleyball, tennis, and table tennis. Discover local runs, pay to join, and get in the game.",
     "url": "https://pullup.app",
+    "publisher": { "@id": "https://pullup.app/#organization" },
     "sameAs": [
       "https://apps.apple.com/app/pullup",
       "https://play.google.com/store/apps/details?id=com.pullup.app"
@@ -76,10 +82,32 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "WebSite",
-    "name": "PullUp",
-    "description": "Find and join local pickup sports games near you.",
-    "url": "https://pullup.app"
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://pullup.app/#organization",
+        "name": "PullUp",
+        "url": "https://pullup.app/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://pullup.app/favicon.png"
+        },
+        "sameAs": [
+          "https://www.instagram.com/pullup305/",
+          "https://x.com/pullupapp",
+          "https://www.linkedin.com/company/pullup-inc"
+        ]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://pullup.app/#website",
+        "name": "PullUp",
+        "url": "https://pullup.app/",
+        "description": "Pickup games for soccer, basketball, volleyball, beach volleyball, tennis, and table tennis. Find local runs, pay to join, and play near you.",
+        "publisher": { "@id": "https://pullup.app/#organization" },
+        "inLanguage": "en-US"
+      }
+    ]
   }
   </script>
   <script type="application/ld+json">
@@ -127,7 +155,7 @@
     "@context": "https://schema.org",
     "@type": "HowTo",
     "name": "How to find and join pickup games with PullUp",
-    "description": "Get from couch to court in three simple steps: find runs near you, join with one tap, and check in when you arrive.",
+    "description": "Get from couch to court in three simple steps: find runs near you for soccer, basketball, volleyball, beach volleyball, tennis, or table tennis; join with one tap; check in when you arrive.",
     "step": [
       {
         "@type": "HowToStep",
@@ -156,7 +184,7 @@
   <div class="page">
     <header class="header" id="header">
       <nav class="nav">
-        <a href="#" class="logo" aria-label="PullUp Home">
+        <a href="https://pullup.app/" class="logo" aria-label="PullUp Home">
           <img src="favicon.png" alt="" class="logo-icon" width="32" height="32" />
           <span class="logo-text">PullUp</span>
         </a>
@@ -164,6 +192,7 @@
           <a href="#features" class="nav-link">Features</a>
           <a href="#how-it-works" class="nav-link">How it works</a>
           <a href="#testimonials" class="nav-link">Reviews</a>
+          <a href="for-organizers.html" class="nav-link">For organizers</a>
           <a href="#faq" class="nav-link">FAQ</a>
           <a href="#download" class="nav-cta btn-download">Download</a>
         </div>
@@ -362,6 +391,7 @@
 
     <footer class="footer">
       <div class="footer-links">
+        <a href="for-organizers.html">For organizers</a>
         <a href="privacy-policy.html">Privacy Policy</a>
         <a href="terms-of-service.html">Terms of Service</a>
         <a href="mailto:pullup433@gmail.com">Contact</a>
