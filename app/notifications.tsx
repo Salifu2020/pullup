@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -13,9 +13,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { ScreenHeader } from '../src/components/ScreenHeader';
 import { useNotificationCenter } from '../src/contexts/NotificationCenterContext';
 import { Notification } from '../src/types';
+import { ReportContentModal } from '../src/components/ReportContentModal';
+import { buildNotificationReportDraft } from '../src/services/notificationReport';
+import { mediumHaptic, successHaptic } from '../src/utils/haptics';
 
 export default function NotificationsScreen() {
   const router = useRouter();
+  const [reportNotif, setReportNotif] = useState<Notification | null>(null);
   const {
     notifications,
     unreadCount,
@@ -170,6 +174,11 @@ export default function NotificationsScreen() {
       <TouchableOpacity
         style={[styles.notificationItem, !item.read && styles.unreadItem]}
         onPress={() => handleNotificationPress(item)}
+        onLongPress={() => {
+          mediumHaptic();
+          setReportNotif(item);
+        }}
+        delayLongPress={450}
       >
         <View style={[styles.iconContainer, { backgroundColor: color + '20' }]}>
           <Ionicons name={icon as any} size={24} color={color} />
@@ -187,6 +196,8 @@ export default function NotificationsScreen() {
       </TouchableOpacity>
     );
   };
+
+  const reportDraft = reportNotif ? buildNotificationReportDraft(reportNotif) : null;
 
   return (
     <View style={styles.container}>
@@ -234,6 +245,22 @@ export default function NotificationsScreen() {
           }
         />
       )}
+
+      {reportDraft ? (
+        <ReportContentModal
+          visible={Boolean(reportNotif)}
+          onClose={() => setReportNotif(null)}
+          title={reportDraft.title}
+          subtitle={reportDraft.subtitle}
+          targetType={reportDraft.targetType}
+          targetId={reportDraft.targetId}
+          subjectUserId={reportDraft.subjectUserId}
+          onSubmitted={() => {
+            successHaptic();
+            setReportNotif(null);
+          }}
+        />
+      ) : null}
     </View>
   );
 }

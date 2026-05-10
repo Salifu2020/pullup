@@ -149,17 +149,17 @@ export function RainCheckAlertCard({
       {weather && (
         <View style={styles.weatherDetails}>
           <View style={styles.weatherItem}>
-            <Ionicons name="thermometer-outline" size={16} color="#666" />
+            <Ionicons name="thermometer-outline" size={16} color="rgba(255,255,255,0.6)" />
             <Text style={styles.weatherText}>{Math.round(weather.temperatureF)}°F</Text>
           </View>
           {weather.precipitationProbability !== undefined && (
             <View style={styles.weatherItem}>
-              <Ionicons name="water-outline" size={16} color="#666" />
+              <Ionicons name="water-outline" size={16} color="rgba(255,255,255,0.6)" />
               <Text style={styles.weatherText}>{weather.precipitationProbability}% precip</Text>
             </View>
           )}
           <View style={styles.weatherItem}>
-            <Ionicons name="cloud-outline" size={16} color="#666" />
+            <Ionicons name="cloud-outline" size={16} color="rgba(255,255,255,0.6)" />
             <Text style={styles.weatherText}>{weather.label}</Text>
           </View>
         </View>
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   },
   // Alert Card styles
   alertCard: {
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 12,
     padding: 16,
     borderLeftWidth: 4,
@@ -231,11 +231,11 @@ const styles = StyleSheet.create({
   alertTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: '#fff',
   },
   alertFacility: {
     fontSize: 13,
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
     marginTop: 2,
   },
   dismissButton: {
@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
   },
   alertMessage: {
     fontSize: 14,
-    color: '#555',
+    color: 'rgba(255,255,255,0.5)',
     lineHeight: 20,
     marginBottom: 12,
   },
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#eee',
+    borderTopColor: 'rgba(255,255,255,0.06)',
     marginBottom: 12,
   },
   weatherItem: {
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
   },
   weatherText: {
     fontSize: 13,
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
   },
   alertActions: {
     flexDirection: 'row',

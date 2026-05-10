@@ -13,9 +13,9 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { supabase } from '../../src/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
-import { ScreenHeader } from '../../src/components/ScreenHeader';
-import { FacilityCard } from '../../src/components/FacilityCard';
 import { Facility } from '../../src/types';
+import { AdminScreenHeader } from '../../src/components/admin/AdminScreenHeader';
+import { AdminColors, AdminRadii } from '../../src/styles/adminTheme';
 
 export default function ManageFacilitiesScreen() {
   const { user } = useAuth();
@@ -91,8 +91,8 @@ export default function ManageFacilitiesScreen() {
 
   const handleDelete = (facility: Facility) => {
     Alert.alert(
-      'Delete Facility',
-      `Are you sure you want to delete "${facility.name}"? This will also delete all associated runs.`,
+      'Staff delete facility',
+      `You are deleting "${facility.name}" as staff. This also removes associated runs and cannot be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -134,31 +134,47 @@ export default function ManageFacilitiesScreen() {
     fetchFacilities();
   };
 
+  const formatSport = (sport?: string | null) => {
+    if (!sport) return 'Unspecified';
+    return sport.charAt(0).toUpperCase() + sport.slice(1);
+  };
+
   const renderFacility = ({ item }: { item: Facility }) => (
-    <FacilityCard
-      facility={item}
-      variant="compact"
+    <TouchableOpacity
+      style={styles.facilityRow}
       onPress={() => router.push({ pathname: '/facility/[facilityId]', params: { facilityId: item.id } })}
-      renderActions={() => (
-        <>
+      activeOpacity={0.82}
+    >
+      <View style={styles.facilityMain}>
+        <Text style={styles.facilityName} numberOfLines={1}>{item.name}</Text>
+        <View style={styles.facilityMetaRow}>
+          <Text style={styles.facilityPill}>{formatSport(item.sport_type)}</Text>
+          <Text style={styles.facilityId}>ID {item.id.slice(0, 8)}</Text>
+        </View>
+        <Text style={styles.facilityAddress} numberOfLines={1}>
+          {item.address || 'No address on file'}
+        </Text>
+      </View>
+      <View style={styles.rowActions}>
           <TouchableOpacity
             style={styles.editButton}
             onPress={() => router.push({ pathname: '/admin/add-facility', params: { facilityId: item.id } })}
+            accessibilityLabel={`Edit ${item.name}`}
+            accessibilityRole="button"
           >
-            <Ionicons name="create-outline" size={20} color="#34C759" />
+            <Ionicons name="create-outline" size={20} color={AdminColors.accentStrong} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.deleteButton} onPress={() => handleDelete(item)}>
-            <Ionicons name="trash-outline" size={20} color="#FF3B30" />
+            <Ionicons name="trash-outline" size={20} color={AdminColors.danger} />
           </TouchableOpacity>
-        </>
-      )}
-    />
+      </View>
+    </TouchableOpacity>
   );
 
   if (!isAdmin) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#34C759" />
+        <ActivityIndicator size="large" color={AdminColors.accentStrong} />
       </View>
     );
   }
@@ -166,27 +182,28 @@ export default function ManageFacilitiesScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#34C759" />
+        <ActivityIndicator size="large" color={AdminColors.accentStrong} />
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <ScreenHeader
-        title="Manage Facilities"
-        actions={[{ icon: 'add', onPress: () => router.push('/admin/add-facility'), color: '#34C759' }]}
+      <AdminScreenHeader
+        title="Facility management"
+        subtitle={`${facilities.length} registered ${facilities.length === 1 ? 'facility' : 'facilities'}`}
+        actions={[{ icon: 'add', label: 'Register', onPress: () => router.push('/admin/add-facility') }]}
       />
 
       {facilities.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="location-outline" size={64} color="rgba(255,255,255,0.3)" />
+          <Ionicons name="business-outline" size={64} color={AdminColors.textFaint} />
           <Text style={styles.emptyText}>No facilities yet</Text>
           <TouchableOpacity
             style={styles.addFirstButton}
             onPress={() => router.push('/admin/add-facility')}
           >
-            <Text style={styles.addFirstButtonText}>Add First Facility</Text>
+            <Text style={styles.addFirstButtonText}>Register first facility</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -195,7 +212,13 @@ export default function ManageFacilitiesScreen() {
           renderItem={renderFacility}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#ffffff" colors={['#ffffff']} />}
+          ListHeaderComponent={
+            <View style={styles.opsStrip}>
+              <Text style={styles.opsStripLabel}>Facility ops</Text>
+              <Text style={styles.opsStripValue}>{facilities.length} records</Text>
+            </View>
+          }
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={AdminColors.accentStrong} colors={[AdminColors.accentStrong]} />}
         />
       )}
     </View>
@@ -205,22 +228,114 @@ export default function ManageFacilitiesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a1a10',
+    backgroundColor: AdminColors.bg,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#0a1a10',
+    backgroundColor: AdminColors.bg,
   },
   list: {
     padding: 16,
+    paddingBottom: 28,
+  },
+  opsStrip: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: AdminColors.surface,
+    borderRadius: AdminRadii.control,
+    borderWidth: 1,
+    borderColor: AdminColors.border,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 10,
+  },
+  opsStripLabel: {
+    color: AdminColors.accentStrong,
+    fontSize: 11,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  opsStripValue: {
+    color: AdminColors.text,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  facilityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    marginBottom: 10,
+    borderRadius: AdminRadii.card,
+    backgroundColor: AdminColors.surface,
+    borderWidth: 1,
+    borderColor: AdminColors.borderMuted,
+  },
+  facilityMain: {
+    flex: 1,
+    minWidth: 0,
+  },
+  facilityName: {
+    color: AdminColors.text,
+    fontSize: 15,
+    fontWeight: '800',
+    marginBottom: 6,
+  },
+  facilityMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 5,
+  },
+  facilityPill: {
+    color: AdminColors.accentStrong,
+    fontSize: 11,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    backgroundColor: AdminColors.accentSoft,
+    borderRadius: AdminRadii.chip,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    overflow: 'hidden',
+  },
+  facilityId: {
+    color: AdminColors.textFaint,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  facilityAddress: {
+    color: AdminColors.textMuted,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  rowActions: {
+    flexDirection: 'row',
+    gap: 6,
   },
   editButton: {
-    padding: 8,
+    width: 36,
+    height: 36,
+    borderRadius: AdminRadii.control,
+    backgroundColor: AdminColors.accentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: AdminColors.border,
   },
   deleteButton: {
-    padding: 8,
+    width: 36,
+    height: 36,
+    borderRadius: AdminRadii.control,
+    backgroundColor: 'rgba(255,59,48,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,59,48,0.28)',
   },
   emptyContainer: {
     flex: 1,
@@ -230,15 +345,15 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 16,
-    color: 'rgba(255,255,255,0.6)',
+    color: AdminColors.textMuted,
     marginTop: 16,
     marginBottom: 24,
   },
   addFirstButton: {
-    backgroundColor: '#34C759',
+    backgroundColor: AdminColors.accent,
     paddingHorizontal: 24,
     paddingVertical: 12,
-    borderRadius: 8,
+    borderRadius: AdminRadii.control,
   },
   addFirstButtonText: {
     color: '#fff',

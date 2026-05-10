@@ -20,6 +20,7 @@ import { useAuth } from '../../src/contexts/AuthContext';
 import { completeOnboarding } from '../../src/services/onboarding';
 import { SkillLevel } from '../../src/types';
 import { mediumHaptic, successHaptic } from '../../src/utils/haptics';
+import { Colors } from '../../src/styles/typography';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -37,8 +38,8 @@ const SPORT_OPTIONS = [
 
 const SKILL_LEVELS: { key: SkillLevel; label: string; description: string; icon: string; color: string }[] = [
   { key: 'beginner', label: 'Beginner', description: 'Just getting started', icon: 'leaf-outline', color: '#4CD964' },
-  { key: 'intermediate', label: 'Intermediate', description: 'Know the basics well', icon: 'trending-up-outline', color: '#5ac8fa' },
-  { key: 'advanced', label: 'Advanced', description: 'Highly competitive', icon: 'flame-outline', color: '#FF9500' },
+  { key: 'intermediate', label: 'Intermediate', description: 'Know the basics well', icon: 'trending-up-outline', color: '#2DD4BF' },
+  { key: 'advanced', label: 'Advanced', description: 'Highly competitive', icon: 'flame-outline', color: '#F59E0B' },
   { key: 'pro', label: 'Pro', description: 'Elite level player', icon: 'trophy-outline', color: '#FFD700' },
 ];
 
@@ -234,7 +235,7 @@ export default function OnboardingScreen() {
           <View style={styles.stepContainer}>
             <View style={styles.stepContent}>
               <StepIllustration step="welcome" isActive={isActive} />
-              <Text style={styles.stepTitle}>Welcome to PullUp</Text>
+              <Text style={[styles.stepTitle, styles.stepTitleHero]}>Welcome to PullUp</Text>
               <Text style={styles.stepDescription}>
                 Find and join pickup games near you.{'\n'}Connect with players, discover facilities,{'\n'}and never miss a run.
               </Text>
@@ -334,7 +335,7 @@ export default function OnboardingScreen() {
                   { icon: 'navigate-outline', text: 'Get directions to games' },
                 ].map((b) => (
                   <View key={b.text} style={styles.benefitRow}>
-                    <Ionicons name={b.icon as any} size={18} color="#34C759" />
+                    <Ionicons name={b.icon as any} size={18} color={Colors.accentLink} />
                     <Text style={styles.benefitText}>{b.text}</Text>
                   </View>
                 ))}
@@ -365,7 +366,7 @@ export default function OnboardingScreen() {
                   { icon: 'chatbubble-outline', text: 'New message notifications' },
                 ].map((b) => (
                   <View key={b.text} style={styles.benefitRow}>
-                    <Ionicons name={b.icon as any} size={18} color="#5ac8fa" />
+                    <Ionicons name={b.icon as any} size={18} color={Colors.accentLink} />
                     <Text style={styles.benefitText}>{b.text}</Text>
                   </View>
                 ))}
@@ -385,7 +386,7 @@ export default function OnboardingScreen() {
           <View style={styles.stepContainer}>
             <View style={styles.stepContent}>
               <StepIllustration step="ready" isActive={isActive} />
-              <Text style={styles.stepTitle}>You're all set!</Text>
+              <Text style={[styles.stepTitle, styles.stepTitleHero]}>You're all set!</Text>
               <Text style={styles.stepDescription}>
                 Your next game is just a tap away.
               </Text>
@@ -394,7 +395,7 @@ export default function OnboardingScreen() {
                 {selectedSports.size > 0 ? (
                   <View style={styles.summaryRow}>
                     <View style={[styles.summaryIconWrap, { backgroundColor: 'rgba(255,149,0,0.15)' }]}>
-                      <Ionicons name="basketball" size={16} color="#FF9500" />
+                      <Ionicons name="basketball" size={16} color={Colors.warning} />
                     </View>
                     <Text style={styles.summaryText} numberOfLines={1}>
                       {Array.from(selectedSports).map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(', ')}
@@ -526,7 +527,11 @@ export default function OnboardingScreen() {
           </View>
         ) : STEPS[currentStep] === 'notifications' ? (
           <View style={styles.permissionButtons}>
-            <TouchableOpacity style={[styles.primaryButton, { backgroundColor: '#5ac8fa' }]} onPress={handleRequestNotifications} activeOpacity={0.85}>
+            <TouchableOpacity
+              style={[styles.primaryButton, styles.primaryButtonImpact, { backgroundColor: Colors.accentLink }]}
+              onPress={handleRequestNotifications}
+              activeOpacity={0.85}
+            >
               <Ionicons name="notifications" size={20} color="#fff" />
               <Text style={styles.primaryButtonText}>{notificationsGranted ? 'Continue' : 'Enable Notifications'}</Text>
             </TouchableOpacity>
@@ -537,7 +542,12 @@ export default function OnboardingScreen() {
             )}
           </View>
         ) : STEPS[currentStep] === 'ready' ? (
-          <TouchableOpacity style={styles.primaryButton} onPress={handleFinish} disabled={saving} activeOpacity={0.85}>
+          <TouchableOpacity
+            style={[styles.primaryButton, styles.primaryButtonImpact]}
+            onPress={handleFinish}
+            disabled={saving}
+            activeOpacity={0.85}
+          >
             {saving ? (
               <ActivityIndicator color="#fff" />
             ) : (
@@ -548,7 +558,11 @@ export default function OnboardingScreen() {
             )}
           </TouchableOpacity>
         ) : (
-          <TouchableOpacity style={styles.primaryButton} onPress={goNext} activeOpacity={0.85}>
+          <TouchableOpacity
+            style={[styles.primaryButton, STEPS[currentStep] === 'welcome' && styles.primaryButtonImpact]}
+            onPress={goNext}
+            activeOpacity={0.85}
+          >
             <Text style={styles.primaryButtonText}>{getNextLabel()}</Text>
             <Ionicons name="arrow-forward" size={20} color="#fff" />
           </TouchableOpacity>
@@ -585,6 +599,7 @@ const styles = StyleSheet.create({
 
   // Typography
   stepTitle: { fontSize: 26, fontWeight: '800', color: '#fff', textAlign: 'center', marginBottom: 10, letterSpacing: -0.3 },
+  stepTitleHero: { fontSize: 28, letterSpacing: -0.9 },
   stepDescription: { fontSize: 15, color: 'rgba(255,255,255,0.5)', textAlign: 'center', lineHeight: 22, marginBottom: 28 },
 
   // Feature pills (welcome)
@@ -631,7 +646,29 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.15)' },
   dotActive: { width: 24, borderRadius: 4, backgroundColor: '#34C759' },
   dotCompleted: { backgroundColor: 'rgba(52,199,89,0.4)' },
-  primaryButton: { backgroundColor: '#34C759', borderRadius: 16, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, shadowColor: '#34C759', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 12, elevation: 6 },
+  primaryButton: {
+    backgroundColor: '#34C759',
+    borderRadius: 16,
+    paddingVertical: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    shadowColor: '#34C759',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  /** High-impact CTA ring (welcome / ready / teal actions) — isolated to onboarding */
+  primaryButtonImpact: {
+    borderWidth: 1,
+    borderColor: Colors.accentLinkBorder,
+    shadowColor: Colors.accentLink,
+    shadowOpacity: 0.38,
+    shadowRadius: 16,
+    elevation: 9,
+  },
   primaryButtonText: { color: '#fff', fontSize: 17, fontWeight: '700' },
   permissionButtons: { gap: 10 },
   secondaryButton: { alignItems: 'center', paddingVertical: 12 },

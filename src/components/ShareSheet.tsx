@@ -130,7 +130,7 @@ export function ShareSheet({
             <View style={styles.header}>
               <Text style={styles.title}>{title}</Text>
               <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-                <Ionicons name="close" size={24} color="#666" />
+                <Ionicons name="close" size={24} color="rgba(255,255,255,0.6)" />
               </TouchableOpacity>
             </View>
 
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: '#fff',
+    backgroundColor: '#1c1c1e',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingBottom: 34, // Safe area
@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
   handleBar: {
     width: 36,
     height: 5,
-    backgroundColor: '#E0E0E0',
+    backgroundColor: 'rgba(255,255,255,0.2)',
     borderRadius: 3,
     alignSelf: 'center',
     marginTop: 8,
@@ -220,12 +220,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: 'rgba(255,255,255,0.06)',
   },
   title: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#000',
+    color: '#fff',
   },
   closeButton: {
     padding: 4,
@@ -235,21 +235,21 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
   },
   previewCard: {
-    backgroundColor: '#f8f9fa',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: 'rgba(255,255,255,0.1)',
   },
   previewTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#000',
+    color: '#fff',
     marginBottom: 6,
   },
   previewMessage: {
     fontSize: 13,
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
     lineHeight: 18,
   },
   hashtagsRow: {
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
   },
   platformName: {
     fontSize: 11,
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
     fontWeight: '500',
     textAlign: 'center',
   },
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 8,
     paddingVertical: 14,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 12,
   },
   moreButtonText: {

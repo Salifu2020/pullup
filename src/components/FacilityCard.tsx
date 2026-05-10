@@ -10,6 +10,7 @@ import { Image } from 'expo-image';
 import Reanimated from 'react-native-reanimated';
 const AnimatedImage = Reanimated.createAnimatedComponent(Image);
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { Facility } from '../types';
 import { formatDistance } from '../utils/formatDistance';
@@ -204,6 +205,7 @@ export function FacilityCard({
         onPress={onPress}
         onLongPress={onLongPress || handleDirections}
       >
+        <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill} />
         <View style={styles.fullImageContainer}>
           {imageUrl ? (
             <AnimatedImage
@@ -359,7 +361,7 @@ const styles = StyleSheet.create({
 
   // Full
   fullCard: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: 'rgba(255,255,255,0.03)',
     borderRadius: 16,
     marginBottom: 12,
     overflow: 'hidden',

@@ -125,6 +125,7 @@ export default function AchievementsScreen() {
         {/* Empty state if no achievements loaded */}
         {items.length === 0 && (
           <EmptyState
+            variant="impact"
             icon="trophy-outline"
             iconColor="rgba(255,215,0,0.6)"
             title="No achievements yet"

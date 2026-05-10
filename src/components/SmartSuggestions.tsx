@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#333',
+    color: '#fff',
   },
   seeAllButton: {
     flexDirection: 'row',
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
   },
   card: {
     width: 200,
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -262,6 +262,8 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 3,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
   },
   imageContainer: {
     position: 'relative',
@@ -271,7 +273,7 @@ const styles = StyleSheet.create({
     height: 100,
   },
   imagePlaceholder: {
-    backgroundColor: '#f0f0f0',
+    backgroundColor: 'rgba(255,255,255,0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -297,12 +299,12 @@ const styles = StyleSheet.create({
   format: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#333',
+    color: '#fff',
     marginBottom: 2,
   },
   facility: {
     fontSize: 13,
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
     marginBottom: 8,
   },
   timeRow: {
@@ -313,7 +315,7 @@ const styles = StyleSheet.create({
   },
   time: {
     fontSize: 12,
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
   },
   friendsRow: {
     flexDirection: 'row',
@@ -328,7 +330,7 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#fff',
+    borderColor: '#0a1a10',
     overflow: 'hidden',
   },
   friendAvatarImage: {
@@ -352,7 +354,7 @@ const styles = StyleSheet.create({
   },
   reason: {
     fontSize: 12,
-    color: '#999',
+    color: 'rgba(255,255,255,0.5)',
     fontStyle: 'italic',
   },
 });

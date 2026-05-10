@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
-  Alert,
 } from 'react-native';
 import { ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -22,6 +21,9 @@ import { WeatherBadge } from '../WeatherBadge';
 import { RainCheckAlertCard } from '../RainCheckBadge';
 import { FillProbabilityBadge } from '../FillProbabilityBadge';
 import { openDirections } from '../../utils/directions';
+import { showAppError } from '../../utils/appAlert';
+import { REMINDER_MINUTE_OPTIONS } from '../../constants/reminders';
+import { CHECK_IN_DISTANCE_NEAR_THRESHOLD_MILES } from '../../constants/checkIn';
 import { Colors } from '../../styles/typography';
 
 interface StatusInfo {
@@ -379,12 +381,12 @@ export function RunDetailsTab({
                 address: run.facility.address,
                 label: run.facility.name,
               });
-              if (!ok) Alert.alert('Error', 'Could not open directions');
+              if (!ok) showAppError(undefined, 'Could not open directions');
             }}
           >
             <Ionicons name="location-outline" size={16} color="#666" />
             <Text style={styles.summaryLineText}>
-              {distance < 0.1
+              {distance < CHECK_IN_DISTANCE_NEAR_THRESHOLD_MILES
                 ? `${Math.round(distance * 5280)} ft away`
                 : `${distance.toFixed(2)} mi away`}
               {'  '}•{'  '}
@@ -497,7 +499,7 @@ export function RunDetailsTab({
                   Set reminders for this run (overrides your default settings).
                 </Text>
                 <View style={styles.reminderChipsRow}>
-                  {[60, 30, 15, 10, 5].map((m) => {
+                  {REMINDER_MINUTE_OPTIONS.map((m) => {
                     const selected = runReminderMinutes.includes(m);
                     return (
                       <TouchableOpacity
@@ -517,7 +519,7 @@ export function RunDetailsTab({
                             selected && styles.reminderChipTextActive,
                           ]}
                         >
-                          {`${m}m`}
+                          {m >= 60 ? '1h' : `${m}m`}
                         </Text>
                       </TouchableOpacity>
                     );

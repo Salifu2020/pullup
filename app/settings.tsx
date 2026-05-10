@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -8,201 +8,45 @@ import {
   ActivityIndicator,
   Alert,
   Switch,
-  Platform,
   Linking,
 } from 'react-native';
-import { useRouter } from 'expo-router';
-import { useAuth } from '../src/contexts/AuthContext';
-import { supabase } from '../src/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenHeader } from '../src/components/ScreenHeader';
-import { T, Colors, FontSize, FontWeight, Spacing } from '../src/styles/typography';
-import { lightHaptic, mediumHaptic, successHaptic } from '../src/utils/haptics';
-import { SkillLevel } from '../src/types';
-import { updateSkillLevel, getSkillLevelLabel, getSkillLevelColor, getSkillLevelIcon } from '../src/services/skillLevel';
-import { getUserReminderMinutes, updateUserReminderMinutes, DEFAULT_REMINDER_MINUTES } from '../src/services/runReminders';
+import { T, Colors, FontSize, FontWeight } from '../src/styles/typography';
+import { mediumHaptic } from '../src/utils/haptics';
+import { getSkillLevelLabel, getSkillLevelColor, getSkillLevelIcon } from '../src/services/skillLevel';
+import { DEFAULT_REMINDER_MINUTES, REMINDER_MINUTE_OPTIONS } from '../src/constants/reminders';
+import { SKILL_LEVEL_OPTIONS } from '../src/constants/skillLevels';
 import { PositionSelector } from '../src/components/PositionSelector';
-import {
-  isBiometricAvailable,
-  isBiometricLoginEnabled,
-  clearBiometricCredentials,
-  getBiometricLabel,
-  getBiometricIcon,
-} from '../src/services/biometricAuth';
 import { isVoiceAssistantAvailable, getVoiceAssistantName } from '../src/services/voiceAssistant';
 import { CONTACT } from '../src/constants/contact';
+import { AdminColors } from '../src/styles/adminTheme';
+import { useSettingsScreen } from '../src/hooks/useSettingsScreen';
 
 export default function SettingsScreen() {
-  const { user: authUser, signOut, isAdmin } = useAuth();
-  const router = useRouter();
-
-  // Skill level
-  const [skillLevel, setSkillLevel] = useState<SkillLevel | null>(null);
-  const [savingSkillLevel, setSavingSkillLevel] = useState(false);
-
-  // Reminders
-  const [reminderMinutes, setReminderMinutes] = useState<number[]>(DEFAULT_REMINDER_MINUTES);
-  const [savingReminders, setSavingReminders] = useState(false);
-
-  // Biometrics
-  const [biometricAvailable, setBiometricAvailable] = useState(false);
-  const [biometricEnabled, setBiometricEnabled] = useState(false);
-  const [biometricLabel, setBiometricLabel] = useState('Biometrics');
-  const [biometricIcon, setBiometricIcon] = useState('finger-print-outline');
-  const [togglingBiometric, setTogglingBiometric] = useState(false);
-
-  // Loading
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (authUser) {
-      Promise.all([fetchProfile(), fetchReminders(), fetchBiometrics()]).finally(() => setLoading(false));
-    }
-  }, [authUser]);
-
-  const fetchProfile = async () => {
-    if (!authUser) return;
-    try {
-      const { data } = await supabase.from('users').select('skill_level').eq('id', authUser.id).single();
-      if (data?.skill_level) setSkillLevel(data.skill_level);
-    } catch {}
-  };
-
-  const fetchReminders = async () => {
-    if (!authUser) return;
-    try {
-      const mins = await getUserReminderMinutes(authUser.id);
-      setReminderMinutes(mins);
-    } catch {}
-  };
-
-  const fetchBiometrics = async () => {
-    try {
-      const available = await isBiometricAvailable();
-      setBiometricAvailable(available);
-      if (available) {
-        const enabled = await isBiometricLoginEnabled();
-        setBiometricEnabled(enabled);
-        const label = await getBiometricLabel();
-        setBiometricLabel(label);
-        const icon = await getBiometricIcon();
-        setBiometricIcon(icon);
-      }
-    } catch {}
-  };
-
-  const handleToggleBiometric = async (value: boolean) => {
-    if (!value) {
-      // Disabling — confirm, then clear
-      Alert.alert(
-        `Disable ${biometricLabel}?`,
-        'You will need to enter your email and password to log in next time.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Disable',
-            style: 'destructive',
-            onPress: async () => {
-              setTogglingBiometric(true);
-              try {
-                await clearBiometricCredentials();
-                setBiometricEnabled(false);
-                successHaptic();
-              } catch {
-                Alert.alert('Error', `Failed to disable ${biometricLabel}`);
-              } finally {
-                setTogglingBiometric(false);
-              }
-            },
-          },
-        ]
-      );
-    } else {
-      // Enabling — need to re-authenticate with password to save credentials
-      Alert.alert(
-        `Enable ${biometricLabel}`,
-        'To enable biometric login, please sign out and log back in with your email and password. You will be prompted to save biometrics during login.',
-        [{ text: 'OK' }]
-      );
-    }
-  };
-
-  const handleChangePassword = () => {
-    Alert.alert(
-      'Change Password',
-      'We will send a password reset link to your email address.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Send Reset Link',
-          onPress: async () => {
-            if (!authUser?.email) return;
-            try {
-              const { error } = await supabase.auth.resetPasswordForEmail(authUser.email);
-              if (error) throw error;
-              successHaptic();
-              Alert.alert('Email Sent', 'Check your inbox for the password reset link.');
-            } catch (e: any) {
-              Alert.alert('Error', e.message || 'Failed to send reset email.');
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  const handleDeleteAccount = () => {
-    Alert.alert(
-      'Delete Account',
-      'This action is permanent and cannot be undone. All your data, runs, messages, and achievements will be permanently deleted.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete My Account',
-          style: 'destructive',
-          onPress: () => {
-            Alert.alert(
-              'Are you absolutely sure?',
-              'Type DELETE to confirm. This cannot be reversed.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Yes, Delete Everything',
-                  style: 'destructive',
-                  onPress: async () => {
-                    try {
-                      // Delete user profile data
-                      if (authUser) {
-                        await supabase.from('users').delete().eq('id', authUser.id);
-                      }
-                      await signOut();
-                      router.replace('/(auth)/login');
-                    } catch (e: any) {
-                      Alert.alert('Error', e.message || 'Failed to delete account. Please contact support.');
-                    }
-                  },
-                },
-              ]
-            );
-          },
-        },
-      ]
-    );
-  };
-
-  const handleSignOut = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign Out',
-        style: 'destructive',
-        onPress: async () => {
-          await signOut();
-          router.replace('/(auth)/login');
-        },
-      },
-    ]);
-  };
+  const {
+    authUser,
+    isAdmin,
+    router,
+    loading,
+    skillLevel,
+    savingSkillLevel,
+    reminderMinutes,
+    setReminderMinutes,
+    savingReminders,
+    biometricAvailable,
+    biometricEnabled,
+    biometricLabel,
+    biometricIcon,
+    togglingBiometric,
+    handleToggleBiometric,
+    handleChangePassword,
+    handleDeleteAccount,
+    handleSignOut,
+    saveReminders,
+    selectSkillLevel,
+    lightHaptic,
+  } = useSettingsScreen();
 
   if (loading) {
     return (
@@ -256,7 +100,7 @@ export default function SettingsScreen() {
             <Text style={styles.reminderLabel}>Run Reminders</Text>
             <Text style={styles.reminderHint}>Get reminded before a game starts.</Text>
             <View style={styles.reminderOptions}>
-              {[60, 30, 15, 10, 5].map((m) => {
+              {REMINDER_MINUTE_OPTIONS.map((m) => {
                 const selected = reminderMinutes.includes(m);
                 return (
                   <TouchableOpacity
@@ -281,19 +125,7 @@ export default function SettingsScreen() {
             </View>
             <TouchableOpacity
               style={styles.smallSaveBtn}
-              onPress={async () => {
-                if (!authUser) return;
-                setSavingReminders(true);
-                try {
-                  await updateUserReminderMinutes(authUser.id, reminderMinutes);
-                  successHaptic();
-                  Alert.alert('Saved', 'Reminder settings updated.');
-                } catch {
-                  Alert.alert('Error', 'Failed to save reminder settings.');
-                } finally {
-                  setSavingReminders(false);
-                }
-              }}
+              onPress={saveReminders}
               disabled={savingReminders}
             >
               {savingReminders ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.smallSaveBtnText}>Save Reminders</Text>}
@@ -309,26 +141,13 @@ export default function SettingsScreen() {
           {/* Skill Level */}
           <Text style={styles.preferenceSectionLabel}>Skill Level</Text>
           <View style={styles.skillLevelGrid}>
-            {(['beginner', 'intermediate', 'advanced', 'pro'] as SkillLevel[]).map((level) => {
+            {SKILL_LEVEL_OPTIONS.map((level) => {
               const active = skillLevel === level;
               return (
                 <TouchableOpacity
                   key={level}
                   style={[styles.skillOption, active && { borderColor: getSkillLevelColor(level), backgroundColor: getSkillLevelColor(level) + '18' }]}
-                  onPress={async () => {
-                    if (skillLevel === level) return;
-                    setSavingSkillLevel(true);
-                    mediumHaptic();
-                    try {
-                      await updateSkillLevel(authUser!.id, level);
-                      setSkillLevel(level);
-                      successHaptic();
-                    } catch {
-                      Alert.alert('Error', 'Failed to update skill level');
-                    } finally {
-                      setSavingSkillLevel(false);
-                    }
-                  }}
+                  onPress={() => selectSkillLevel(level)}
                   disabled={savingSkillLevel}
                 >
                   <Ionicons name={getSkillLevelIcon(level) as any} size={18} color={active ? getSkillLevelColor(level) : 'rgba(255,255,255,0.4)'} />
@@ -471,17 +290,32 @@ export default function SettingsScreen() {
         {isAdmin && (
           <>
             <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>Admin</Text>
+              <Text style={styles.sectionTitle}>Mode switch</Text>
             </View>
-            <View style={styles.sectionCard}>
-              <TouchableOpacity style={styles.menuRow} onPress={() => router.push('/admin/dashboard')}>
-                <View style={[styles.iconSquare, { backgroundColor: 'rgba(255,149,0,0.15)' }]}>
-                  <Ionicons name="speedometer" size={18} color="#FF9500" />
+            <TouchableOpacity
+              style={styles.modeSwitchCard}
+              onPress={() => router.push('/admin/dashboard')}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Enter staff tools"
+            >
+              <View style={styles.modeSwitchTop}>
+                <View style={styles.modeShield}>
+                  <Ionicons name="shield-checkmark" size={22} color={AdminColors.accentStrong} />
                 </View>
-                <Text style={[styles.menuRowText, { color: '#FF9500' }]}>Admin Dashboard</Text>
-                <Ionicons name="chevron-forward" size={18} color={Colors.textFaint} />
-              </TouchableOpacity>
-            </View>
+                <View style={styles.modeCopy}>
+                  <Text style={styles.adminMenuTitle}>Enter staff tools</Text>
+                  <Text style={styles.adminRowSub}>Switch from player mode to operations</Text>
+                </View>
+                <Ionicons name="swap-horizontal" size={20} color={AdminColors.accentStrong} />
+              </View>
+              <View style={styles.modeMetaRow}>
+                <Text style={styles.modeMeta}>Moderation</Text>
+                <Text style={styles.modeMeta}>Facilities</Text>
+                <Text style={styles.modeMeta}>Runs</Text>
+                <Text style={styles.modeMeta}>Templates</Text>
+              </View>
+            </TouchableOpacity>
           </>
         )}
 
@@ -519,8 +353,53 @@ const styles = StyleSheet.create({
   contentContainer: { paddingHorizontal: 16, paddingBottom: 40 },
 
   // Section Headers
-  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 32, marginBottom: 12, paddingHorizontal: 4 },
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 32, marginBottom: 8, paddingHorizontal: 4 },
   sectionTitle: { ...T.sectionHeaderMuted },
+  adminMenuTitle: { ...T.bodyStrong, color: AdminColors.accentStrong },
+  adminRowSub: { ...T.caption, color: AdminColors.textMuted, marginTop: 2 },
+  modeSwitchCard: {
+    backgroundColor: AdminColors.surface,
+    borderWidth: 1,
+    borderColor: AdminColors.border,
+    borderRadius: 16,
+    padding: 14,
+  },
+  modeSwitchTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  modeShield: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: AdminColors.accentSoft,
+    borderWidth: 1,
+    borderColor: AdminColors.border,
+  },
+  modeCopy: {
+    flex: 1,
+  },
+  modeMetaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingTop: 12,
+    marginTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: AdminColors.borderMuted,
+  },
+  modeMeta: {
+    ...T.caption,
+    color: AdminColors.accentStrong,
+    backgroundColor: AdminColors.accentSoft,
+    borderRadius: 999,
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
 
   // Section Cards
   sectionCard: {

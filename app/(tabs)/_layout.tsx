@@ -4,11 +4,14 @@ import { LinearGradient } from 'expo-linear-gradient';
   import { BlurView } from 'expo-blur';
   import { AnimatedTabIcon } from '../../src/components/AnimatedTabIcon';
   import { lightHaptic } from '../../src/utils/haptics';
+  import BackgroundParticles from '../../src/components/BackgroundParticles';
+  import { Colors } from '../../src/styles/typography';
 
 export default function TabsLayout() {
   return (
     <View style={styles.wrapper}>
       <LinearGradient
+
         colors={[
           'rgba(52,199,89,0.06)',
           'transparent',
@@ -19,6 +22,7 @@ export default function TabsLayout() {
         pointerEvents="none"
       />
       <Tabs
+      sceneContainerStyle={{ backgroundColor: 'transparent' }}
       screenOptions={{
         headerShown: false,
         tabBarBackground: () => (
@@ -91,5 +95,5 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  wrapper: { flex: 1 },
+  wrapper: { flex: 1, backgroundColor: Colors.bg },
 });

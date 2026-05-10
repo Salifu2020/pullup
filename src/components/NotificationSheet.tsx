@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useMemo } from 'react';
+import React, { useRef, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNotificationCenter } from '../contexts/NotificationCenterContext';
 import { Notification } from '../types';
 import { EmptyState } from './EmptyState';
+import { ReportContentModal } from './ReportContentModal';
+import { buildNotificationReportDraft } from '../services/notificationReport';
+import { mediumHaptic, successHaptic } from '../utils/haptics';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const SHEET_HEIGHT = SCREEN_HEIGHT * 0.7;
@@ -103,6 +106,7 @@ type NotificationListRow =
 
 export function NotificationSheet() {
   const router = useRouter();
+  const [reportNotif, setReportNotif] = useState<Notification | null>(null);
   const {
     notifications,
     unreadCount,
@@ -216,6 +220,11 @@ export function NotificationSheet() {
       <TouchableOpacity
         style={[styles.notifItem, isUnread && styles.notifItemUnread]}
         onPress={() => handleNotificationPress(notification)}
+        onLongPress={() => {
+          mediumHaptic();
+          setReportNotif(notification);
+        }}
+        delayLongPress={450}
         activeOpacity={0.8}
       >
         <View style={[styles.notifIcon, { backgroundColor: color + '18' }]}>
@@ -252,6 +261,8 @@ export function NotificationSheet() {
   };
 
   if (!isSheetOpen) return null;
+
+  const reportDraft = reportNotif ? buildNotificationReportDraft(reportNotif) : null;
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -321,6 +332,22 @@ export function NotificationSheet() {
           />
         )}
       </Animated.View>
+
+      {reportDraft ? (
+        <ReportContentModal
+          visible={Boolean(reportNotif)}
+          onClose={() => setReportNotif(null)}
+          title={reportDraft.title}
+          subtitle={reportDraft.subtitle}
+          targetType={reportDraft.targetType}
+          targetId={reportDraft.targetId}
+          subjectUserId={reportDraft.subjectUserId}
+          onSubmitted={() => {
+            successHaptic();
+            setReportNotif(null);
+          }}
+        />
+      ) : null}
     </View>
   );
 }

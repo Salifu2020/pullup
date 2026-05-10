@@ -13,13 +13,14 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { supabase } from '../../src/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
-import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { Run, Facility } from '../../src/types';
 import { getRunStatus, getRunStatusInfo } from '../../src/utils/runStatus';
 import { shareRun } from '../../src/utils/shareRun';
 import { WeatherBadge } from '../../src/components/WeatherBadge';
 import { Colors, FontSize, FontWeight } from '../../src/styles/typography';
 import { mediumHaptic } from '../../src/utils/haptics';
+import { AdminScreenHeader } from '../../src/components/admin/AdminScreenHeader';
+import { AdminColors, AdminRadii } from '../../src/styles/adminTheme';
 
 interface RunWithFacility extends Run {
   facility?: Facility;
@@ -111,9 +112,10 @@ export default function ManageRunsScreen() {
   };
 
   const handleCancel = (run: RunWithFacility) => {
+    const facilityName = run.facility?.name || 'this run';
     Alert.alert(
-      'Cancel Run',
-      `Are you sure you want to cancel this run? All participants will be notified.`,
+      'Staff cancel run',
+      `You are cancelling ${facilityName} as staff. Participants will be notified.`,
       [
         { text: 'No', style: 'cancel' },
         {
@@ -139,9 +141,10 @@ export default function ManageRunsScreen() {
   };
 
   const handleDelete = (run: RunWithFacility) => {
+    const facilityName = run.facility?.name || 'this run';
     Alert.alert(
-      'Delete Run',
-      `Are you sure you want to permanently delete this run? This action cannot be undone.`,
+      'Staff delete run',
+      `You are permanently deleting ${facilityName}. This removes the run record and cannot be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -195,8 +198,9 @@ export default function ManageRunsScreen() {
             <Text style={styles.facilityName}>{facilityName}</Text>
             <Text style={styles.runFormat}>{item.format}</Text>
             <Text style={styles.runTime}>{formatDate(item.start_time)}</Text>
+            <Text style={styles.runId}>ID {item.id.slice(0, 8)}</Text>
           </View>
-          <View style={[styles.statusBadge, { backgroundColor: statusInfo.color + '20' }]}>
+          <View style={[styles.statusBadge, { backgroundColor: statusInfo.color + '20', borderColor: statusInfo.color + '55' }]}>
             <Ionicons name={statusInfo.icon as any} size={14} color={statusInfo.color} />
             <Text style={[styles.statusText, { color: statusInfo.color }]}>
               {statusInfo.label}
@@ -257,17 +261,33 @@ export default function ManageRunsScreen() {
   if (!isAdmin || loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.accent} />
+        <ActivityIndicator size="large" color={AdminColors.accentStrong} />
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <ScreenHeader
-        title="Manage Runs"
-        actions={[{ icon: 'add', onPress: () => router.push('/admin/add-run'), color: Colors.accent }]}
+      <AdminScreenHeader
+        title="Run management"
+        subtitle={`${runs.length} visible ${runs.length === 1 ? 'run' : 'runs'}`}
+        actions={[{ icon: 'add', label: 'Schedule', onPress: () => router.push('/admin/add-run') }]}
       />
+
+      <View style={styles.opsSummary}>
+        <View style={styles.opsCell}>
+          <Text style={styles.opsLabel}>Active</Text>
+          <Text style={styles.opsValue}>{runs.filter((run) => run.status === 'active').length}</Text>
+        </View>
+        <View style={styles.opsCell}>
+          <Text style={styles.opsLabel}>Upcoming</Text>
+          <Text style={styles.opsValue}>{runs.filter((run) => getRunStatus(run) === 'upcoming').length}</Text>
+        </View>
+        <View style={styles.opsCell}>
+          <Text style={styles.opsLabel}>Cancelled</Text>
+          <Text style={styles.opsValue}>{runs.filter((run) => getRunStatus(run) === 'cancelled').length}</Text>
+        </View>
+      </View>
 
       {/* Filters */}
       <View style={styles.filters}>
@@ -310,54 +330,83 @@ export default function ManageRunsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.bg,
+    backgroundColor: AdminColors.bg,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: Colors.bg,
+    backgroundColor: AdminColors.bg,
+  },
+  opsSummary: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  opsCell: {
+    flex: 1,
+    backgroundColor: AdminColors.surface,
+    borderRadius: AdminRadii.control,
+    borderWidth: 1,
+    borderColor: AdminColors.borderMuted,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  opsLabel: {
+    color: AdminColors.textFaint,
+    fontSize: 10,
+    fontWeight: FontWeight.extraBold,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  opsValue: {
+    color: AdminColors.text,
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.extraBold,
+    marginTop: 2,
   },
   filters: {
     flexDirection: 'row',
     padding: 12,
     gap: 6,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: AdminColors.borderMuted,
   },
   filterButton: {
     flex: 1,
     paddingVertical: 8,
     paddingHorizontal: 8,
-    borderRadius: 10,
-    backgroundColor: Colors.bgCard,
+    borderRadius: AdminRadii.control,
+    backgroundColor: AdminColors.surfaceMuted,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: AdminColors.borderMuted,
   },
   filterButtonActive: {
-    backgroundColor: Colors.accent,
-    borderColor: Colors.accent,
+    backgroundColor: AdminColors.accentSoft,
+    borderColor: AdminColors.border,
   },
   filterText: {
     fontSize: FontSize.caption,
     fontWeight: FontWeight.semiBold,
-    color: Colors.textMuted,
+    color: AdminColors.textMuted,
   },
   filterTextActive: {
-    color: '#fff',
+    color: AdminColors.accentStrong,
     fontWeight: FontWeight.bold,
   },
   list: {
-    padding: 16,
+    padding: 12,
+    paddingBottom: 28,
   },
   runCard: {
-    backgroundColor: Colors.bgCard,
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 12,
+    backgroundColor: AdminColors.surface,
+    borderRadius: AdminRadii.card,
+    padding: 12,
+    marginBottom: 10,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: AdminColors.borderMuted,
   },
   runHeader: {
     flexDirection: 'row',
@@ -371,27 +420,34 @@ const styles = StyleSheet.create({
   facilityName: {
     fontSize: FontSize.cardTitle,
     fontWeight: FontWeight.bold,
-    color: Colors.textPrimary,
+    color: AdminColors.text,
     marginBottom: 4,
   },
   runFormat: {
     fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
-    color: Colors.textSecondary,
+    color: AdminColors.textSecondary,
     marginBottom: 2,
   },
   runTime: {
     fontSize: FontSize.caption,
     fontWeight: FontWeight.semiBold,
-    color: Colors.textMuted,
+    color: AdminColors.textMuted,
+  },
+  runId: {
+    fontSize: FontSize.nano,
+    fontWeight: FontWeight.bold,
+    color: AdminColors.textFaint,
+    marginTop: 3,
   },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: AdminRadii.control,
     gap: 4,
+    borderWidth: 1,
   },
   statusText: {
     fontSize: FontSize.caption,
@@ -403,12 +459,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
+    borderTopColor: AdminColors.borderMuted,
   },
   playerCount: {
     fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
-    color: Colors.textSecondary,
+    color: AdminColors.textSecondary,
   },
   actions: {
     flexDirection: 'row',
@@ -433,7 +489,7 @@ const styles = StyleSheet.create({
   cancelButtonText: {
     fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
-    color: Colors.warning,
+    color: AdminColors.warning,
   },
   deleteButton: {
     padding: 4,
@@ -447,7 +503,7 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: FontSize.cardTitle,
     fontWeight: FontWeight.semiBold,
-    color: Colors.textMuted,
+    color: AdminColors.textMuted,
     marginTop: 16,
   },
 });

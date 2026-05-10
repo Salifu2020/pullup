@@ -433,7 +433,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#fff',
+    backgroundColor: '#1c1c1e',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: '85%',
@@ -444,16 +444,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    borderBottomColor: 'rgba(255,255,255,0.06)',
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#333',
+    color: '#fff',
   },
   modalSubtitle: {
     fontSize: 13,
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 8,
@@ -464,7 +464,7 @@ const styles = StyleSheet.create({
     gap: 20,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    borderBottomColor: 'rgba(255,255,255,0.06)',
   },
   legendItem: {
     flexDirection: 'row',
@@ -478,7 +478,7 @@ const styles = StyleSheet.create({
   },
   legendText: {
     fontSize: 12,
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
   },
   positionsList: {
     padding: 16,
@@ -491,8 +491,8 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#eee',
-    backgroundColor: '#fff',
+    borderColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   positionItemLeft: {
     flexDirection: 'row',
@@ -503,7 +503,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: 'rgba(255,255,255,0.1)',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -511,7 +511,7 @@ const styles = StyleSheet.create({
   positionCodeText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#666',
+    color: '#fff',
   },
   positionInfo: {
     flex: 1,
@@ -519,11 +519,11 @@ const styles = StyleSheet.create({
   positionName: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#333',
+    color: '#fff',
   },
   positionDescription: {
     fontSize: 12,
-    color: '#999',
+    color: 'rgba(255,255,255,0.5)',
     marginTop: 2,
   },
   levelBadge: {
@@ -541,19 +541,19 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
     borderTopWidth: 1,
-    borderTopColor: '#eee',
+    borderTopColor: 'rgba(255,255,255,0.06)',
   },
   cancelButton: {
     flex: 1,
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: 'rgba(255,255,255,0.1)',
     alignItems: 'center',
   },
   cancelButtonText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#666',
+    color: '#fff',
   },
   saveButton: {
     flex: 1,

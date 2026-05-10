@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modal: {
-    backgroundColor: '#fff',
+    backgroundColor: '#1c1c1e',
     borderRadius: 16,
     width: '100%',
     maxWidth: 400,
@@ -181,12 +181,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#333',
+    color: '#fff',
     marginBottom: 8,
   },
   subtitle: {
     fontSize: 14,
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
     textAlign: 'center',
     lineHeight: 20,
   },
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     maxHeight: 300,
   },
   conflictCard: {
-    backgroundColor: '#f8f9fa',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 10,
     padding: 14,
     marginBottom: 12,
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
   conflictRunName: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#333',
+    color: '#fff',
     marginBottom: 6,
   },
   conflictTimeRow: {
@@ -227,11 +227,11 @@ const styles = StyleSheet.create({
   },
   conflictTime: {
     fontSize: 13,
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
   },
   conflictMessage: {
     fontSize: 13,
-    color: '#555',
+    color: 'rgba(255,255,255,0.5)',
     lineHeight: 18,
     fontStyle: 'italic',
   },
@@ -256,20 +256,20 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
     borderTopWidth: 1,
-    borderTopColor: '#eee',
+    borderTopColor: 'rgba(255,255,255,0.06)',
   },
   cancelButton: {
     flex: 1,
     paddingVertical: 14,
     borderRadius: 10,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: 'rgba(255,255,255,0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelButtonText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#666',
+    color: '#fff',
   },
   joinButton: {
     flex: 1,

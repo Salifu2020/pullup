@@ -10,9 +10,19 @@ import {
   RefreshControl,
   TextInput,
   ScrollView,
-  Animated,
 } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  useAnimatedScrollHandler,
+  interpolate,
+  Extrapolation,
+  withTiming,
+  runOnJS,
+} from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
+import BackgroundParticles from '../../src/components/BackgroundParticles';
+import { BlurView } from 'expo-blur';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { LocationProvider, useLocation } from '../../src/contexts/LocationContext';
@@ -26,6 +36,7 @@ import { ErrorView } from '../../src/components/ErrorView';
 import { AnimatedListItem } from '../../src/components/AnimatedList';
 import { mediumHaptic, successHaptic } from '../../src/utils/haptics';
 import { ScrollToTopButton } from '../../src/components/ScrollToTopButton';
+import { AnimatedPressable } from '../../src/components/AnimatedPressable';
 import { SmartSuggestions } from '../../src/components/SmartSuggestions';
 import { RunsNearYou } from '../../src/components/RunsNearYou';
 import { WeatherSuggestions } from '../../src/components/WeatherSuggestions';
@@ -86,7 +97,8 @@ function QuickJoinCard({ run, router }: { run: QuickJoinRun; router: any }) {
   const spotsLeft = run.max_players - (run.participant_count || 0);
 
   return (
-    <TouchableOpacity
+    <AnimatedPressable
+      haptic
       style={[
         styles.quickJoinCard,
         isLive && styles.quickJoinCardLive,
@@ -95,6 +107,7 @@ function QuickJoinCard({ run, router }: { run: QuickJoinRun; router: any }) {
       activeOpacity={0.85}
       onPress={() => router.push({ pathname: '/run-details', params: { runId: run.id } })}
     >
+      <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
       <LinearGradient
         colors={isLive ? ['rgba(255,59,48,0.15)', 'rgba(255,59,48,0.05)'] : ['rgba(52,199,89,0.15)', 'rgba(52,199,89,0.05)']}
         style={styles.quickJoinGradient}
@@ -119,11 +132,13 @@ function QuickJoinCard({ run, router }: { run: QuickJoinRun; router: any }) {
           </View>
         </View>
       </LinearGradient>
-    </TouchableOpacity>
+    </AnimatedPressable>
   );
 }
 
 // ── Main Home Screen ───────────────────────────────────────────
+const AnimatedFlatList = Animated.createAnimatedComponent(FlatList) as typeof FlatList;
+
 function HomeScreenContent() {
   const { user } = useAuth();
   const { location } = useLocation();
@@ -143,6 +158,35 @@ function HomeScreenContent() {
   const listRef = useRef<FlatList<FacilityWithDistance> | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
+
+  // ── Animated header scroll values ──
+  const scrollY = useSharedValue(0);
+
+  const updateScrollButtons = (y: number, layoutH: number, contentH: number) => {
+    setShowScrollTop(y > 400);
+    setShowScrollBottom(contentH - (y + layoutH) > 400);
+  };
+
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+      runOnJS(updateScrollButtons)(event.contentOffset.y, event.layoutMeasurement.height, event.contentSize.height);
+    },
+  });
+
+  const greetingAnimStyle = useAnimatedStyle(() => {
+    const opacity = interpolate(scrollY.value, [0, 40], [1, 0], Extrapolation.CLAMP);
+    const translateY = interpolate(scrollY.value, [0, 40], [0, -20], Extrapolation.CLAMP);
+    return { 
+      opacity, 
+      transform: [{ translateY }],
+    };
+  });
+
+  const stickyHeaderBlurStyle = useAnimatedStyle(() => {
+    const opacity = interpolate(scrollY.value, [20, 60], [0, 1], Extrapolation.CLAMP);
+    return { opacity };
+  });
 
   useEffect(() => {
     if (!user) return;
@@ -340,7 +384,8 @@ function HomeScreenContent() {
 
   if (loading) {
     return (
-      <View style={styles.container}>
+      <View style={styles.loadingContainer}>
+
         <View style={styles.header}>
           <View style={styles.headerTopRow}>
             <View style={styles.greetingContainer}>
@@ -361,11 +406,18 @@ function HomeScreenContent() {
 
   return (
     <View style={styles.container}>
+      <BackgroundParticles />
+
+      {/* ── Sticky Blur Header (appears on scroll) ──────── */}
+      <Animated.View style={[styles.stickyHeaderBlur, stickyHeaderBlurStyle]} pointerEvents="none">
+        <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
+      </Animated.View>
+
       {/* ── Header ───────────────────────────────────── */}
       <View style={styles.header}>
         <View style={styles.headerTopRow}>
-          {/* Greeting */}
-          <View style={styles.greetingContainer}>
+          {/* Greeting — collapses on scroll */}
+          <Animated.View style={[styles.greetingContainer, greetingAnimStyle]}>
             <View style={styles.greetingRow}>
               <View style={styles.greetingAccentDot} />
               <Text style={styles.greetingText}>
@@ -373,7 +425,7 @@ function HomeScreenContent() {
               </Text>
             </View>
             <Text style={styles.greetingSubtext}>Find your next game</Text>
-          </View>
+          </Animated.View>
 
           {/* Action Buttons */}
           <View style={styles.headerRight}>
@@ -454,22 +506,23 @@ function HomeScreenContent() {
             contentContainerStyle={styles.sportFiltersContainer}
             style={styles.sportFiltersScrollView}
           >
-            <TouchableOpacity
+            <AnimatedPressable
+              haptic
               style={[styles.openNowChip, openNowFilter && styles.openNowChipSelected]}
-              onPress={() => { mediumHaptic(); setOpenNowFilter(!openNowFilter); }}
+              onPress={() => { setOpenNowFilter(!openNowFilter); }}
             >
               <Ionicons name="time" size={14} color={openNowFilter ? '#fff' : '#34C759'} />
               <Text style={[styles.openNowChipText, openNowFilter && styles.openNowChipTextSelected]}>Open Now</Text>
-            </TouchableOpacity>
+            </AnimatedPressable>
             {availableSportTypes.map((sportType) => {
               if (!sportType || typeof sportType !== 'string') return null;
               const isSelected = selectedSportTypes.has(sportType);
               return (
-                <TouchableOpacity key={sportType} style={[styles.sportChip, isSelected && styles.sportChipSelected]} onPress={() => toggleSportType(sportType)}>
+                <AnimatedPressable haptic key={sportType} style={[styles.sportChip, isSelected && styles.sportChipSelected]} onPress={() => toggleSportType(sportType)}>
                   <Text style={[styles.sportChipText, isSelected && styles.sportChipTextSelected]}>
                     {`${sportType.charAt(0).toUpperCase()}${sportType.slice(1)}`}
                   </Text>
-                </TouchableOpacity>
+                </AnimatedPressable>
               );
             })}
           </ScrollView>
@@ -487,20 +540,14 @@ function HomeScreenContent() {
       {error ? (
         <ErrorView message={error} onRetry={fetchFacilities} />
       ) : (
-        <FlatList
+        <Animated.FlatList
           ref={listRef as any}
           data={sorted}
-          keyExtractor={(item) => item?.id || String(Math.random())}
+          keyExtractor={(item: FacilityWithDistance) => item?.id || String(Math.random())}
           renderItem={renderItem}
           contentContainerStyle={sorted.length === 0 ? styles.emptyContainer : undefined}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} progressBackgroundColor="#0a1a10" />}
-          onScroll={(e) => {
-            const y = e.nativeEvent.contentOffset.y;
-            const layoutH = e.nativeEvent.layoutMeasurement.height;
-            const contentH = e.nativeEvent.contentSize.height;
-            setShowScrollTop(y > 400);
-            setShowScrollBottom(contentH - (y + layoutH) > 400);
-          }}
+          onScroll={scrollHandler}
           scrollEventThrottle={16}
           ListHeaderComponent={
             <View>
@@ -578,6 +625,7 @@ function HomeScreenContent() {
     </View>
   );
 }
+
 
 // ── Styles ──────────────────────────────────────────────────────
 const styles = StyleSheet.create({
@@ -722,6 +770,19 @@ const styles = StyleSheet.create({
   emptySubtext: { ...T.emptySubtitle, marginTop: 8, paddingHorizontal: 32 },
   emptyButton: { marginTop: 16, backgroundColor: Colors.accent, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 12 },
   emptyButtonText: { ...T.button },
+
+  // ── Sticky Header Blur ─────
+  stickyHeaderBlur: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 100,
+    zIndex: 10,
+    overflow: 'hidden',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.06)',
+  },
 
 });
 

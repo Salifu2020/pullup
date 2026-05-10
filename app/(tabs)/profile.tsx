@@ -43,6 +43,8 @@ import { ShareSheet } from '../../src/components/ShareSheet';
 import { generateStatsShareContent, ShareContent } from '../../src/services/socialShare';
 import { getAchievementProgress, Achievement } from '../../src/services/achievements';
 import { ProfileHeaderSkeleton } from '../../src/components/SkeletonLoader';
+import BackgroundParticles from '../../src/components/BackgroundParticles';
+import { Colors } from '../../src/styles/typography';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -237,11 +239,7 @@ export default function ProfileTabScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={StyleSheet.absoluteFill}>
-        <AmbientBackground />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,26,16,0.5)' }]} />
-      </View>
-
+      <BackgroundParticles />
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle} accessibilityRole="header">Profile</Text>
@@ -349,7 +347,7 @@ export default function ProfileTabScreen() {
             </TouchableOpacity>
             <TouchableOpacity style={{ flex: 1 }} onPress={() => router.push('/friends')}>
               <BlurView intensity={20} tint="dark" style={styles.statBox}>
-                <Ionicons name="people-outline" size={20} color="#5ac8fa" />
+                <Ionicons name="people-outline" size={20} color={Colors.accentLink} />
                 <Text style={styles.statBoxValue}>{friendsCount}</Text>
                 <Text style={styles.statBoxLabel}>Friends</Text>
               </BlurView>
@@ -399,7 +397,7 @@ export default function ProfileTabScreen() {
                 <Text style={styles.streakCardLabel}>Best</Text>
               </BlurView>
               <BlurView intensity={20} tint="dark" style={styles.streakCard}>
-                <Ionicons name="calendar-outline" size={22} color="#5ac8fa" />
+                <Ionicons name="calendar-outline" size={22} color={Colors.accentLink} />
                 <Text style={styles.streakCardValue}>{stats.totalWeeksPlayed}</Text>
                 <Text style={styles.streakCardLabel}>Weeks</Text>
               </BlurView>
@@ -414,7 +412,7 @@ export default function ProfileTabScreen() {
               <Text style={styles.sectionTitle}>Achievements</Text>
               <TouchableOpacity onPress={() => router.push('/achievements')} style={styles.seeAllBtn}>
                 <Text style={styles.seeAllText}>See All</Text>
-                <Ionicons name="chevron-forward" size={14} color="#34C759" />
+                <Ionicons name="chevron-forward" size={14} color={Colors.accentLink} />
               </TouchableOpacity>
             </View>
             <Animated.ScrollView 
@@ -444,8 +442,8 @@ export default function ProfileTabScreen() {
             <View style={styles.ratingGrid}>
               {[
                 { label: 'Sportsmanship', value: ratingSummary.averageSportsmanship, icon: 'heart-outline', color: '#FF3B30' },
-                { label: 'Skill', value: ratingSummary.averageSkill, icon: 'flash-outline', color: '#FF9500' },
-                { label: 'Punctuality', value: ratingSummary.averagePunctuality, icon: 'time-outline', color: '#5ac8fa' },
+                { label: 'Skill', value: ratingSummary.averageSkill, icon: 'flash-outline', color: Colors.warning },
+                { label: 'Punctuality', value: ratingSummary.averagePunctuality, icon: 'time-outline', color: Colors.accentLink },
               ].map((r) => (
                 <BlurView intensity={20} tint="dark" key={r.label} style={styles.ratingItem}>
                   <Ionicons name={r.icon as any} size={18} color={r.color} />
@@ -528,7 +526,7 @@ export default function ProfileTabScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0a1a10' },
+  container: { flex: 1, backgroundColor: Colors.bg },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0a1a10' },
 
   // Header
@@ -536,7 +534,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 20, paddingTop: 60, paddingBottom: 12,
   },
-  headerTitle: { fontSize: 28, fontWeight: '800', color: '#fff' },
+  headerTitle: { fontSize: 28, fontWeight: '800', color: '#fff', letterSpacing: -0.6 },
   headerActions: { flexDirection: 'row', gap: 8 },
   headerActionBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center' },
   content: { flex: 1 },
@@ -544,12 +542,30 @@ const styles = StyleSheet.create({
   // ── Hero ────
   heroGradientContainer: { overflow: 'hidden', paddingBottom: 4 },
   heroSection: { alignItems: 'center', paddingTop: 28, paddingBottom: 20, paddingHorizontal: 20 },
-  avatarWrapper: { position: 'relative', marginBottom: 14, shadowColor: '#34C759', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.6, shadowRadius: 20, elevation: 12 },
-  avatar: { width: 88, height: 88, borderRadius: 44, backgroundColor: 'rgba(255,255,255,0.08)', justifyContent: 'center', alignItems: 'center', overflow: 'hidden', borderWidth: 3, borderColor: 'rgba(52,199,89,0.3)' },
+  avatarWrapper: {
+    position: 'relative',
+    marginBottom: 14,
+    shadowColor: Colors.accentLink,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.35,
+    shadowRadius: 22,
+    elevation: 14,
+  },
+  avatar: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+    borderWidth: 3,
+    borderColor: Colors.surfaceCardBorder,
+  },
   avatarOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 44, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
   avatarEditBadge: { position: 'absolute', bottom: -2, right: -2, width: 28, height: 28, borderRadius: 14, backgroundColor: '#34C759', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#0a1a10' },
   nameBlock: { alignItems: 'center' },
-  name: { fontSize: 22, fontWeight: '800', color: '#fff', marginBottom: 2 },
+  name: { fontSize: 22, fontWeight: '800', color: '#fff', marginBottom: 2, letterSpacing: -0.45 },
   email: { fontSize: 13, color: 'rgba(255,255,255,0.4)', marginBottom: 8 },
   badgesRow: { flexDirection: 'row', gap: 8 },
   heroBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.06)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
@@ -573,12 +589,27 @@ const styles = StyleSheet.create({
   // ── Stats Section ────
   statsSection: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
   statsRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  statBox: { flex: 1, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14, paddingVertical: 14, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  statBox: {
+    flex: 1,
+    backgroundColor: Colors.surfaceCard,
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
+  },
   statBoxValue: { fontSize: 22, fontWeight: '800', color: '#fff', marginTop: 4 },
   statBoxLabel: { fontSize: 10, fontWeight: '600', color: 'rgba(255,255,255,0.4)', marginTop: 2, textTransform: 'uppercase', letterSpacing: 0.3 },
 
   // Attendance
-  attendanceCard: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', marginBottom: 12 },
+  attendanceCard: {
+    backgroundColor: Colors.surfaceCard,
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
+    marginBottom: 12,
+  },
   attendanceHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   attendanceTitle: { fontSize: 14, fontWeight: '600', color: 'rgba(255,255,255,0.7)' },
   attendancePct: { fontSize: 20, fontWeight: '800', color: '#34C759' },
@@ -589,7 +620,15 @@ const styles = StyleSheet.create({
 
   // Streaks
   streakRow: { flexDirection: 'row', gap: 8 },
-  streakCard: { flex: 1, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14, paddingVertical: 14, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  streakCard: {
+    flex: 1,
+    backgroundColor: Colors.surfaceCard,
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
+  },
   streakCardValue: { fontSize: 20, fontWeight: '800', color: '#fff', marginTop: 4 },
   streakCardLabel: { fontSize: 10, fontWeight: '600', color: 'rgba(255,255,255,0.4)', marginTop: 2, textTransform: 'uppercase', letterSpacing: 0.3 },
 
@@ -597,7 +636,7 @@ const styles = StyleSheet.create({
   badgeSection: { paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
   badgeSectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 12 },
   seeAllBtn: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  seeAllText: { fontSize: 13, fontWeight: '600', color: '#34C759' },
+  seeAllText: { fontSize: 13, fontWeight: '600', color: Colors.accentLink },
   badgeScroll: { paddingHorizontal: 16, gap: 12 },
   badgeItem: { alignItems: 'center', width: 68 },
   badgeIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
@@ -606,20 +645,47 @@ const styles = StyleSheet.create({
   // ── Rating ────
   ratingSection: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
   ratingGrid: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  ratingItem: { flex: 1, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14, paddingVertical: 14, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  ratingItem: {
+    flex: 1,
+    backgroundColor: Colors.surfaceCard,
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
+  },
   ratingItemValue: { fontSize: 20, fontWeight: '800', color: '#fff', marginTop: 6 },
   ratingItemLabel: { fontSize: 10, fontWeight: '600', color: 'rgba(255,255,255,0.4)', marginTop: 2, textTransform: 'uppercase', letterSpacing: 0.3 },
 
   // ── Sport ────
   sportSection: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
   sportGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  sportItem: { flex: 1, minWidth: '45%', backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14, paddingVertical: 14, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  sportItem: {
+    flex: 1,
+    minWidth: '45%',
+    backgroundColor: Colors.surfaceCard,
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
+  },
   sportItemValue: { fontSize: 22, fontWeight: '800', color: '#34C759' },
   sportItemLabel: { fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.5)', marginTop: 2, textTransform: 'capitalize' },
 
   // ── Facilities ────
   facilitiesSection: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
-  facilityRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 12, padding: 12, marginTop: 8, gap: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  facilityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.surfaceCard,
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 8,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
+  },
   facilityRank: { width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' },
   facilityRankGold: { backgroundColor: 'rgba(255,215,0,0.2)' },
   facilityRankText: { fontSize: 12, fontWeight: '700', color: '#fff' },

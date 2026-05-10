@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -7,162 +7,36 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
-  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/contexts/AuthContext';
-import { supabase } from '../src/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
-import { Run } from '../src/types';
 import { getRunStatus, getRunStatusInfo } from '../src/utils/runStatus';
 import { shareRun } from '../src/utils/shareRun';
-import { addRunToCalendar, getSavedCalendarEventId, removeRunFromCalendar } from '../src/services/calendar';
+import { addRunToCalendar, removeRunFromCalendar } from '../src/services/calendar';
 import { WeatherBadge } from '../src/components/WeatherBadge';
 import { RunCardSkeleton } from '../src/components/SkeletonLoader';
 import { EmptyState } from '../src/components/EmptyState';
 import { Colors, FontSize, FontWeight } from '../src/styles/typography';
 import { ScreenHeader } from '../src/components/ScreenHeader';
 import { mediumHaptic } from '../src/utils/haptics';
-
-type FilterType = 'all' | 'upcoming' | 'past' | 'cancelled';
-
-interface RunWithParticipant extends Run {
-  participantCheckedIn?: boolean;
-  participantJoinedAt?: string;
-}
+import { useBookings, type BookingsFilter, type BookingRunRow } from '../src/hooks/useBookings';
 
 export default function BookingsScreen() {
   const { user } = useAuth();
   const router = useRouter();
-  const [runs, setRuns] = useState<RunWithParticipant[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [filter, setFilter] = useState<FilterType>('all');
-  const [calendarIds, setCalendarIds] = useState<Record<string, string | null>>({});
-  const [calendarBusy, setCalendarBusy] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    if (user) {
-      fetchBookings();
-
-      const subscription = supabase
-        .channel('bookings_changes')
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'run_participants',
-            filter: `user_id=eq.${user.id}`,
-          },
-          () => {
-            fetchBookings();
-          }
-        )
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'runs',
-          },
-          () => {
-            fetchBookings();
-          }
-        )
-        .subscribe();
-
-      return () => {
-        subscription.unsubscribe();
-      };
-    }
-  }, [user]);
-
-  useEffect(() => {
-    (async () => {
-      const map: Record<string, string | null> = {};
-      for (const r of runs) {
-        map[r.id] = await getSavedCalendarEventId(r.id);
-      }
-      setCalendarIds(map);
-    })().catch(() => {});
-  }, [runs.length]);
-
-  const fetchBookings = async () => {
-    if (!user) return;
-
-    try {
-      const { data, error } = await supabase
-        .from('run_participants')
-        .select(
-          `
-          checked_in,
-          joined_at,
-          run:runs(
-            id,
-            facility_id,
-            start_time,
-            format,
-            max_players,
-            created_by,
-            status,
-            created_at,
-            facility:facilities(
-              id,
-              name,
-              sport_type,
-              latitude,
-              longitude,
-              address,
-              image_url,
-              created_at
-            ),
-            participants:run_participants(id)
-          )
-        `
-        )
-        .eq('user_id', user.id)
-        .order('joined_at', { ascending: false });
-
-      if (error) throw error;
-
-      const transformedRuns: RunWithParticipant[] =
-        data
-          ?.filter((item: any) => item.run)
-          .map((item: any) => ({
-            ...item.run,
-            participantCheckedIn: item.checked_in,
-            participantJoinedAt: item.joined_at,
-            participants: item.run.participants || [],
-          })) || [];
-
-      setRuns(transformedRuns);
-    } catch (error: any) {
-      console.error('Error fetching bookings:', error);
-      Alert.alert('Error', 'Failed to load bookings');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  const filteredRuns = useMemo(() => {
-    const now = new Date();
-
-    switch (filter) {
-      case 'upcoming':
-        return runs.filter(
-          (run) =>
-            new Date(run.start_time) > now && run.status !== 'cancelled'
-        );
-      case 'past':
-        return runs.filter((run) => new Date(run.start_time) <= now);
-      case 'cancelled':
-        return runs.filter((run) => run.status === 'cancelled');
-      default:
-        return runs;
-    }
-  }, [runs, filter]);
+  const {
+    loading,
+    refreshing,
+    filter,
+    setFilter,
+    filteredRuns,
+    calendarIds,
+    setCalendarIds,
+    calendarBusy,
+    setCalendarBusy,
+    handleRefresh,
+  } = useBookings(user?.id);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -182,12 +56,7 @@ export default function BookingsScreen() {
     });
   };
 
-  const handleRefresh = () => {
-    setRefreshing(true);
-    fetchBookings();
-  };
-
-  const renderRunItem = ({ item }: { item: RunWithParticipant }) => {
+  const renderRunItem = ({ item }: { item: BookingRunRow }) => {
     const status = getRunStatus(item);
     const statusInfo = getRunStatusInfo(status);
     const playerCount = item.participants?.length || 0;
@@ -270,12 +139,12 @@ export default function BookingsScreen() {
               disabled={isCalendarLoading}
             >
               {isCalendarLoading ? (
-                <ActivityIndicator size="small" color={Colors.info} />
+                <ActivityIndicator size="small" color={Colors.accentLink} />
               ) : (
                 <Ionicons
                   name={isInCalendar ? 'calendar' : 'calendar-outline'}
                   size={16}
-                  color={Colors.info}
+                  color={Colors.accentLink}
                 />
               )}
             </TouchableOpacity>
@@ -291,7 +160,7 @@ export default function BookingsScreen() {
           </View>
           {item.facility ? (
             <View style={styles.detailRow}>
-              <Ionicons name="partly-sunny-outline" size={16} color={Colors.info} />
+              <Ionicons name="partly-sunny-outline" size={16} color={Colors.accentLink} />
               <WeatherBadge
                 lat={item.facility.latitude}
                 lon={item.facility.longitude}
@@ -340,7 +209,7 @@ export default function BookingsScreen() {
 
       {/* Filter Tabs */}
       <View style={styles.filters}>
-        {(['all', 'upcoming', 'past', 'cancelled'] as FilterType[]).map((filterType) => (
+        {(['all', 'upcoming', 'past', 'cancelled'] as BookingsFilter[]).map((filterType) => (
           <TouchableOpacity
             key={filterType}
             style={[
@@ -363,6 +232,7 @@ export default function BookingsScreen() {
 
       {filteredRuns.length === 0 ? (
         <EmptyState
+          variant="impact"
           icon="calendar-outline"
           title={filter === 'all' ? 'No bookings yet' : `No ${filter} bookings`}
           subtitle={

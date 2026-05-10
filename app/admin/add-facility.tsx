@@ -16,6 +16,8 @@ import { useAuth } from '../../src/contexts/AuthContext';
 import { supabase } from '../../src/services/supabase';
 import { pickImage, uploadImageToStorage } from '../../src/services/imageUpload';
 import * as SecureStore from 'expo-secure-store';
+import { AdminScreenHeader } from '../../src/components/admin/AdminScreenHeader';
+import { AdminColors, AdminRadii } from '../../src/styles/adminTheme';
 
 export default function AddFacilityScreen() {
   const router = useRouter();
@@ -41,6 +43,7 @@ export default function AddFacilityScreen() {
   const [saving, setSaving] = useState(false);
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [geocoding, setGeocoding] = useState(false);
   const [facilityLoaded, setFacilityLoaded] = useState(false);
   
   // Amenities and operating hours
@@ -279,85 +282,92 @@ export default function AddFacilityScreen() {
       return;
     }
 
-    setSaving(true);
-    try {
-      let imageUrl: string | null = existingImageUrl;
+    Alert.alert(
+      isEditing ? 'Update facility record?' : 'Register facility?',
+      `You are ${isEditing ? 'updating' : 'creating'} "${name.trim()}" as staff.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: isEditing ? 'Update' : 'Register',
+          onPress: async () => {
+            setSaving(true);
+            try {
+              let imageUrl: string | null = existingImageUrl;
 
-      // Upload new image if selected
-      if (imageUri) {
-        setUploadingImage(true);
-        const facilityId = isEditing ? params.facilityId! : `facility-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-        console.log('Starting image upload for facility:', facilityId);
-        imageUrl = await uploadImageToStorage(imageUri, facilityId);
-        setUploadingImage(false);
-        if (!imageUrl) {
-          Alert.alert('Warning', 'Image upload failed, but facility will be saved without image.');
-          // Don't keep existing image if upload failed - set to null
-          imageUrl = null;
-        } else {
-          console.log('Image upload successful, URL:', imageUrl);
-        }
-      }
+              if (imageUri) {
+                setUploadingImage(true);
+                const facilityId = isEditing ? params.facilityId! : `facility-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+                console.log('Starting image upload for facility:', facilityId);
+                imageUrl = await uploadImageToStorage(imageUri, facilityId);
+                setUploadingImage(false);
+                if (!imageUrl) {
+                  Alert.alert('Warning', 'Image upload failed, but facility will be saved without image.');
+                  imageUrl = null;
+                } else {
+                  console.log('Image upload successful, URL:', imageUrl);
+                }
+              }
 
-      if (isEditing && params.facilityId) {
-        // Update existing facility
-        console.log('Updating facility with image URL:', imageUrl);
-        const { error, data } = await supabase
-          .from('facilities')
-          .update({
-            name: name.trim(),
-            sport_type: effectiveSport.toLowerCase(),
-            address: address.trim() || null,
-            description: description.trim() || null,
-            phone: phone.trim() || null,
-            website: website.trim() || null,
-            latitude: lat,
-            longitude: lng,
-            image_url: imageUrl,
-            amenities: selectedAmenities.length > 0 ? selectedAmenities : null,
-            operating_hours: Object.keys(operatingHours).length > 0 ? operatingHours : null,
-          })
-          .eq('id', params.facilityId)
-          .select();
-        if (error) throw error;
-        console.log('Facility updated, returned data:', data);
-        Alert.alert('Saved', 'Facility updated.');
-      } else {
-        // Create new facility
-        console.log('Creating facility with image URL:', imageUrl);
-        const { error, data } = await supabase.from('facilities').insert({
-          name: name.trim(),
-          sport_type: effectiveSport.toLowerCase(),
-          address: address.trim() || null,
-          description: description.trim() || null,
-          phone: phone.trim() || null,
-          website: website.trim() || null,
-          latitude: lat,
-          longitude: lng,
-          image_url: imageUrl,
-          amenities: selectedAmenities.length > 0 ? selectedAmenities : null,
-          operating_hours: Object.keys(operatingHours).length > 0 ? operatingHours : null,
-        }).select();
-        if (error) throw error;
-        console.log('Facility created, returned data:', data);
-        Alert.alert('Saved', 'Facility added.');
-      }
-      // Clear saved form state after successful save
-      await SecureStore.deleteItemAsync('facility_form_state').catch(() => {});
-      router.back();
-    } catch (e: any) {
-      console.error(e);
-      Alert.alert('Error', e.message || `Failed to ${isEditing ? 'update' : 'add'} facility`);
-    } finally {
-      setSaving(false);
-      setUploadingImage(false);
-    }
+              if (isEditing && params.facilityId) {
+                console.log('Updating facility with image URL:', imageUrl);
+                const { error, data } = await supabase
+                  .from('facilities')
+                  .update({
+                    name: name.trim(),
+                    sport_type: effectiveSport.toLowerCase(),
+                    address: address.trim() || null,
+                    description: description.trim() || null,
+                    phone: phone.trim() || null,
+                    website: website.trim() || null,
+                    latitude: lat,
+                    longitude: lng,
+                    image_url: imageUrl,
+                    amenities: selectedAmenities.length > 0 ? selectedAmenities : null,
+                    operating_hours: Object.keys(operatingHours).length > 0 ? operatingHours : null,
+                  })
+                  .eq('id', params.facilityId)
+                  .select();
+                if (error) throw error;
+                console.log('Facility updated, returned data:', data);
+                Alert.alert('Saved', 'Facility updated.');
+              } else {
+                console.log('Creating facility with image URL:', imageUrl);
+                const { error, data } = await supabase.from('facilities').insert({
+                  name: name.trim(),
+                  sport_type: effectiveSport.toLowerCase(),
+                  address: address.trim() || null,
+                  description: description.trim() || null,
+                  phone: phone.trim() || null,
+                  website: website.trim() || null,
+                  latitude: lat,
+                  longitude: lng,
+                  image_url: imageUrl,
+                  amenities: selectedAmenities.length > 0 ? selectedAmenities : null,
+                  operating_hours: Object.keys(operatingHours).length > 0 ? operatingHours : null,
+                }).select();
+                if (error) throw error;
+                console.log('Facility created, returned data:', data);
+                Alert.alert('Saved', 'Facility registered.');
+              }
+              await SecureStore.deleteItemAsync('facility_form_state').catch(() => {});
+              router.back();
+            } catch (e: any) {
+              console.error(e);
+              Alert.alert('Error', e.message || `Failed to ${isEditing ? 'update' : 'add'} facility`);
+            } finally {
+              setSaving(false);
+              setUploadingImage(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
   if (loading) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color="#34C759" />
+        <ActivityIndicator size="large" color={AdminColors.accentStrong} />
       </View>
     );
   }
@@ -365,13 +375,7 @@ export default function AddFacilityScreen() {
   if (!isAdmin) {
     return (
       <View style={styles.container}>
-        <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <Ionicons name="arrow-back" size={22} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.topTitle}>{isEditing ? 'Edit Facility' : 'Add Facility'}</Text>
-          <View style={{ width: 40 }} />
-        </View>
+        <AdminScreenHeader title={isEditing ? 'Edit facility' : 'Register facility'} />
         <View style={styles.center}>
           <Text style={styles.notAllowed}>Admin access required.</Text>
         </View>
@@ -381,15 +385,17 @@ export default function AddFacilityScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.topTitle}>{isEditing ? 'Edit Facility' : 'Add Facility'}</Text>
-        <View style={{ width: 40 }} />
-      </View>
+      <AdminScreenHeader
+        title={isEditing ? 'Edit facility' : 'Register facility'}
+        subtitle="Staff facility record"
+      />
 
       <ScrollView contentContainerStyle={styles.form}>
+        <View style={styles.opsNotice}>
+          <Ionicons name="shield-checkmark" size={17} color={AdminColors.accentStrong} />
+          <Text style={styles.opsNoticeText}>Editing facility data as staff</Text>
+        </View>
+
         <Text style={styles.label}>Facility Image (optional)</Text>
         {imageUri ? (
           <View style={styles.imageContainer}>
@@ -464,7 +470,29 @@ export default function AddFacilityScreen() {
         )}
 
         <Text style={styles.label}>Address (optional)</Text>
-        <TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="123 Main St" placeholderTextColor="rgba(255,255,255,0.5)" />
+        <View style={styles.addressRow}>
+          <TextInput
+            style={[styles.input, styles.addressInput]}
+            value={address}
+            onChangeText={setAddress}
+            placeholder="123 Main St"
+            placeholderTextColor="rgba(255,255,255,0.5)"
+          />
+          <TouchableOpacity
+            style={[styles.geocodeBtn, geocoding && styles.geocodeBtnDisabled]}
+            onPress={geocodeAddress}
+            disabled={geocoding}
+          >
+            {geocoding ? (
+              <ActivityIndicator size="small" color="#0a1a10" />
+            ) : (
+              <>
+                <Ionicons name="navigate" size={18} color="#0a1a10" />
+                <Text style={styles.geocodeBtnText}>Geocode</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
 
         <Text style={styles.label}>Location</Text>
         <TouchableOpacity
@@ -483,7 +511,7 @@ export default function AddFacilityScreen() {
             });
           }}
         >
-          <Ionicons name="map" size={20} color="#fff" />
+          <Ionicons name="map" size={20} color="#0a1a10" />
           <Text style={styles.mapPickerText}>Pick Location on Map</Text>
         </TouchableOpacity>
 
@@ -538,7 +566,7 @@ export default function AddFacilityScreen() {
                 <Ionicons
                   name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
                   size={18}
-                  color={isSelected ? '#34C759' : 'rgba(255,255,255,0.6)'}
+                  color={isSelected ? AdminColors.accentStrong : AdminColors.textMuted}
                 />
                 <Text
                   style={[
@@ -575,10 +603,14 @@ export default function AddFacilityScreen() {
                 style={styles.hoursInput}
                 value={operatingHours[day] || ''}
                 onChangeText={(text) => {
-                  setOperatingHours({
-                    ...operatingHours,
-                    [day]: text.trim() || undefined,
-                  });
+                  const next = { ...operatingHours };
+                  const trimmed = text.trim();
+                  if (trimmed) {
+                    next[day] = trimmed;
+                  } else {
+                    delete next[day];
+                  }
+                  setOperatingHours(next);
                 }}
                 placeholder="9:00 AM - 5:00 PM"
                 placeholderTextColor="rgba(255,255,255,0.5)"
@@ -603,7 +635,7 @@ export default function AddFacilityScreen() {
           {saving || uploadingImage ? (
             <ActivityIndicator color="#0a1a10" />
           ) : (
-            <Text style={styles.saveText}>{isEditing ? 'Update Facility' : 'Save Facility'}</Text>
+            <Text style={styles.saveText}>{isEditing ? 'Update Facility' : 'Register Facility'}</Text>
           )}
         </TouchableOpacity>
       </ScrollView>
@@ -612,8 +644,8 @@ export default function AddFacilityScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0a1a10' },
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0a1a10' },
+  container: { flex: 1, backgroundColor: AdminColors.bg },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: AdminColors.bg },
   topBar: {
     paddingTop: 54,
     paddingBottom: 12,
@@ -627,32 +659,51 @@ const styles = StyleSheet.create({
   backBtn: { padding: 8, width: 40 },
   topTitle: { color: '#fff', fontSize: 18, fontWeight: '800' },
   form: { padding: 16 },
-  label: { color: 'rgba(255,255,255,0.8)', marginTop: 14, marginBottom: 8, fontWeight: '700' },
-  input: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
+  opsNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: AdminColors.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 12,
+    borderColor: AdminColors.border,
+    borderRadius: AdminRadii.control,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 8,
+  },
+  opsNoticeText: {
+    color: AdminColors.accentStrong,
+    fontSize: 12,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  label: { color: AdminColors.textSecondary, marginTop: 14, marginBottom: 8, fontWeight: '700' },
+  input: {
+    backgroundColor: AdminColors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: AdminColors.borderMuted,
+    borderRadius: AdminRadii.control,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    color: '#fff',
+    color: AdminColors.text,
   },
   textArea: { minHeight: 80, textAlignVertical: 'top' },
   saveBtn: {
     marginTop: 24,
-    backgroundColor: '#34C759',
-    borderRadius: 14,
+    backgroundColor: AdminColors.accent,
+    borderRadius: AdminRadii.control,
     paddingVertical: 14,
     alignItems: 'center',
   },
   saveText: { color: '#0a1a10', fontWeight: '900', fontSize: 16 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  notAllowed: { color: 'rgba(255,255,255,0.75)', fontSize: 16, textAlign: 'center' },
+  notAllowed: { color: AdminColors.textSecondary, fontSize: 16, textAlign: 'center' },
   imagePickerBtn: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: AdminColors.surfaceMuted,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 12,
+    borderColor: AdminColors.borderMuted,
+    borderRadius: AdminRadii.control,
     paddingVertical: 20,
     alignItems: 'center',
     justifyContent: 'center',
@@ -660,7 +711,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   imagePickerText: {
-    color: '#fff',
+    color: AdminColors.text,
     fontSize: 16,
     fontWeight: '600',
   },
@@ -671,8 +722,8 @@ const styles = StyleSheet.create({
   imagePreview: {
     width: '100%',
     height: 200,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: AdminRadii.control,
+    backgroundColor: AdminColors.surfaceMuted,
   },
   removeImageBtn: {
     position: 'absolute',
@@ -683,8 +734,8 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   mapPickerButton: {
-    backgroundColor: '#34C759',
-    borderRadius: 12,
+    backgroundColor: AdminColors.accent,
+    borderRadius: AdminRadii.control,
     paddingVertical: 14,
     paddingHorizontal: 16,
     flexDirection: 'row',
@@ -694,7 +745,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   mapPickerText: {
-    color: '#fff',
+    color: '#0a1a10',
     fontSize: 16,
     fontWeight: '600',
   },
@@ -707,13 +758,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   coordinateLabel: {
-    color: 'rgba(255,255,255,0.8)',
+    color: AdminColors.textSecondary,
     marginBottom: 8,
     fontSize: 12,
     fontWeight: '600',
   },
   coordinateHint: {
-    color: 'rgba(255,255,255,0.5)',
+    color: AdminColors.textFaint,
     fontSize: 12,
     marginTop: 4,
     fontStyle: 'italic',
@@ -732,17 +783,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#34C759',
+    backgroundColor: AdminColors.accent,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: AdminRadii.control,
     minWidth: 100,
   },
   geocodeBtnDisabled: {
     opacity: 0.6,
   },
   geocodeBtnText: {
-    color: '#fff',
+    color: '#0a1a10',
     fontSize: 14,
     fontWeight: '600',
   },
@@ -754,18 +805,18 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   copyHoursLabel: {
-    color: 'rgba(255,255,255,0.6)',
+    color: AdminColors.textMuted,
     fontSize: 12,
     fontWeight: '600',
   },
   copyHoursBtn: {
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: AdminRadii.chip,
+    backgroundColor: AdminColors.surfaceMuted,
   },
   copyHoursBtnText: {
-    color: 'rgba(255,255,255,0.8)',
+    color: AdminColors.textSecondary,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -773,8 +824,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 8,
     right: 8,
-    backgroundColor: '#34C759',
-    borderRadius: 8,
+    backgroundColor: AdminColors.accent,
+    borderRadius: AdminRadii.control,
     paddingHorizontal: 12,
     paddingVertical: 8,
     flexDirection: 'row',
@@ -782,7 +833,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   changeImageText: {
-    color: '#fff',
+    color: '#0a1a10',
     fontSize: 14,
     fontWeight: '600',
   },
@@ -795,22 +846,22 @@ const styles = StyleSheet.create({
   sportChip: {
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: AdminRadii.chip,
+    backgroundColor: AdminColors.surfaceMuted,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: AdminColors.borderMuted,
   },
   sportChipSelected: {
-    backgroundColor: 'rgba(52, 199, 89, 0.2)',
-    borderColor: '#34C759',
+    backgroundColor: AdminColors.accentSoft,
+    borderColor: AdminColors.border,
   },
   sportChipText: {
-    color: 'rgba(255,255,255,0.7)',
+    color: AdminColors.textSecondary,
     fontSize: 14,
     fontWeight: '600',
   },
   sportChipTextSelected: {
-    color: '#34C759',
+    color: AdminColors.accentStrong,
     fontWeight: '700',
   },
   amenitiesContainer: {
@@ -825,22 +876,22 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: AdminRadii.chip,
+    backgroundColor: AdminColors.surfaceMuted,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: AdminColors.borderMuted,
   },
   amenityChipSelected: {
-    backgroundColor: 'rgba(52, 199, 89, 0.15)',
-    borderColor: '#34C759',
+    backgroundColor: AdminColors.accentSoft,
+    borderColor: AdminColors.border,
   },
   amenityChipText: {
-    color: 'rgba(255,255,255,0.7)',
+    color: AdminColors.textSecondary,
     fontSize: 14,
     fontWeight: '600',
   },
   amenityChipTextSelected: {
-    color: '#34C759',
+    color: AdminColors.accentStrong,
   },
   operatingHoursContainer: {
     marginBottom: 8,
@@ -852,20 +903,20 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   hoursDayLabel: {
-    color: 'rgba(255,255,255,0.8)',
+    color: AdminColors.textSecondary,
     fontSize: 14,
     fontWeight: '600',
     width: 80,
   },
   hoursInput: {
     flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: AdminColors.surfaceMuted,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 12,
+    borderColor: AdminColors.borderMuted,
+    borderRadius: AdminRadii.control,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    color: '#fff',
+    color: AdminColors.text,
     fontSize: 14,
   },
   clearHoursBtn: {

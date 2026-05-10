@@ -309,6 +309,21 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#666',
   },
+  playlistBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  playlistBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#fff',
+    letterSpacing: 0.5,
+  },
   // Compact style
   compactCard: {
     flexDirection: 'row',

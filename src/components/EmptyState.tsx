@@ -27,6 +27,10 @@ interface EmptyStateProps {
   secondaryAction?: EmptyStateAction;
   /** Use 'dark' for dark-themed screens (default), 'light' for white-background screens */
   theme?: 'dark' | 'light';
+  /**
+   * `impact` — slightly stronger hero ring (gamified empty states only; not global chrome).
+   */
+  variant?: 'default' | 'impact';
 }
 
 export function EmptyState({
@@ -37,9 +41,13 @@ export function EmptyState({
   action,
   secondaryAction,
   theme = 'dark',
+  variant = 'default',
 }: EmptyStateProps) {
   const isDark = theme === 'dark';
-  const resolvedIconColor = iconColor || (isDark ? 'rgba(52,199,89,0.9)' : 'rgba(52,199,89,1)');
+  const isImpact = variant === 'impact';
+  const resolvedIconColor =
+    iconColor ||
+    (isDark ? (isImpact ? Colors.accentLink : 'rgba(52,199,89,0.9)') : 'rgba(52,199,89,1)');
 
   const floatY = useSharedValue(0);
   const pulseScale = useSharedValue(1);
@@ -85,16 +93,36 @@ export function EmptyState({
     <View style={styles.container}>
       <Animated.View style={[styles.illustrationContainer, animatedContainerStyle]}>
         {/* Outer glowing ring */}
-        <Animated.View style={[styles.ringOuter, isDark ? styles.ringOuterDark : styles.ringOuterLight, ringStyle]} />
+        <Animated.View
+          style={[
+            styles.ringOuter,
+            isDark ? (isImpact ? styles.ringOuterImpact : styles.ringOuterDark) : styles.ringOuterLight,
+            ringStyle,
+          ]}
+        />
         {/* Middle ring */}
-        <Animated.View style={[styles.ringMiddle, isDark ? styles.ringMiddleDark : styles.ringMiddleLight, ringStyle]} />
+        <Animated.View
+          style={[
+            styles.ringMiddle,
+            isDark ? (isImpact ? styles.ringMiddleImpact : styles.ringMiddleDark) : styles.ringMiddleLight,
+            ringStyle,
+          ]}
+        />
         {/* Inner solid circle */}
         <View style={[styles.iconCircle, isDark ? styles.iconCircleDark : styles.iconCircleLight]}>
           <Ionicons name={icon as any} size={52} color={resolvedIconColor} />
         </View>
       </Animated.View>
 
-      <Text style={[styles.title, isDark ? styles.titleDark : styles.titleLight]}>{title}</Text>
+      <Text
+        style={[
+          styles.title,
+          isDark ? styles.titleDark : styles.titleLight,
+          isImpact && isDark && styles.titleImpact,
+        ]}
+      >
+        {title}
+      </Text>
       <Text style={[styles.subtitle, isDark ? styles.subtitleDark : styles.subtitleLight]}>{subtitle}</Text>
       {action && (
         <Button
@@ -147,6 +175,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(52,199,89,0.15)',
   },
+  ringOuterImpact: {
+    backgroundColor: Colors.accentLinkSubtle,
+    borderWidth: 1,
+    borderColor: Colors.accentLinkBorder,
+  },
   ringOuterLight: {
     backgroundColor: 'rgba(52,199,89,0.08)',
     borderWidth: 1,
@@ -162,6 +195,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(52,199,89,0.12)',
     borderWidth: 1,
     borderColor: 'rgba(52,199,89,0.25)',
+  },
+  ringMiddleImpact: {
+    backgroundColor: 'rgba(52,199,89,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.22)',
   },
   ringMiddleLight: {
     backgroundColor: 'rgba(52,199,89,0.15)',
@@ -184,6 +222,11 @@ const styles = StyleSheet.create({
     shadowColor: '#34C759',
     borderWidth: 1,
     borderColor: 'rgba(52,199,89,0.4)',
+  },
+  titleImpact: {
+    color: Colors.textPrimary,
+    fontWeight: FontWeight.black,
+    fontSize: FontSize.sectionHeader,
   },
   iconCircleLight: {
     backgroundColor: 'rgba(52,199,89,0.25)',

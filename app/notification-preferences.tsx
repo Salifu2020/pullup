@@ -11,33 +11,14 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenHeader } from '../src/components/ScreenHeader';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../src/contexts/AuthContext';
 import { mediumHaptic } from '../src/utils/haptics';
-
-const PREFS_KEY = 'notification_preferences';
-
-interface NotificationPrefs {
-  run_starting: boolean;
-  participant_joined: boolean;
-  run_cancelled: boolean;
-  check_in_success: boolean;
-  run_full: boolean;
-  almost_full: boolean;
-  comment_reply: boolean;
-  weather_alert: boolean;
-}
-
-const DEFAULT_PREFS: NotificationPrefs = {
-  run_starting: true,
-  participant_joined: true,
-  run_cancelled: true,
-  check_in_success: true,
-  run_full: true,
-  almost_full: true,
-  comment_reply: true,
-  weather_alert: true,
-};
+import {
+  DEFAULT_NOTIFICATION_PREFS as DEFAULT_PREFS,
+  NotificationPrefs,
+  getNotificationPrefs,
+  upsertNotificationPrefs,
+} from '../src/services/notificationPreferences';
 
 const PREF_META: { key: keyof NotificationPrefs; label: string; description: string; icon: string; color: string }[] = [
   { key: 'run_starting', label: 'Run Starting Soon', description: 'Get reminded before a run you joined starts', icon: 'time-outline', color: '#5ac8fa' },
@@ -55,17 +36,21 @@ export default function NotificationPreferencesScreen() {
   const { user } = useAuth();
   const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_PREFS);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     loadPrefs();
-  }, []);
+  }, [user?.id]);
 
   const loadPrefs = async () => {
+    if (!user?.id) {
+      setPrefs(DEFAULT_PREFS);
+      setLoading(false);
+      return;
+    }
     try {
-      const stored = await AsyncStorage.getItem(`${PREFS_KEY}_${user?.id}`);
-      if (stored) {
-        setPrefs({ ...DEFAULT_PREFS, ...JSON.parse(stored) });
-      }
+      const serverPrefs = await getNotificationPrefs(user.id);
+      setPrefs(serverPrefs);
     } catch {
       // Use defaults
     } finally {
@@ -73,15 +58,18 @@ export default function NotificationPreferencesScreen() {
     }
   };
 
+  const savePrefs = async (updated: NotificationPrefs) => {
+    if (!user?.id) return;
+    setSaving(true);
+    await upsertNotificationPrefs(user.id, updated);
+    setSaving(false);
+  };
+
   const togglePref = async (key: keyof NotificationPrefs) => {
     mediumHaptic();
     const updated = { ...prefs, [key]: !prefs[key] };
     setPrefs(updated);
-    try {
-      await AsyncStorage.setItem(`${PREFS_KEY}_${user?.id}`, JSON.stringify(updated));
-    } catch {
-      // Silently fail
-    }
+    await savePrefs(updated);
   };
 
   const toggleAll = async (value: boolean) => {
@@ -91,11 +79,7 @@ export default function NotificationPreferencesScreen() {
       return acc;
     }, {} as NotificationPrefs);
     setPrefs(updated);
-    try {
-      await AsyncStorage.setItem(`${PREFS_KEY}_${user?.id}`, JSON.stringify(updated));
-    } catch {
-      // Silently fail
-    }
+    await savePrefs(updated);
   };
 
   const allEnabled = Object.values(prefs).every(Boolean);
@@ -114,6 +98,9 @@ export default function NotificationPreferencesScreen() {
       <ScreenHeader title="Notification Preferences" />
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
+        {saving ? (
+          <Text style={styles.savingText}>Saving…</Text>
+        ) : null}
         {/* Master Toggle */}
         <View style={styles.masterToggle}>
           <View style={styles.masterToggleText}>
@@ -159,6 +146,13 @@ const styles = StyleSheet.create({
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0a1a10' },
   content: { flex: 1 },
   contentContainer: { padding: 16, paddingBottom: 40 },
+  savingText: {
+    color: 'rgba(255,255,255,0.5)',
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 8,
+    textAlign: 'right',
+  },
   masterToggle: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14, padding: 16,

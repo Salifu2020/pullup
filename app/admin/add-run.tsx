@@ -15,6 +15,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { Facility } from '../../src/types';
 import { supabase } from '../../src/services/supabase';
+import {
+  PICKUP_UNLIMITED_MAX_PLAYERS,
+  isPickupFormat,
+  getDefaultMaxPlayersForFormat,
+} from '../../src/utils/runPickup';
+import { AdminScreenHeader } from '../../src/components/admin/AdminScreenHeader';
+import { AdminColors, AdminRadii } from '../../src/styles/adminTheme';
 
 const PRICE_OPTIONS = [
   { value: 0, label: '$0 (Free)' },
@@ -26,19 +33,6 @@ const PRICE_OPTIONS = [
 ];
 
 const FORMATS = ['5v5', '6v6', '7v7', '8v8', '9v9', '10v10', '11v11', 'Pickup'];
-
-function getDefaultMaxPlayers(format: string): string {
-  const [a, b] = format.split('v').map((p) => parseInt(p, 10));
-  if (!Number.isNaN(a) && !Number.isNaN(b)) {
-    return String(a + b);
-  }
-  switch (format) {
-    case 'Pickup':
-      return '10';
-    default:
-      return '10';
-  }
-}
 
 export default function AddRunScreen() {
   const { facilityId } = useLocalSearchParams<{ facilityId?: string }>();
@@ -105,48 +99,61 @@ export default function AddRunScreen() {
       Alert.alert('Format required', 'Enter a format (e.g., 5v5, 7v7).');
       return;
     }
-    const mp = Number(maxPlayers);
-    if (Number.isNaN(mp) || mp <= 0) {
+    const mp = isPickupFormat(format) ? PICKUP_UNLIMITED_MAX_PLAYERS : Number(maxPlayers);
+    if (!isPickupFormat(format) && (Number.isNaN(mp) || mp <= 0)) {
       Alert.alert('Max players', 'Enter a valid number of players.');
       return;
     }
 
-    setSaving(true);
-    try {
-      const { data, error } = await supabase
-        .from('runs')
-        .insert({
-          facility_id: selectedFacilityId,
-          start_time: date.toISOString(),
-          format: format.trim(),
-          max_players: mp,
-          price_cents: priceCents,
-          created_by: user!.id,
-          status: 'active',
-        })
-        .select()
-        .single();
-      if (error) throw error;
+    Alert.alert(
+      'Schedule official run?',
+      `You are publishing a staff-created run at ${selectedFacility?.name || 'the selected facility'}.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Schedule',
+          onPress: async () => {
+            setSaving(true);
+            try {
+              const { error } = await supabase
+                .from('runs')
+                .insert({
+                  facility_id: selectedFacilityId,
+                  start_time: date.toISOString(),
+                  format: format.trim(),
+                  max_players: mp,
+                  price_cents: priceCents,
+                  created_by: user!.id,
+                  status: 'active',
+                })
+                .select()
+                .single();
+              if (error) throw error;
 
-      Alert.alert('Saved', 'Run created.');
-      router.back();
-    } catch (e: any) {
-      console.error(e);
-      Alert.alert('Error', e.message || 'Failed to create run');
-    } finally {
-      setSaving(false);
-    }
+              Alert.alert('Saved', 'Official run scheduled.');
+              router.back();
+            } catch (e: any) {
+              console.error(e);
+              Alert.alert('Error', e.message || 'Failed to create run');
+            } finally {
+              setSaving(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const selectedFacility = useMemo(
     () => facilities.find((f) => f.id === selectedFacilityId),
     [facilities, selectedFacilityId]
   );
+  const isPickup = isPickupFormat(format);
 
   if (loading) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color="#34C759" />
+        <ActivityIndicator size="large" color={AdminColors.accentStrong} />
       </View>
     );
   }
@@ -154,13 +161,7 @@ export default function AddRunScreen() {
   if (!isAdmin) {
     return (
       <View style={styles.container}>
-        <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <Ionicons name="arrow-back" size={22} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.topTitle}>Add Run</Text>
-          <View style={{ width: 40 }} />
-        </View>
+        <AdminScreenHeader title="Schedule official run" />
         <View style={styles.center}>
           <Text style={styles.notAllowed}>Admin access required.</Text>
         </View>
@@ -170,20 +171,19 @@ export default function AddRunScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.topTitle}>Add Run</Text>
-        <View style={{ width: 40 }} />
-      </View>
+      <AdminScreenHeader title="Schedule official run" subtitle="Staff-created listing" />
 
       <ScrollView contentContainerStyle={styles.form} showsVerticalScrollIndicator={false}>
+        <View style={styles.opsNotice}>
+          <Ionicons name="shield-checkmark" size={17} color={AdminColors.accentStrong} />
+          <Text style={styles.opsNoticeText}>Scheduling as staff</Text>
+        </View>
+
         {/* Game basics card */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
             <View style={styles.sectionHeaderPill}>
-              <Ionicons name="information-circle-outline" size={14} color="#34C759" />
+              <Ionicons name="information-circle-outline" size={14} color={AdminColors.accentStrong} />
               <Text style={styles.sectionHeaderPillText}>Game basics</Text>
             </View>
             <Text style={styles.sectionHeaderSubtitle}>Where, what, how many</Text>
@@ -194,12 +194,25 @@ export default function AddRunScreen() {
             <Text style={styles.selectValue}>
               {selectedFacility?.name || 'Select facility'}
             </Text>
-            <TouchableOpacity
-              onPress={() => router.push('/')}
-              style={styles.selectHelp}
-            >
-              <Text style={styles.selectHelpText}>Change via Discover</Text>
-            </TouchableOpacity>
+          </View>
+          <View style={styles.facilityChips}>
+            {facilities.map((facility) => {
+              const selected = selectedFacilityId === facility.id;
+              return (
+                <TouchableOpacity
+                  key={facility.id}
+                  style={[styles.facilityChip, selected && styles.facilityChipSelected]}
+                  onPress={() => setSelectedFacilityId(facility.id)}
+                >
+                  <Text
+                    style={[styles.facilityChipText, selected && styles.facilityChipTextSelected]}
+                    numberOfLines={1}
+                  >
+                    {facility.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
 
           <Text style={styles.helperText}>
@@ -218,7 +231,7 @@ export default function AddRunScreen() {
                   style={[styles.priceChip, isSelected && styles.priceChipSelected]}
                   onPress={() => {
                     setFormat(f);
-                    setMaxPlayers(getDefaultMaxPlayers(f));
+                    setMaxPlayers(getDefaultMaxPlayersForFormat(f));
                   }}
                 >
                   <Text
@@ -247,14 +260,17 @@ export default function AddRunScreen() {
           <Text style={styles.label}>Max players</Text>
           <TextInput
             style={styles.input}
-            value={maxPlayers}
+            value={isPickup ? 'Unlimited' : maxPlayers}
             onChangeText={setMaxPlayers}
             keyboardType="numeric"
             placeholder="10"
             placeholderTextColor="rgba(255,255,255,0.5)"
+            editable={!isPickup}
           />
           <Text style={styles.helperText}>
-            We’ll use this to show how full the game is.
+            {isPickup
+              ? 'Pickup runs do not have a player cap.'
+              : 'Capacity shown in player-facing run cards.'}
           </Text>
 
           <View style={styles.sectionDivider} />
@@ -287,7 +303,7 @@ export default function AddRunScreen() {
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
             <View style={styles.sectionHeaderPill}>
-              <Ionicons name="time-outline" size={14} color="#5ac8fa" />
+              <Ionicons name="time-outline" size={14} color={AdminColors.info} />
               <Text style={styles.sectionHeaderPillText}>Schedule</Text>
             </View>
             <Text style={styles.sectionHeaderSubtitle}>When everyone should pull up</Text>
@@ -312,7 +328,7 @@ export default function AddRunScreen() {
                     const diff = (6 - day + 7) % 7 || 7; // 6 = Saturday, ensure future
                     next.setDate(next.getDate() + diff);
                   } else {
-                    next.setDate(next.getDate() + preset.offsetDays);
+                    next.setDate(next.getDate() + (preset.offsetDays ?? 0));
                   }
 
                   next.setHours(preset.hour, preset.minute, 0, 0);
@@ -387,12 +403,12 @@ export default function AddRunScreen() {
           </TouchableOpacity>
 
           <Text style={styles.scheduleSummary}>
-            You’re scheduling:{' '}
+            Scheduling:{' '}
             {date.toLocaleDateString('en-US', {
               weekday: 'short',
               month: 'short',
               day: 'numeric',
-            })}{' · '}
+            })}{' / '}
             {date.toLocaleTimeString('en-US', {
               hour: 'numeric',
               minute: '2-digit',
@@ -438,18 +454,18 @@ export default function AddRunScreen() {
             {selectedFacility?.name || 'Select a facility'}
           </Text>
           <Text style={styles.bottomSummaryMeta}>
-            {format || 'Format not set'}{' · '}
-            {maxPlayers || '—'}{' players · '}
+            {format || 'Format not set'}{' / '}
+            {isPickup ? 'Unlimited players' : `${maxPlayers || '-'} players`}{' / '}
             {date.toLocaleDateString('en-US', {
               weekday: 'short',
               month: 'short',
               day: 'numeric',
-            })}{' · '}
+            })}{' / '}
             {date.toLocaleTimeString('en-US', {
               hour: 'numeric',
               minute: '2-digit',
               hour12: true,
-            })}{' · '}
+            })}{' / '}
             {priceCents === 0 ? 'Free entry' : `$${(priceCents / 100).toFixed(0)} entry`}
           </Text>
         </View>
@@ -461,7 +477,7 @@ export default function AddRunScreen() {
           {saving ? (
             <ActivityIndicator color="#0a1a10" />
           ) : (
-            <Text style={styles.saveText}>Save Run</Text>
+            <Text style={styles.saveText}>Schedule Run</Text>
           )}
         </TouchableOpacity>
       </View>
@@ -470,8 +486,8 @@ export default function AddRunScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0a1a10' },
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0a1a10' },
+  container: { flex: 1, backgroundColor: AdminColors.bg },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: AdminColors.bg },
   topBar: {
     paddingTop: 54,
     paddingBottom: 12,
@@ -485,17 +501,36 @@ const styles = StyleSheet.create({
   backBtn: { padding: 8, width: 40 },
   topTitle: { color: '#fff', fontSize: 18, fontWeight: '800' },
   form: { padding: 16, paddingBottom: 32 },
-  label: { color: 'rgba(255,255,255,0.8)', marginTop: 14, marginBottom: 8, fontWeight: '700' },
-  input: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
+  opsNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: AdminColors.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 12,
+    borderColor: AdminColors.border,
+    borderRadius: AdminRadii.control,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 12,
+  },
+  opsNoticeText: {
+    color: AdminColors.accentStrong,
+    fontSize: 12,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  label: { color: AdminColors.textSecondary, marginTop: 14, marginBottom: 8, fontWeight: '700' },
+  input: {
+    backgroundColor: AdminColors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: AdminColors.borderMuted,
+    borderRadius: AdminRadii.control,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    color: '#fff',
+    color: AdminColors.text,
   },
-  inputText: { color: '#fff', fontSize: 16 },
+  inputText: { color: AdminColors.text, fontSize: 16 },
   bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -503,23 +538,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: '#0a1a10',
+    borderTopColor: AdminColors.border,
+    backgroundColor: AdminColors.bgDeep,
   },
   bottomSummary: { flex: 1, paddingRight: 12 },
   bottomSummaryTitle: {
-    color: '#fff',
+    color: AdminColors.text,
     fontSize: 14,
     fontWeight: '700',
   },
   bottomSummaryMeta: {
-    color: 'rgba(255,255,255,0.6)',
+    color: AdminColors.textMuted,
     fontSize: 12,
     marginTop: 2,
   },
   saveBtn: {
-    backgroundColor: '#34C759',
-    borderRadius: 14,
+    backgroundColor: AdminColors.accent,
+    borderRadius: AdminRadii.control,
     paddingVertical: 10,
     paddingHorizontal: 18,
     alignItems: 'center',
@@ -530,27 +565,54 @@ const styles = StyleSheet.create({
   },
   saveText: { color: '#0a1a10', fontWeight: '900', fontSize: 15 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  notAllowed: { color: 'rgba(255,255,255,0.75)', fontSize: 16, textAlign: 'center' },
+  notAllowed: { color: AdminColors.textSecondary, fontSize: 16, textAlign: 'center' },
   selectBox: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: AdminColors.surfaceMuted,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 12,
+    borderColor: AdminColors.borderMuted,
+    borderRadius: AdminRadii.control,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  selectValue: { color: '#fff', fontWeight: '700' },
+  selectValue: { color: AdminColors.text, fontWeight: '700' },
   selectHelp: { marginTop: 6 },
-  selectHelpText: { color: '#5ac8fa', fontWeight: '700' },
+  selectHelpText: { color: AdminColors.info, fontWeight: '700' },
+  facilityChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
+  },
+  facilityChip: {
+    maxWidth: '100%',
+    borderRadius: AdminRadii.chip,
+    borderWidth: 1,
+    borderColor: AdminColors.borderMuted,
+    backgroundColor: AdminColors.surfaceMuted,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  facilityChipSelected: {
+    borderColor: AdminColors.border,
+    backgroundColor: AdminColors.accentSoft,
+  },
+  facilityChipText: {
+    color: AdminColors.textMuted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  facilityChipTextSelected: {
+    color: AdminColors.accentStrong,
+  },
   helperText: {
-    color: 'rgba(255,255,255,0.6)',
+    color: AdminColors.textMuted,
     fontSize: 12,
     marginTop: 4,
     marginBottom: 8,
   },
   priceHint: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.5)',
+    color: AdminColors.textFaint,
     marginTop: -4,
     marginBottom: 10,
   },
@@ -563,22 +625,22 @@ const styles = StyleSheet.create({
   priceChip: {
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 20,
+    borderRadius: AdminRadii.chip,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderColor: AdminColors.borderMuted,
+    backgroundColor: AdminColors.surfaceMuted,
   },
   priceChipSelected: {
-    backgroundColor: '#34C759',
-    borderColor: '#34C759',
+    backgroundColor: AdminColors.accentSoft,
+    borderColor: AdminColors.border,
   },
   priceChipText: {
     fontSize: 15,
     fontWeight: '700',
-    color: 'rgba(255,255,255,0.8)',
+    color: AdminColors.textSecondary,
   },
   priceChipTextSelected: {
-    color: '#fff',
+    color: AdminColors.accentStrong,
   },
   formatRow: {
     flexDirection: 'row',
@@ -587,12 +649,12 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   sectionCard: {
-    backgroundColor: 'rgba(10,26,16,0.96)',
-    borderRadius: 18,
+    backgroundColor: AdminColors.surface,
+    borderRadius: AdminRadii.card,
     padding: 16,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: 'rgba(52,199,89,0.35)',
+    borderColor: AdminColors.border,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.35,
@@ -611,22 +673,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: 'rgba(52,199,89,0.15)',
+    backgroundColor: AdminColors.accentSoft,
     gap: 6,
   },
   sectionHeaderPillText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#34C759',
+    color: AdminColors.accentStrong,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
   sectionHeaderSubtitle: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.65)',
+    color: AdminColors.textMuted,
   },
   labelSmall: {
-    color: 'rgba(255,255,255,0.7)',
+    color: AdminColors.textSecondary,
     fontSize: 12,
     fontWeight: '700',
     marginTop: 4,
@@ -634,14 +696,13 @@ const styles = StyleSheet.create({
   },
   scheduleSummary: {
     marginTop: 10,
-    color: 'rgba(255,255,255,0.75)',
+    color: AdminColors.textSecondary,
     fontSize: 12,
     fontWeight: '600',
   },
   sectionDivider: {
     marginVertical: 12,
     height: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: AdminColors.borderMuted,
   },
 });
-

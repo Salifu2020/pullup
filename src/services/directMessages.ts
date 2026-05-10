@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { User } from '../types';
+import { getConnectionStatus } from './userConnections';
 
 export interface Conversation {
   id: string;
@@ -52,6 +53,13 @@ export class MessagingUnavailableError extends Error {
 /** Stable key for a conversation between two users. */
 function conversationKey(userA: string, userB: string): string {
   return userA < userB ? `${userA}_${userB}` : `${userB}_${userA}`;
+}
+
+async function assertNotBlocked(senderId: string, recipientId: string): Promise<void> {
+  const connection = await getConnectionStatus(senderId, recipientId);
+  if (connection?.status === 'blocked') {
+    throw new MessagingUnavailableError('You cannot message this user.');
+  }
 }
 
 /**
@@ -221,6 +229,8 @@ export async function sendMessage(
 ): Promise<DirectMessage> {
   const [userA, userB] = conversationId.split('_');
   const recipientId = userA === senderId ? userB : userA;
+
+  await assertNotBlocked(senderId, recipientId);
 
   const { data: row, error } = await supabase
     .from('notifications')

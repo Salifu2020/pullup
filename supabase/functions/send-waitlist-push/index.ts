@@ -81,17 +81,35 @@ Deno.serve(async (req) => {
       );
     }
 
+    const { data: prefs } = await supabase
+      .from('user_notification_preferences')
+      .select('participant_joined')
+      .eq('user_id', record.user_id)
+      .maybeSingle();
+
+    if (prefs?.participant_joined === false) {
+      return new Response(
+        JSON.stringify({ received: true, skipped: 'pref_disabled_participant_joined' }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     const title = record.title || 'Spot Available!';
     const body = record.message || "A spot opened up in a run you were waiting for. You've been automatically added!";
+
+    const runId = data.run_id as string | undefined;
 
     const messages = tokens.map((row: { token: string }) => ({
       to: row.token,
       sound: 'default' as const,
       title,
       body,
+      priority: 'high' as const,
+      channelId: 'default',
       data: {
         type: 'participant_joined',
-        run_id: data.run_id || undefined,
+        run_id: runId,
+        runId,
         notification_id: record.id,
       },
     }));

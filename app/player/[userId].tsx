@@ -42,6 +42,7 @@ import {
 import { UserPositionWithDetails } from '../../src/types';
 import { getOrCreateConversation, MessagingUnavailableError } from '../../src/services/directMessages';
 import { Colors } from '../../src/styles/typography';
+import { ReportContentModal } from '../../src/components/ReportContentModal';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -86,6 +87,7 @@ export default function PlayerProfileScreen() {
   const [mutualFriends, setMutualFriends] = useState<User[]>([]);
   const [sharedRuns, setSharedRuns] = useState<RunWithFacility[]>([]);
   const [messagingLoading, setMessagingLoading] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const isOwnProfile = currentUser?.id === userId;
 
@@ -390,21 +392,8 @@ export default function PlayerProfileScreen() {
   };
 
   const handleReport = () => {
-    Alert.alert(
-      'Report Player',
-      'Report this player for inappropriate behavior?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Report',
-          style: 'destructive',
-          onPress: () => {
-            successHaptic();
-            Alert.alert('Reported', 'Thank you. We will review this report.');
-          },
-        },
-      ]
-    );
+    mediumHaptic();
+    setReportOpen(true);
   };
 
   const getFriendButtonConfig = () => {
@@ -865,6 +854,24 @@ export default function PlayerProfileScreen() {
 
         <View style={{ height: 40 }} />
       </ScrollView>
+
+      {!isOwnProfile && userId ? (
+        <ReportContentModal
+          visible={reportOpen}
+          onClose={() => setReportOpen(false)}
+          title="Report player"
+          subtitle="Tell us what happened. We review every report."
+          targetType="user"
+          targetId={userId}
+          subjectUserId={userId}
+          onSubmitted={() =>
+            Alert.alert(
+              'Thanks',
+              'Your report was submitted. Our team will review it.'
+            )
+          }
+        />
+      ) : null}
     </View>
   );
 }

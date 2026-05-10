@@ -49,6 +49,8 @@ import {
   setAudioModeAsync,
 } from 'expo-audio';
 import { Colors, T } from '../../src/styles/typography';
+import { ReportContentModal } from '../../src/components/ReportContentModal';
+import { getConnectionStatus } from '../../src/services/userConnections';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const RUN_LINK_REGEX = /\/run-details\?runId=([a-f0-9-]+)/i;
@@ -287,6 +289,8 @@ export default function ConversationScreen() {
   const [showShareRunModal, setShowShareRunModal] = useState(false);
   const [shareRunRuns, setShareRunRuns] = useState<any[]>([]);
   const [shareRunLoading, setShareRunLoading] = useState(false);
+  const [reportMessage, setReportMessage] = useState<DirectMessage | null>(null);
+  const [isBlocked, setIsBlocked] = useState(false);
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const flatListRef = useRef<FlatList>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -297,6 +301,36 @@ export default function ConversationScreen() {
 
   const MESSAGE_PAGE_SIZE = 50;
   const LOAD_MORE_THRESHOLD = 80;
+
+  const otherUserId = useMemo(() => {
+    if (friendId) return friendId;
+    if (!conversationId || !user?.id) return null;
+    const parts = conversationId.split('_');
+    if (parts.length !== 2) return null;
+    const [a, b] = parts;
+    if (a === user.id) return b;
+    if (b === user.id) return a;
+    return null;
+  }, [friendId, conversationId, user?.id]);
+
+  useEffect(() => {
+    if (!user?.id || !otherUserId) {
+      setIsBlocked(false);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const c = await getConnectionStatus(user.id, otherUserId);
+        if (!cancelled) setIsBlocked(c?.status === 'blocked');
+      } catch {
+        if (!cancelled) setIsBlocked(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, otherUserId]);
 
   // ── Data fetching ──────────────────────────────────────────
 
@@ -553,6 +587,10 @@ export default function ConversationScreen() {
   const handleRetryMessage = useCallback(
     async (failedMessage: LocalMessage) => {
       if (!user || !conversationId || failedMessage._localStatus !== 'failed') return;
+      if (isBlocked) {
+        Alert.alert('Cannot send', 'Messaging is blocked for this conversation.');
+        return;
+      }
       const content = failedMessage.content;
       setMessages((prev) =>
         prev.map((m) =>
@@ -574,11 +612,15 @@ export default function ConversationScreen() {
         );
       }
     },
-    [conversationId, user]
+    [conversationId, user, isBlocked]
   );
 
   const handleSend = async () => {
     if (!inputText.trim() || !user || !conversationId) return;
+    if (isBlocked) {
+      Alert.alert('Cannot send', 'Messaging is blocked for this conversation.');
+      return;
+    }
 
     let text = inputText.trim();
     if (replyTo && !editingMessage) {
@@ -672,6 +714,10 @@ export default function ConversationScreen() {
       Alert.alert('Too Short', 'Please record for at least half a second.');
       return;
     }
+    if (isBlocked) {
+      Alert.alert('Cannot send', 'Messaging is blocked for this conversation.');
+      return;
+    }
     try {
       await audioRecorder.stop();
       const uri = audioRecorder.uri ?? audioRecorder.getStatus()?.url ?? null;
@@ -697,13 +743,17 @@ export default function ConversationScreen() {
     } finally {
       setVoiceUploading(false);
     }
-  }, [audioRecorder, user, conversationId]);
+  }, [audioRecorder, user, conversationId, isBlocked]);
 
   // ── Image sending ──────────────────────────────────────────
 
   const sendImageFromUri = useCallback(
     async (imageUri: string) => {
       if (!user || !conversationId) return;
+      if (isBlocked) {
+        Alert.alert('Cannot send', 'Messaging is blocked for this conversation.');
+        return;
+      }
       setImageUploading(true);
       mediumHaptic();
 
@@ -729,12 +779,16 @@ export default function ConversationScreen() {
         setImageUploading(false);
       }
     },
-    [user, conversationId]
+    [user, conversationId, isBlocked]
   );
 
   const sendMultipleImages = useCallback(
     async (uris: string[]) => {
       if (!user || !conversationId || uris.length === 0) return;
+      if (isBlocked) {
+        Alert.alert('Cannot send', 'Messaging is blocked for this conversation.');
+        return;
+      }
       setImageUploading(true);
       mediumHaptic();
 
@@ -764,12 +818,16 @@ export default function ConversationScreen() {
         setImageUploading(false);
       }
     },
-    [user, conversationId]
+    [user, conversationId, isBlocked]
   );
 
   const sendVideoFromUri = useCallback(
     async (videoUri: string) => {
       if (!user || !conversationId) return;
+      if (isBlocked) {
+        Alert.alert('Cannot send', 'Messaging is blocked for this conversation.');
+        return;
+      }
       setVideoUploading(true);
       mediumHaptic();
       try {
@@ -793,7 +851,7 @@ export default function ConversationScreen() {
         setVideoUploading(false);
       }
     },
-    [user, conversationId]
+    [user, conversationId, isBlocked]
   );
 
   const handlePickVideo = () => {
@@ -969,6 +1027,10 @@ export default function ConversationScreen() {
   const sendRunLink = useCallback(
     async (runId: string) => {
       if (!user || !conversationId) return;
+      if (isBlocked) {
+        Alert.alert('Cannot send', 'Messaging is blocked for this conversation.');
+        return;
+      }
       const content = `/run-details?runId=${runId}`;
       setShowShareRunModal(false);
       mediumHaptic();
@@ -983,7 +1045,7 @@ export default function ConversationScreen() {
         Alert.alert('Error', e?.message || 'Failed to share run');
       }
     },
-    [user, conversationId]
+    [user, conversationId, isBlocked]
   );
 
   // ── Long-press actions ─────────────────────────────────────
@@ -1076,6 +1138,15 @@ export default function ConversationScreen() {
           successHaptic();
         },
       });
+      if (!isMe) {
+        actions.push({
+          text: 'Report',
+          style: 'destructive',
+          onPress: () => {
+            setReportMessage(message);
+          },
+        });
+      }
       if (isMe && !message._localStatus) {
         if (!isImage && !isVoice) {
           actions.push({
@@ -1501,6 +1572,21 @@ export default function ConversationScreen() {
         </View>
       )}
 
+      {reportMessage ? (
+        <ReportContentModal
+          visible={Boolean(reportMessage)}
+          onClose={() => setReportMessage(null)}
+          title="Report message"
+          subtitle="Report harassment, scams, or other policy violations in this chat."
+          targetType="direct_message"
+          targetId={reportMessage.id}
+          subjectUserId={reportMessage.sender_id}
+          onSubmitted={() => {
+            Alert.alert('Thanks', 'Your report was submitted for moderation.');
+          }}
+        />
+      ) : null}
+
       {/* Share Run Modal */}
       <Modal
         visible={showShareRunModal}
@@ -1571,11 +1657,19 @@ export default function ConversationScreen() {
       </Modal>
 
       {/* Input */}
-      <View style={styles.inputContainer}>
+      {isBlocked ? (
+        <View style={styles.blockedBanner}>
+          <Ionicons name="ban-outline" size={18} color="#FF9500" />
+          <Text style={styles.blockedBannerText}>
+            You cannot send messages in this conversation.
+          </Text>
+        </View>
+      ) : null}
+      <View style={[styles.inputContainer, isBlocked && styles.inputContainerDisabled]}>
         <TouchableOpacity
           style={styles.inputActionBtn}
           onPress={handlePickImage}
-          disabled={imageUploading || videoUploading}
+          disabled={isBlocked || imageUploading || videoUploading}
         >
           {(imageUploading || videoUploading) ? (
             <ActivityIndicator size="small" color="#34C759" />
@@ -1587,6 +1681,7 @@ export default function ConversationScreen() {
         <TouchableOpacity
           style={styles.inputActionBtn}
           onPress={openShareRunModal}
+          disabled={isBlocked}
           accessibilityLabel="Share run"
         >
           <Ionicons name="basketball-outline" size={22} color="#34C759" />
@@ -1599,7 +1694,7 @@ export default function ConversationScreen() {
             onPressOut={() => {
               if (audioRecorder?.isRecording) handleStopRecording();
             }}
-            disabled={voiceUploading}
+            disabled={isBlocked || voiceUploading}
             delayLongPress={300}
             accessibilityLabel="Hold to record voice message"
           >
@@ -1624,12 +1719,13 @@ export default function ConversationScreen() {
           returnKeyType="send"
           onSubmitEditing={handleSend}
           blurOnSubmit={false}
+          editable={!isBlocked}
         />
 
         <TouchableOpacity
-          style={[styles.sendButton, (!inputText.trim() || sending) && styles.sendButtonDisabled]}
+          style={[styles.sendButton, (!inputText.trim() || sending || isBlocked) && styles.sendButtonDisabled]}
           onPress={handleSend}
-          disabled={!inputText.trim() || sending}
+          disabled={!inputText.trim() || sending || isBlocked}
         >
           {sending ? (
             <ActivityIndicator size="small" color="#fff" />
@@ -2151,6 +2247,22 @@ const styles = StyleSheet.create({
   replyBannerClose: {
     padding: 6,
   },
+  blockedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: 'rgba(255,149,0,0.12)',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,149,0,0.25)',
+  },
+  blockedBannerText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: 'rgba(255,224,180,0.95)',
+  },
   // Input area
   inputContainer: {
     flexDirection: 'row',
@@ -2162,6 +2274,9 @@ const styles = StyleSheet.create({
     borderTopColor: 'rgba(255,255,255,0.06)',
     gap: 10,
     backgroundColor: 'rgba(10,26,16,0.95)',
+  },
+  inputContainerDisabled: {
+    opacity: 0.45,
   },
   inputActionBtn: {
     width: 40,

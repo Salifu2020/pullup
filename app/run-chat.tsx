@@ -20,7 +20,8 @@ import { useAuth } from '../src/contexts/AuthContext';
 import { supabase } from '../src/services/supabase';
 import { RunMessage } from '../src/types';
 import { getRunMessages, sendRunMessage } from '../src/services/runMessages';
-import { mediumHaptic } from '../src/utils/haptics';
+import { mediumHaptic, successHaptic } from '../src/utils/haptics';
+import { ReportContentModal } from '../src/components/ReportContentModal';
 
 export default function RunChatScreen() {
   const { runId } = useLocalSearchParams<{ runId: string }>();
@@ -30,6 +31,7 @@ export default function RunChatScreen() {
   const [messageText, setMessageText] = useState('');
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [reportMessage, setReportMessage] = useState<RunMessage | null>(null);
   const flatListRef = useRef<FlatList>(null);
 
   useEffect(() => {
@@ -153,7 +155,15 @@ export default function RunChatScreen() {
     const userAvatar = item.user?.avatar_url;
 
     return (
-      <View
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onLongPress={() => {
+          if (!isCurrentUser && user?.id) {
+            mediumHaptic();
+            setReportMessage(item);
+          }
+        }}
+        delayLongPress={400}
         style={[
           styles.messageContainer,
           isCurrentUser ? styles.messageContainerRight : styles.messageContainerLeft,
@@ -200,7 +210,7 @@ export default function RunChatScreen() {
             {formatTime(item.created_at)}
           </Text>
         </View>
-      </View>
+      </TouchableOpacity>
     );
   };
 
@@ -261,6 +271,21 @@ export default function RunChatScreen() {
           )}
         </TouchableOpacity>
       </View>
+
+      {reportMessage ? (
+        <ReportContentModal
+          visible
+          onClose={() => setReportMessage(null)}
+          title="Report message"
+          subtitle="Report harassment, spam, or other issues in this run chat."
+          targetType="run_message"
+          targetId={reportMessage.id}
+          subjectUserId={reportMessage.user_id}
+          onSubmitted={() => {
+            successHaptic();
+          }}
+        />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }

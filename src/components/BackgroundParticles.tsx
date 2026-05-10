@@ -116,7 +116,8 @@ function Particle({ config }: { config: ParticleConfig }) {
 
 export default function BackgroundParticles() {
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#0a1a10' }]} pointerEvents="none">
+
       {PARTICLE_CONFIGS.map((cfg, i) => (
         <Particle key={i} config={cfg} />
       ))}

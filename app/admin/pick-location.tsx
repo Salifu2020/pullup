@@ -13,10 +13,11 @@ import {
 import MapView, { Region, Marker, PROVIDER_DEFAULT } from 'react-native-maps';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ScreenHeader } from '../../src/components/ScreenHeader';
+import { AdminScreenHeader } from '../../src/components/admin/AdminScreenHeader';
 import { LocationProvider, useLocation } from '../../src/contexts/LocationContext';
 import * as Location from 'expo-location';
-import { Colors, FontSize, FontWeight } from '../../src/styles/typography';
+import { FontSize, FontWeight } from '../../src/styles/typography';
+import { AdminColors, AdminRadii } from '../../src/styles/adminTheme';
 
 function PickLocationContent() {
   const router = useRouter();
@@ -169,7 +170,7 @@ function PickLocationContent() {
   if (loading || !mapRegion) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.accent} />
+        <ActivityIndicator size="large" color={AdminColors.accentStrong} />
         <Text style={styles.loadingText}>Loading map...</Text>
       </View>
     );
@@ -177,15 +178,15 @@ function PickLocationContent() {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title="Pick Location" />
+      <AdminScreenHeader title="Pick location" subtitle="Facility coordinates" />
 
       <View style={styles.searchContainer}>
         <View style={styles.searchInputContainer}>
-          <Ionicons name="search" size={18} color={Colors.textMuted} />
+          <Ionicons name="search" size={18} color={AdminColors.textMuted} />
           <TextInput
             style={styles.searchInput}
             placeholder="Search for a location..."
-            placeholderTextColor={Colors.textMuted}
+            placeholderTextColor={AdminColors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
             onSubmitEditing={handleSearch}
@@ -193,13 +194,13 @@ function PickLocationContent() {
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => { setSearchQuery(''); setSearchResults([]); }}>
-              <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
+              <Ionicons name="close-circle" size={18} color={AdminColors.textMuted} />
             </TouchableOpacity>
           )}
         </View>
         {searching && (
           <View style={styles.searchingIndicator}>
-            <ActivityIndicator size="small" color={Colors.accent} />
+            <ActivityIndicator size="small" color={AdminColors.accentStrong} />
             <Text style={styles.searchingText}>Searching...</Text>
           </View>
         )}
@@ -213,7 +214,7 @@ function PickLocationContent() {
                 style={styles.searchResultItem}
                 onPress={() => handleSelectSearchResult(item)}
               >
-                <Ionicons name="location" size={18} color={Colors.accent} />
+                <Ionicons name="location" size={18} color={AdminColors.accentStrong} />
                 <Text style={styles.searchResultText} numberOfLines={2}>
                   {item.display_name}
                 </Text>
@@ -249,7 +250,7 @@ function PickLocationContent() {
           style={styles.currentLocationButton}
           onPress={handleUseCurrentLocation}
         >
-          <Ionicons name="locate" size={20} color={Colors.accent} />
+          <Ionicons name="locate" size={20} color={AdminColors.accentStrong} />
           <Text style={styles.currentLocationText}>Use My Location</Text>
         </TouchableOpacity>
 
@@ -288,23 +289,23 @@ export default function PickLocationScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.bg,
+    backgroundColor: AdminColors.bg,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: Colors.bg,
+    backgroundColor: AdminColors.bg,
   },
   loadingText: {
     marginTop: 12,
     fontSize: FontSize.cardTitle,
     fontWeight: FontWeight.semiBold,
-    color: Colors.textSecondary,
+    color: AdminColors.textSecondary,
   },
   searchContainer: {
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: AdminColors.borderMuted,
     paddingHorizontal: 16,
     paddingVertical: 12,
     zIndex: 1000,
@@ -312,19 +313,19 @@ const styles = StyleSheet.create({
   searchInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.bgCard,
-    borderRadius: 14,
+    backgroundColor: AdminColors.surfaceMuted,
+    borderRadius: AdminRadii.control,
     paddingHorizontal: 14,
     paddingVertical: 10,
     gap: 10,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: AdminColors.borderMuted,
   },
   searchInput: {
     flex: 1,
     fontSize: FontSize.cardTitle,
     fontWeight: FontWeight.semiBold,
-    color: Colors.textPrimary,
+    color: AdminColors.text,
   },
   searchingIndicator: {
     flexDirection: 'row',
@@ -335,29 +336,29 @@ const styles = StyleSheet.create({
   searchingText: {
     fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
-    color: Colors.textSecondary,
+    color: AdminColors.textSecondary,
   },
   searchResults: {
     maxHeight: 200,
-    backgroundColor: Colors.bgCardElevated,
-    borderRadius: 12,
+    backgroundColor: AdminColors.surfaceRaised,
+    borderRadius: AdminRadii.control,
     marginTop: 8,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: AdminColors.borderMuted,
   },
   searchResultItem: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: AdminColors.borderMuted,
     gap: 10,
   },
   searchResultText: {
     flex: 1,
     fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
-    color: Colors.textPrimary,
+    color: AdminColors.text,
   },
   mapContainer: {
     flex: 1,
@@ -368,56 +369,56 @@ const styles = StyleSheet.create({
   controls: {
     padding: 16,
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
+    borderTopColor: AdminColors.border,
   },
   currentLocationButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 12,
-    backgroundColor: Colors.bgCard,
-    borderRadius: 12,
+    backgroundColor: AdminColors.surfaceMuted,
+    borderRadius: AdminRadii.control,
     marginBottom: 12,
     gap: 8,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: AdminColors.borderMuted,
   },
   currentLocationText: {
     fontSize: FontSize.cardTitle,
     fontWeight: FontWeight.bold,
-    color: Colors.accent,
+    color: AdminColors.accentStrong,
   },
   coordinatesDisplay: {
-    backgroundColor: Colors.bgCard,
+    backgroundColor: AdminColors.surfaceMuted,
     padding: 12,
-    borderRadius: 12,
+    borderRadius: AdminRadii.control,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: AdminColors.borderMuted,
   },
   coordinatesLabel: {
     fontSize: FontSize.caption,
     fontWeight: FontWeight.semiBold,
-    color: Colors.textMuted,
+    color: AdminColors.textMuted,
     marginBottom: 4,
   },
   coordinatesText: {
     fontSize: FontSize.body,
     fontWeight: FontWeight.bold,
-    color: Colors.textPrimary,
+    color: AdminColors.text,
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
   },
   confirmButton: {
-    backgroundColor: Colors.accent,
+    backgroundColor: AdminColors.accent,
     padding: 16,
-    borderRadius: 16,
+    borderRadius: AdminRadii.control,
     alignItems: 'center',
   },
   confirmButtonDisabled: {
     backgroundColor: 'rgba(255,255,255,0.12)',
   },
   confirmButtonText: {
-    color: '#fff',
+    color: '#0a1a10',
     fontSize: FontSize.cardTitle,
     fontWeight: FontWeight.bold,
   },

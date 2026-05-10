@@ -315,7 +315,7 @@ export function VoiceShortcutsManager({ userId, onClose }: VoiceShortcutsManager
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: 'transparent',
   },
   contentContainer: {
     padding: 16,
@@ -335,19 +335,19 @@ const styles = StyleSheet.create({
   unavailableTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#333',
+    color: '#fff',
     marginTop: 16,
     marginBottom: 8,
   },
   unavailableText: {
     fontSize: 14,
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
     textAlign: 'center',
   },
   headerInfo: {
     alignItems: 'center',
     padding: 24,
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 16,
     marginBottom: 20,
     shadowColor: '#000',
@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#e8f2ff',
+    backgroundColor: 'rgba(52,199,89,0.15)',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
@@ -368,12 +368,12 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#111',
+    color: '#fff',
     marginBottom: 8,
   },
   headerDescription: {
     fontSize: 14,
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
     textAlign: 'center',
     lineHeight: 20,
   },
@@ -382,7 +382,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   shortcutCard: {
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 14,
     padding: 16,
     shadowColor: '#000',
@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: '#e8f2ff',
+    backgroundColor: 'rgba(52,199,89,0.15)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -410,18 +410,18 @@ const styles = StyleSheet.create({
   shortcutTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#111',
+    color: '#fff',
     marginBottom: 2,
   },
   shortcutDescription: {
     fontSize: 13,
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
   },
   phraseSection: {
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#f0f0f0',
+    borderTopColor: 'rgba(255,255,255,0.06)',
   },
   phraseRow: {
     flexDirection: 'row',
@@ -431,7 +431,7 @@ const styles = StyleSheet.create({
   },
   phraseText: {
     fontSize: 14,
-    color: '#333',
+    color: 'rgba(255,255,255,0.8)',
     fontStyle: 'italic',
   },
   phraseActions: {
@@ -449,7 +449,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   helpSection: {
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 14,
     padding: 20,
     shadowColor: '#000',
@@ -461,7 +461,7 @@ const styles = StyleSheet.create({
   helpTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#111',
+    color: '#fff',
     marginBottom: 16,
   },
   helpStep: {
@@ -486,7 +486,7 @@ const styles = StyleSheet.create({
   helpStepText: {
     flex: 1,
     fontSize: 14,
-    color: '#333',
+    color: 'rgba(255,255,255,0.8)',
     lineHeight: 20,
   },
   // Modal styles
@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#fff',
+    backgroundColor: '#1c1c1e',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 20,
@@ -511,33 +511,33 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#111',
+    color: '#fff',
   },
   modalSubtitle: {
     fontSize: 14,
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
     marginBottom: 20,
   },
   inputLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
     marginBottom: 8,
   },
   phraseInput: {
-    backgroundColor: '#f8f9fa',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 12,
     padding: 14,
     fontSize: 16,
-    color: '#111',
+    color: '#fff',
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    borderColor: 'rgba(255,255,255,0.1)',
     marginBottom: 20,
   },
   suggestionsLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
     marginBottom: 8,
   },
   suggestionsContainer: {
@@ -547,14 +547,14 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   suggestionChip: {
-    backgroundColor: '#f0f0f0',
+    backgroundColor: 'rgba(255,255,255,0.1)',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 16,
   },
   suggestionText: {
     fontSize: 13,
-    color: '#333',
+    color: '#fff',
   },
   modalActions: {
     flexDirection: 'row',
@@ -564,13 +564,13 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 14,
     alignItems: 'center',
-    backgroundColor: '#f0f0f0',
+    backgroundColor: 'rgba(255,255,255,0.1)',
     borderRadius: 12,
   },
   modalCancelText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#666',
+    color: '#fff',
   },
   modalSaveBtn: {
     flex: 1,

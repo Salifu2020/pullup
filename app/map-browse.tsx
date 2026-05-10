@@ -24,6 +24,7 @@ import { formatDistance } from '../src/utils/formatDistance';
 import { calculateDistance } from '../src/utils/distance';
 import { mediumHaptic } from '../src/utils/haptics';
 import { FacilityCard } from '../src/components/FacilityCard';
+import { Colors } from '../src/styles/typography';
 import { FacilityCardSkeleton } from '../src/components/SkeletonLoader';
 import { MapMarkerPulse } from '../src/components/MapMarkerPulse';
 import { getFacilitiesPaginated, FACILITY_PAGE_SIZE } from '../src/services/facilities';
@@ -345,7 +346,7 @@ function MapBrowseContent() {
                 setOpenNowFilter(!openNowFilter);
               }}
             >
-              <Ionicons name="time" size={14} color={openNowFilter ? '#fff' : '#34C759'} />
+              <Ionicons name="time" size={14} color={openNowFilter ? '#fff' : Colors.accentLink} />
               <Text style={[styles.filterChipText, openNowFilter && styles.filterChipTextActive]}>
                 Open Now
               </Text>
@@ -419,13 +420,13 @@ function MapBrowseContent() {
               disabled={refreshing}
             >
               {refreshing ? (
-                <ActivityIndicator size="small" color="#34C759" />
+                <ActivityIndicator size="small" color={Colors.accentLink} />
               ) : (
-                <Ionicons name="refresh" size={22} color="#34C759" />
+                <Ionicons name="refresh" size={22} color={Colors.accentLink} />
               )}
             </TouchableOpacity>
             <TouchableOpacity style={styles.floatingBtn} onPress={centerOnUser}>
-              <Ionicons name="locate" size={22} color="#34C759" />
+              <Ionicons name="locate" size={22} color={Colors.accentLink} />
             </TouchableOpacity>
           </View>
 
@@ -449,7 +450,7 @@ function MapBrowseContent() {
           ListFooterComponent={
             loadingMore ? (
               <View style={styles.loadingMore}>
-                <ActivityIndicator size="small" color="#34C759" />
+                <ActivityIndicator size="small" color={Colors.accentLink} />
               </View>
             ) : null
           }
@@ -514,13 +515,13 @@ export default function MapBrowseScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a1a10',
+    backgroundColor: Colors.bg,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#0a1a10',
+    backgroundColor: Colors.bg,
   },
   skeletonContainer: {
     flex: 1,
@@ -542,7 +543,7 @@ const styles = StyleSheet.create({
     paddingTop: 54,
     paddingBottom: 8,
     paddingHorizontal: 16,
-    backgroundColor: '#0a1a10',
+    backgroundColor: Colors.bg,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.08)',
   },
@@ -672,14 +673,16 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#fff',
+    backgroundColor: Colors.surfaceCard,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
+    shadowColor: Colors.accentLink,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
+    shadowOpacity: 0.22,
+    shadowRadius: 6,
     elevation: 5,
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
   },
   countBadge: {
     position: 'absolute',
@@ -688,9 +691,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: 'rgba(11, 18, 32, 0.9)',
+    backgroundColor: Colors.surfaceCard,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
+    borderColor: Colors.surfaceCardBorder,
   },
   countBadgeText: {
     color: '#fff',
@@ -702,10 +705,10 @@ const styles = StyleSheet.create({
     bottom: 40,
     left: 16,
     right: 16,
-    backgroundColor: 'rgba(26, 31, 46, 0.98)',
+    backgroundColor: Colors.surfaceCard,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
+    borderColor: Colors.surfaceCardBorder,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,

@@ -27,6 +27,11 @@ import { isRematchRunShape, isFacility } from '../src/utils/validation';
 import { Colors, FontSize, FontWeight } from '../src/styles/typography';
 import { mediumHaptic, successHaptic } from '../src/utils/haptics';
 import { calculateDistance } from '../src/utils/distance';
+import {
+  PICKUP_UNLIMITED_MAX_PLAYERS,
+  isPickupFormat,
+  getDefaultMaxPlayersForFormat,
+} from '../src/utils/runPickup';
 
 const FORMATS = ['5v5', '6v6', '7v7', '8v8', '9v9', '10v10', '11v11', 'Pickup'];
 const PRICE_OPTIONS = [
@@ -47,15 +52,6 @@ const DURATIONS = [
   { value: 180, label: '3 hours' },
 ];
 
-function getDefaultMaxPlayers(format: string): string {
-  const [a, b] = format.split('v').map((p) => parseInt(p, 10));
-  if (!Number.isNaN(a) && !Number.isNaN(b)) {
-    return String(a + b);
-  }
-  if (format === 'Pickup') return '10';
-  return '10';
-}
-
 function CreateRunScreenContent() {
   const router = useRouter();
   const { rematchRunId, facilityId } = useLocalSearchParams<{ rematchRunId?: string; facilityId?: string }>();
@@ -69,7 +65,7 @@ function CreateRunScreenContent() {
   const [selectedFormat, setSelectedFormat] = useState(FORMATS[0]);
   const [selectedDuration, setSelectedDuration] = useState(90);
   const [selectedPriceCents, setSelectedPriceCents] = useState(0);
-  const [maxPlayers, setMaxPlayers] = useState<string>(getDefaultMaxPlayers(FORMATS[0]));
+  const [maxPlayers, setMaxPlayers] = useState<string>(getDefaultMaxPlayersForFormat(FORMATS[0]));
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<Record<RunTagCategory, RunTagSuggestion[]>>({
     intensity: [],
@@ -115,9 +111,13 @@ function CreateRunScreenContent() {
 
         if (run.format && FORMATS.includes(run.format)) {
           setSelectedFormat(run.format);
-          setMaxPlayers(String(run.max_players ?? parseInt(getDefaultMaxPlayers(run.format), 10)));
+          if (isPickupFormat(run.format)) {
+            setMaxPlayers(String(PICKUP_UNLIMITED_MAX_PLAYERS));
+          } else {
+            setMaxPlayers(String(run.max_players ?? parseInt(getDefaultMaxPlayersForFormat(run.format), 10)));
+          }
         } else {
-          setMaxPlayers(String(run.max_players ?? parseInt(getDefaultMaxPlayers(FORMATS[0]), 10)));
+          setMaxPlayers(String(run.max_players ?? parseInt(getDefaultMaxPlayersForFormat(FORMATS[0]), 10)));
         }
         setSelectedDuration(run.duration_minutes ?? 90);
         setSelectedPriceCents(run.price_cents ?? 0);
@@ -264,8 +264,10 @@ function CreateRunScreenContent() {
       return;
     }
 
-    const mp = parseInt(maxPlayers, 10);
-    if (Number.isNaN(mp) || mp <= 0) {
+    const mp = isPickupFormat(selectedFormat)
+      ? PICKUP_UNLIMITED_MAX_PLAYERS
+      : parseInt(maxPlayers, 10);
+    if (!isPickupFormat(selectedFormat) && (Number.isNaN(mp) || mp <= 0)) {
       Alert.alert('Max players', 'Enter a valid number of players.');
       return;
     }
@@ -385,10 +387,12 @@ function CreateRunScreenContent() {
       { key: 'duration', label: 'Duration', done: !!selectedDuration },
     ];
   }, [selectedFacility, startTime, selectedFormat, selectedDuration]);
+  const isPickup = isPickupFormat(selectedFormat);
   const maxPlayersPreview = (() => {
+    if (isPickup) return PICKUP_UNLIMITED_MAX_PLAYERS;
     const mp = parseInt(maxPlayers, 10);
     if (!Number.isNaN(mp) && mp > 0) return mp;
-    return parseInt(getDefaultMaxPlayers(selectedFormat), 10);
+    return parseInt(getDefaultMaxPlayersForFormat(selectedFormat), 10);
   })();
 
   return (
@@ -516,7 +520,7 @@ function CreateRunScreenContent() {
                   onPress={() => {
                     mediumHaptic();
                     setSelectedFormat(format);
-                    setMaxPlayers(getDefaultMaxPlayers(format));
+                    setMaxPlayers(getDefaultMaxPlayersForFormat(format));
                   }}
                   activeOpacity={0.7}
                 >
@@ -530,15 +534,18 @@ function CreateRunScreenContent() {
 
           <Text style={styles.label}>Max players</Text>
           <TextInput
-            style={styles.input}
-            value={maxPlayers}
+            style={[styles.input, isPickup && { opacity: 0.75 }]}
+            value={isPickup ? 'Unlimited' : maxPlayers}
             onChangeText={setMaxPlayers}
             keyboardType="numeric"
-            placeholder={getDefaultMaxPlayers(selectedFormat)}
+            placeholder={getDefaultMaxPlayersForFormat(selectedFormat)}
             placeholderTextColor={Colors.textMuted}
+            editable={!isPickup}
           />
           <Text style={styles.helperText}>
-            We’ll use this to show how full the game is.
+            {isPickup
+              ? 'Pickup runs do not have a player cap.'
+              : 'We’ll use this to show how full the game is.'}
           </Text>
 
           <View style={styles.sectionDivider} />
@@ -781,7 +788,7 @@ function CreateRunScreenContent() {
                 onPress={() => {
                   mediumHaptic();
                   setSelectedFormat(format);
-                  setMaxPlayers(getDefaultMaxPlayers(format));
+                  setMaxPlayers(getDefaultMaxPlayersForFormat(format));
                 }}
                 activeOpacity={0.7}
               >
@@ -795,12 +802,13 @@ function CreateRunScreenContent() {
 
         <Text style={styles.label}>Max players</Text>
         <TextInput
-          style={styles.input}
-          value={maxPlayers}
+          style={[styles.input, isPickup && { opacity: 0.75 }]}
+          value={isPickup ? 'Unlimited' : maxPlayers}
           onChangeText={setMaxPlayers}
           keyboardType="numeric"
-          placeholder={getDefaultMaxPlayers(selectedFormat)}
+          placeholder={getDefaultMaxPlayersForFormat(selectedFormat)}
           placeholderTextColor={Colors.textMuted}
+          editable={!isPickup}
         />
 
         {/* ── Step 4: Duration ─────────────────────────────── */}
@@ -908,7 +916,7 @@ function CreateRunScreenContent() {
           </View>
           <Text style={styles.previewFacility}>{selectedFacility?.name || 'Select a facility'}</Text>
           <Text style={styles.previewMeta}>
-            {selectedFormat} • {maxPlayersPreview} players • {new Date(selectedDate.getTime() + selectedDuration * 60000).toLocaleTimeString('en-US', {
+            {selectedFormat} • {isPickup ? 'Unlimited players' : `${maxPlayersPreview} players`} • {new Date(selectedDate.getTime() + selectedDuration * 60000).toLocaleTimeString('en-US', {
               hour: 'numeric',
               minute: '2-digit',
               hour12: true,
@@ -938,7 +946,7 @@ function CreateRunScreenContent() {
           </Text>
           <Text style={styles.bottomSummaryMeta} numberOfLines={2}>
             {selectedFormat}{' · '}
-            {maxPlayersPreview} players{' · '}
+            {isPickup ? 'Unlimited players' : `${maxPlayersPreview} players`}{' · '}
             {selectedDate.toLocaleDateString('en-US', {
               weekday: 'short',
               month: 'short',

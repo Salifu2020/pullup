@@ -1,9 +1,10 @@
 import { supabase } from './supabase';
 
 /**
- * Send push notification to user(s)
- * This should be called from a Supabase Edge Function or backend service
- * For now, this is a placeholder that shows the structure
+ * Client-side helpers to read device token rows from Supabase.
+ * Actual delivery uses the Expo Push API from Edge Functions (see
+ * `supabase/functions/send-waitlist-push`) after `device_tokens` is populated
+ * by the app (`registerDeviceToken` in `notifications.ts`).
  */
 
 export interface NotificationPayload {
@@ -97,45 +98,3 @@ export async function getRunParticipantTokens(
   }
 }
 
-/**
- * NOTE: To actually send push notifications, you'll need to:
- * 
- * 1. Create a Supabase Edge Function or backend service
- * 2. Use Expo Push Notification API: https://docs.expo.dev/push-notifications/sending-notifications/
- * 
- * Example Edge Function structure:
- * 
- * ```typescript
- * import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
- * 
- * const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
- * 
- * serve(async (req) => {
- *   const { tokens, title, body, data } = await req.json();
- *   
- *   const messages = tokens.map(token => ({
- *     to: token,
- *     sound: 'default',
- *     title,
- *     body,
- *     data,
- *   }));
- *   
- *   const response = await fetch(EXPO_PUSH_URL, {
- *     method: 'POST',
- *     headers: {
- *       'Accept': 'application/json',
- *       'Accept-Encoding': 'gzip, deflate',
- *       'Content-Type': 'application/json',
- *     },
- *     body: JSON.stringify(messages),
- *   });
- *   
- *   return new Response(JSON.stringify(await response.json()), {
- *     headers: { 'Content-Type': 'application/json' },
- *   });
- * });
- * ```
- * 
- * Then call this function from database triggers or your app when events occur.
- */

@@ -4,6 +4,37 @@ import { Platform } from 'react-native';
 import { supabase } from './supabase';
 
 let categoryConfigured = false;
+let androidChannelConfigured = false;
+
+/**
+ * Expo Push requires a project ID. Uses EXPO_PUBLIC_PROJECT_ID, then falls back to
+ * app.json `expo.extra.eas.projectId` (present after EAS init).
+ */
+export function getExpoProjectId(): string | undefined {
+  const fromEnv = process.env.EXPO_PUBLIC_PROJECT_ID?.trim();
+  if (fromEnv) return fromEnv;
+  const extra = Constants.expoConfig?.extra as
+    | { eas?: { projectId?: string } }
+    | undefined;
+  const fromConfig = extra?.eas?.projectId?.trim();
+  return fromConfig || undefined;
+}
+
+async function ensureDefaultAndroidChannel() {
+  if (Platform.OS !== 'android' || androidChannelConfigured) return;
+  try {
+    await Notifications.setNotificationChannelAsync('default', {
+      name: 'Default',
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#1B7A42',
+      sound: 'default',
+    });
+    androidChannelConfigured = true;
+  } catch (e) {
+    console.error('Error setting Android notification channel:', e);
+  }
+}
 
 async function ensureRunReminderCategory() {
   if (categoryConfigured) return;
@@ -50,6 +81,10 @@ export async function requestNotificationPermissions(): Promise<boolean> {
       finalStatus = status;
     }
 
+    if (finalStatus === 'granted') {
+      await ensureDefaultAndroidChannel();
+    }
+
     return finalStatus === 'granted';
   } catch (error) {
     console.error('Error requesting notification permissions:', error);
@@ -74,9 +109,11 @@ export async function getDeviceToken(): Promise<string | null> {
       return null;
     }
 
-    const projectId = process.env.EXPO_PUBLIC_PROJECT_ID;
+    const projectId = getExpoProjectId();
     if (!projectId) {
-      console.log('Missing EXPO_PUBLIC_PROJECT_ID — skipping remote push token registration.');
+      console.log(
+        'Missing Expo project ID for push — set EXPO_PUBLIC_PROJECT_ID or expo.extra.eas.projectId in app.json.'
+      );
       return null;
     }
 

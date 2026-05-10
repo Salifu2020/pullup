@@ -7,11 +7,9 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
-  TextInput,
   KeyboardAvoidingView,
   Platform,
   Dimensions,
-  Animated,
 } from 'react-native';
 import { Image } from 'expo-image';
 import Reanimated from 'react-native-reanimated';
@@ -21,60 +19,35 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../src/contexts/AuthContext';
 import { LocationProvider, useLocation } from '../src/contexts/LocationContext';
-import { Run } from '../src/types';
-import { supabase } from '../src/services/supabase';
-import { calculateDistance } from '../src/utils/distance';
+import { Run, User as AppUser } from '../src/types';
 import {
   getRunStatus,
   getRunStatusInfo,
   getSpotsLeftMessage,
   formatCountdown,
-  getTimeUntilStart,
 } from '../src/utils/runStatus';
 import { useCountdown } from '../src/hooks/useCountdown';
-import { cancelAllRunNotifications } from '../src/contexts/NotificationContext';
-import { getUserReminderMinutes } from '../src/services/runReminders';
-import { scheduleRunReminderNotifications } from '../src/services/notifications';
 import {
-  syncProactiveAlertsForJoinedRun,
-  notifyWaitlistSpotOpenedLocal,
-} from '../src/services/proactiveNotifications';
-import { 
-  isUserOnWaitlist, 
-  joinWaitlist, 
-  leaveWaitlist, 
-  getRunWaitlist,
-  subscribeToWaitlistChanges 
-} from '../src/services/runWaitlist';
-import { WaitlistParticipant } from '../src/types';
+  useRunDetails,
+  useJoinFlow,
+  useRunComments,
+  useRunRatings,
+  useRunWeatherAlerts,
+} from '../src/hooks/runDetails';
+import { useAppAlert } from '../src/hooks/useAppAlert';
+import { CHECK_IN_RADIUS_MILES } from '../src/constants/checkIn';
+import { DEFAULT_RUN_PRICE_CENTS } from '../src/constants/defaults';
+import { DEFAULT_REMINDER_MINUTES } from '../src/constants/reminders';
+import { cancelAllRunNotifications } from '../src/contexts/NotificationContext';
+import { scheduleRunReminderNotifications } from '../src/services/notifications';
+import { syncProactiveAlertsForJoinedRun } from '../src/services/proactiveNotifications';
 import { mediumHaptic, successHaptic } from '../src/utils/haptics';
-import { getFriendsGoingToRun, getFriends } from '../src/services/userConnections';
-import { User } from '../src/types';
-import { getRatingsByRaterForRun, submitPlayerRating } from '../src/services/playerRatings';
 import { getRunShareContent, shareRun } from '../src/utils/shareRun';
 import { ShareContent } from '../src/services/socialShare';
-import { getSkillLevelColor, getSkillLevelIcon, getSkillLevelLabel } from '../src/services/skillLevel';
 import { ScrollToTopButton } from '../src/components/ScrollToTopButton';
-import { WeatherBadge } from '../src/components/WeatherBadge';
-import { RainCheckAlertCard } from '../src/components/RainCheckBadge';
-import { checkRunWeather, WeatherAlert, WeatherAtTime } from '../src/services/weather';
-import { checkForConflicts, RunConflict } from '../src/services/conflictDetection';
-import { getTagsByNames, DEFAULT_TAG_SUGGESTIONS } from '../src/services/runTags';
-import { RunTagSuggestion } from '../src/types';
 import { openDirections } from '../src/utils/directions';
-import {
-  addRunComment,
-  deleteRunComment,
-  fetchRunComments,
-  toggleCommentLike,
-  type RunCommentWithMeta,
-} from '../src/services/runComments';
-import { addRunToCalendar, getSavedCalendarEventId, removeRunFromCalendar } from '../src/services/calendar';
+import { addRunToCalendar, removeRunFromCalendar } from '../src/services/calendar';
 import { getRunReminderMinutes, updateRunReminderOverride } from '../src/services/runReminders';
-import { getRunPlaylists, removePlaylistFromRun, RunPlaylist } from '../src/services/musicIntegration';
-import { MusicPlaylistCard } from '../src/components/MusicPlaylistCard';
-import { CarpoolSection } from '../src/components/CarpoolSection';
-import { FillProbabilityBadge } from '../src/components/FillProbabilityBadge';
 import {
   RunActionBar,
   RunDetailsTabContent,
@@ -86,65 +59,118 @@ import {
   formatRunDetailsTime,
   getPrimaryAction,
 } from '../src/components/RunDetails/runDetailsViewModel';
+import { ReportContentModal } from '../src/components/ReportContentModal';
+import type { RunCommentWithMeta } from '../src/services/runComments';
 
 function RunDetailsScreenContent() {
   const { runId, showPayment } = useLocalSearchParams<{ runId: string; showPayment?: string }>();
   const router = useRouter();
   const { user } = useAuth();
-  const { location, refreshLocation } = useLocation();
-  const [run, setRun] = useState<Run | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [checkingIn, setCheckingIn] = useState(false);
-  const [joining, setJoining] = useState(false);
-  const [isJoined, setIsJoined] = useState(false);
-  const [checkedIn, setCheckedIn] = useState(false);
-  const [distance, setDistance] = useState<number | null>(null);
-  const [waitlistStatus, setWaitlistStatus] = useState<WaitlistParticipant | null>(null);
-  const [waitlistLoading, setWaitlistLoading] = useState(false);
-  const [waitlistList, setWaitlistList] = useState<WaitlistParticipant[]>([]);
-  const [friendsGoing, setFriendsGoing] = useState<User[]>([]);
-  const [allFriends, setAllFriends] = useState<User[]>([]);
-  const [ratingValues, setRatingValues] = useState<Record<string, {
-    overall: number;
-    sportsmanship: number;
-    skill: number;
-    punctuality: number;
-    comment: string;
-  }>>({});
-  const [submittingRatings, setSubmittingRatings] = useState<Record<string, boolean>>({});
+  const appUser = user as AppUser | null;
+  const { location } = useLocation();
+  const { showError, showAlert } = useAppAlert();
 
-  const [comments, setComments] = useState<RunCommentWithMeta[]>([]);
-  const [commentsLoading, setCommentsLoading] = useState(false);
-  const [newComment, setNewComment] = useState('');
-  const [replyTo, setReplyTo] = useState<RunCommentWithMeta | null>(null);
-  const [commentSubmitting, setCommentSubmitting] = useState(false);
+  const {
+    run,
+    loading,
+    isJoined,
+    setIsJoined,
+    checkedIn,
+    setCheckedIn,
+    distance,
+    waitlistStatus,
+    setWaitlistStatus,
+    waitlistList,
+    friendsGoing,
+    allFriends,
+    playlists,
+    tagDetails,
+    calendarEventId,
+    setCalendarEventId,
+    runReminderMinutes,
+    setRunReminderMinutes,
+    fetchRunDetails,
+    fetchPlaylists,
+    fetchFriendsData,
+    handleRemovePlaylist,
+  } = useRunDetails(runId, user, location);
+
+  const {
+    weatherAlert,
+    weatherData,
+    weatherAlertDismissed,
+    setWeatherAlertDismissed,
+  } = useRunWeatherAlerts(run);
+
+  const {
+    ratingValues,
+    submittingRatings,
+    fetchExistingRatings,
+    updateRatingValue,
+    handleSubmitRating,
+  } = useRunRatings(run, user, isJoined, runId);
+
+  const {
+    comments,
+    commentsLoading,
+    newComment,
+    setNewComment,
+    replyTo,
+    setReplyTo,
+    commentSubmitting,
+    handleSubmitComment,
+    handleToggleLike,
+    handleDeleteComment,
+  } = useRunComments(runId, user?.id, isJoined);
+
+  const {
+    checkingIn,
+    joining,
+    waitlistLoading,
+    showPayModal,
+    setShowPayModal,
+    leaving,
+    conflictWarningVisible,
+    setConflictWarningVisible,
+    conflicts,
+    checkingConflicts,
+    handleJoin,
+    handlePaySuccess,
+    handleJoinWithConflict,
+    handleJoinWaitlist,
+    handleLeaveWaitlist,
+    handleLeave,
+    handleCheckIn,
+  } = useJoinFlow({
+    run,
+    user,
+    runId,
+    location,
+    isJoined,
+    waitlistStatus,
+    setIsJoined,
+    setCheckedIn,
+    setWaitlistStatus,
+    fetchRunDetails,
+  });
+
   const scrollRef = useRef<ScrollView | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
-  const [calendarEventId, setCalendarEventId] = useState<string | null>(null);
   const [calendarLoading, setCalendarLoading] = useState(false);
-  const [runReminderMinutes, setRunReminderMinutes] = useState<number[]>([]);
   const [savingRunReminders, setSavingRunReminders] = useState(false);
   const [activeTab, setActiveTab] = useState<'details' | 'people' | 'discussion'>('details');
   const [toolsExpanded, setToolsExpanded] = useState(false);
   const [showShareSheet, setShowShareSheet] = useState(false);
   const [shareContent, setShareContent] = useState<ShareContent | null>(null);
-  const [weatherAlert, setWeatherAlert] = useState<WeatherAlert | null>(null);
-  const [weatherData, setWeatherData] = useState<WeatherAtTime | null>(null);
-  const [weatherAlertDismissed, setWeatherAlertDismissed] = useState(false);
-  const [conflictWarningVisible, setConflictWarningVisible] = useState(false);
-  const [conflicts, setConflicts] = useState<RunConflict[]>([]);
-  const [checkingConflicts, setCheckingConflicts] = useState(false);
-  const [tagDetails, setTagDetails] = useState<RunTagSuggestion[]>([]);
-  const [playlists, setPlaylists] = useState<RunPlaylist[]>([]);
+  const [reportRunOpen, setReportRunOpen] = useState(false);
+  const [reportComment, setReportComment] = useState<RunCommentWithMeta | null>(null);
   const [showAddPlaylistModal, setShowAddPlaylistModal] = useState(false);
-  const [showPayModal, setShowPayModal] = useState(false);
-  const [leaving, setLeaving] = useState(false);
 
   // Auto-open payment modal when arriving with showPayment=1 (from Join on paid run)
   useEffect(() => {
     if (!run || !user || isJoined || loading) return;
-    const priceCents = run.price_cents ?? 500;
+    const priceCents = run.price_cents ?? DEFAULT_RUN_PRICE_CENTS;
     const isCreator = run.created_by === user.id;
     if (showPayment === '1' && priceCents > 0 && !isCreator) {
       setShowPayModal(true);
@@ -166,430 +192,14 @@ function RunDetailsScreenContent() {
   }, [run, timeUntil]);
 
   useEffect(() => {
-    if (!runId) return;
-    fetchRunDetails();
-    if (user) {
-      fetchFriendsData();
-      fetchExistingRatings();
-    }
-    fetchComments();
-    fetchPlaylists();
-    // Load existing calendar event id (if previously created on this device)
-    getSavedCalendarEventId(runId).then(setCalendarEventId).catch(() => {});
-    // Load effective reminder minutes (override if set, otherwise user default)
-    if (user) {
-      getRunReminderMinutes(user.id, runId).then(setRunReminderMinutes).catch(() => {});
-    }
-
-    const participantsSub = supabase
-      .channel(`run_${runId}_participants`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'run_participants',
-          filter: `run_id=eq.${runId}`,
-        },
-        (payload) => {
-          fetchRunDetails();
-          
-          // Show notification if someone joins and you're already in the run
-          if (payload.eventType === 'INSERT' && isJoined && user) {
-            const newParticipant = payload.new as any;
-            if (newParticipant.user_id !== user.id) {
-              // Someone else joined - could trigger notification here
-              // Note: Actual push notification would be sent from backend/edge function
-            }
-          }
-        }
-      )
-      .subscribe();
-
-    const runSub = supabase
-      .channel(`run_${runId}_status`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'runs',
-          filter: `id=eq.${runId}`,
-        },
-        (payload) => {
-          fetchRunDetails();
-          
-          // Cancel notifications if run is cancelled
-          if (payload.eventType === 'UPDATE') {
-            const updatedRun = payload.new as any;
-            if (updatedRun.status === 'cancelled' && isJoined) {
-              cancelAllRunNotifications(runId);
-            }
-          }
-        }
-      )
-      .subscribe();
-
-    const commentsSub = supabase
-      .channel(`run_${runId}_comments`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'run_comments', filter: `run_id=eq.${runId}` },
-        () => fetchComments()
-      )
-      .subscribe();
-
-    // Subscribe to waitlist changes
-    const unsubscribeWaitlist = subscribeToWaitlistChanges(runId, (updatedWaitlist) => {
-      setWaitlistList(updatedWaitlist);
-      // Update user's waitlist status if they're on the list
-      if (user) {
-        const userWaitlistEntry = updatedWaitlist.find(w => w.user_id === user.id);
-        setWaitlistStatus(userWaitlistEntry || null);
-      }
-    });
-
-    // Initial fetch of waitlist
-    getRunWaitlist(runId).then(setWaitlistList).catch(() => {});
-
-    return () => {
-      participantsSub.unsubscribe();
-      runSub.unsubscribe();
-      commentsSub.unsubscribe();
-      unsubscribeWaitlist();
-    };
-  }, [runId, isJoined, user]);
-
-  useEffect(() => {
-    if (location && run?.facility) {
-      const dist = calculateDistance(
-        location.coords.latitude,
-        location.coords.longitude,
-        run.facility.latitude,
-        run.facility.longitude
-      );
-      setDistance(dist);
-    }
-  }, [location, run]);
-
-  const wasRunFullForWaitlistRef = useRef<boolean | null>(null);
-
-  useEffect(() => {
-    if (!run || !user || !waitlistStatus || run.status === 'cancelled') {
-      wasRunFullForWaitlistRef.current = null;
-      return;
-    }
-    const n = run.participants?.length ?? 0;
-    const max = run.max_players;
-    const isFull = n >= max;
-
-    if (wasRunFullForWaitlistRef.current === true && !isFull) {
-      notifyWaitlistSpotOpenedLocal({
-        runId: run.id,
-        facilityName: run.facility?.name || 'the venue',
-        format: run.format,
-      }).catch(() => {});
-    }
-    wasRunFullForWaitlistRef.current = isFull;
-  }, [
-    run?.participants?.length,
-    run?.max_players,
-    run?.id,
-    run?.status,
-    run?.facility?.name,
-    run?.format,
-    waitlistStatus,
-    user,
-  ]);
-
-  // Cancel notifications if run is cancelled or user leaves
-  useEffect(() => {
-    if (!run) return;
-
-    // Cancel notifications if run is cancelled
-    if (run.status === 'cancelled') {
-      cancelAllRunNotifications(run.id);
-    }
-
-    // Cancel notifications if user is no longer joined
-    if (!isJoined && run.id) {
-      cancelAllRunNotifications(run.id);
-    }
-  }, [run, isJoined]);
-
-  const fetchFriendsData = async () => {
-    if (!user || !runId) return;
-    try {
-      const [friendsGoingList, allFriendsList] = await Promise.all([
-        getFriendsGoingToRun(user.id, runId),
-        getFriends(user.id),
-      ]);
-      setFriendsGoing(friendsGoingList);
-      setAllFriends(allFriendsList);
-    } catch (error: any) {
-      console.error('Error fetching friends data:', error);
-    }
-  };
-
-  const fetchExistingRatings = async () => {
-    if (!user || !runId) return;
-    try {
-      const ratings = await getRatingsByRaterForRun(user.id, runId);
-      const mapped: Record<string, any> = {};
-      ratings.forEach((rating) => {
-        mapped[rating.rated_user_id] = {
-          overall: rating.overall_rating || 0,
-          sportsmanship: rating.sportsmanship_rating || 0,
-          skill: rating.skill_rating || 0,
-          punctuality: rating.punctuality_rating || 0,
-          comment: rating.comment || '',
-        };
-      });
-      setRatingValues(mapped);
-    } catch (error: any) {
-      console.error('Error fetching existing ratings:', error);
-    }
-  };
-
-  const fetchComments = async () => {
-    if (!runId) return;
-    try {
-      setCommentsLoading(true);
-      const list = await fetchRunComments(runId, user?.id);
-      setComments(list);
-    } catch (error: any) {
-      console.error('Error fetching comments:', error);
-    } finally {
-      setCommentsLoading(false);
-    }
-  };
-
-  const fetchPlaylists = async () => {
-    if (!runId) return;
-    try {
-      const list = await getRunPlaylists(runId);
-      setPlaylists(list);
-    } catch (error: any) {
-      console.error('Error fetching playlists:', error);
-    }
-  };
-
-  const handleRemovePlaylist = async (playlistId: string) => {
-    if (!user) return;
-    Alert.alert('Remove Playlist', 'Remove this playlist from the run?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          const success = await removePlaylistFromRun(playlistId, user.id);
-          if (success) {
-            successHaptic();
-            fetchPlaylists();
-          } else {
-            Alert.alert('Error', 'Failed to remove playlist');
-          }
-        },
-      },
-    ]);
-  };
-
-  const fetchRunDetails = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('runs')
-        .select(
-          `
-          *,
-          facility:facilities(*),
-          participants:run_participants(*, user:users(*))
-        `
-        )
-        .eq('id', runId)
-        .single();
-
-      if (error) throw error;
-
-      const transformedRun: Run = {
-        ...data,
-        facility: data.facility,
-        participants: data.participants || [],
-      };
-
-      setRun(transformedRun);
-
-      if (user) {
-        const participant = transformedRun.participants?.find(
-          (p) => p.user_id === user.id
-        );
-        const joined = !!participant;
-        setIsJoined(joined);
-        setCheckedIn(participant?.checked_in || false);
-        // Auto-open payment modal when arriving from Join on a paid run
-        const priceCents = transformedRun.price_cents ?? 500;
-        const isCreator = transformedRun.created_by === user.id;
-        if (showPayment === '1' && !joined && priceCents > 0 && !isCreator) {
-          setShowPayModal(true);
-        }
-        
-        // Check waitlist status
-        try {
-          const waitlist = await isUserOnWaitlist(runId, user.id);
-          setWaitlistStatus(waitlist);
-        } catch (waitlistError) {
-          console.error('Error checking waitlist status:', waitlistError);
-          setWaitlistStatus(null);
-        }
-      }
-    } catch (error: any) {
-      console.error('Error fetching run details:', error);
-      Alert.alert('Error', 'Failed to load run details');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Check weather for rain alerts when run loads
-  useEffect(() => {
-    if (!run?.facility || run.status === 'completed' || run.status === 'cancelled') {
-      setWeatherAlert(null);
-      return;
-    }
-    
-    // Only check for upcoming runs
-    const runTime = new Date(run.start_time);
-    const now = new Date();
-    if (runTime < now) return;
-    
-    checkRunWeather({
-      lat: run.facility.latitude,
-      lon: run.facility.longitude,
-      runTime: run.start_time,
-    })
-      .then(({ weather, alert }) => {
-        setWeatherData(weather);
-        setWeatherAlert(alert);
-      })
-      .catch((err) => {
-        console.error('Error checking run weather:', err);
-      });
-  }, [run?.id, run?.facility?.latitude, run?.facility?.longitude, run?.start_time, run?.status]);
-
-  // Fetch tag details when run loads
-  useEffect(() => {
-    if (!run?.tags || run.tags.length === 0) {
-      setTagDetails([]);
-      return;
-    }
-    
-    getTagsByNames(run.tags)
-      .then(tags => {
-        if (tags.length > 0) {
-          setTagDetails(tags);
-        } else {
-          // Fallback to defaults if DB doesn't have the tags
-          const fallback = DEFAULT_TAG_SUGGESTIONS.filter(t => 
-            run.tags?.includes(t.tag_name)
-          );
-          setTagDetails(fallback);
-        }
-      })
-      .catch((err) => {
-        console.error('Error fetching tag details:', err);
-        // Fallback to defaults
-        const fallback = DEFAULT_TAG_SUGGESTIONS.filter(t => 
-          run.tags?.includes(t.tag_name)
-        );
-        setTagDetails(fallback);
-      });
-  }, [run?.tags]);
-
-  const canRatePlayers = () => {
-    if (!run || !user || !isJoined) return false;
-    if (run.status === 'cancelled') return false;
-    const start = new Date(run.start_time);
-    return start < new Date();
-  };
-
-  const updateRatingValue = (
-    userId: string,
-    field: 'overall' | 'sportsmanship' | 'skill' | 'punctuality' | 'comment',
-    value: number | string
-  ) => {
-    setRatingValues((prev) => ({
-      ...prev,
-      [userId]: {
-        overall: prev[userId]?.overall || 0,
-        sportsmanship: prev[userId]?.sportsmanship || 0,
-        skill: prev[userId]?.skill || 0,
-        punctuality: prev[userId]?.punctuality || 0,
-        comment: prev[userId]?.comment || '',
-        [field]: value,
-      },
-    }));
-  };
-
-  const handleSubmitRating = async (ratedUserId: string) => {
-    if (!user || !run) return;
-    const rating = ratingValues[ratedUserId];
-    if (!rating || rating.overall < 1) {
-      Alert.alert('Rating Required', 'Please give an overall rating before submitting.');
-      return;
-    }
-
-    setSubmittingRatings((prev) => ({ ...prev, [ratedUserId]: true }));
-    try {
-      await submitPlayerRating(user.id, {
-        ratedUserId,
-        runId: run.id,
-        overallRating: rating.overall,
-        sportsmanshipRating: rating.sportsmanship || null,
-        skillRating: rating.skill || null,
-        punctualityRating: rating.punctuality || null,
-        comment: rating.comment || null,
-      });
-      successHaptic();
-      Alert.alert('Thank you!', 'Your rating has been submitted.');
-    } catch (error: any) {
-      console.error('Error submitting rating:', error);
-      Alert.alert('Error', 'Failed to submit rating. Please try again.');
-    } finally {
-      setSubmittingRatings((prev) => ({ ...prev, [ratedUserId]: false }));
-    }
-  };
-
-  const renderStarRow = (
-    ratedUserId: string,
-    label: string,
-    field: 'overall' | 'sportsmanship' | 'skill' | 'punctuality'
-  ) => {
-    const currentValue = ratingValues[ratedUserId]?.[field] || 0;
-    return (
-      <View style={styles.ratingRow}>
-        <Text style={styles.ratingLabel}>{label}</Text>
-        <View style={styles.ratingStars}>
-          {[1, 2, 3, 4, 5].map((star) => (
-            <TouchableOpacity
-              key={star}
-              onPress={() => updateRatingValue(ratedUserId, field, star)}
-              style={styles.ratingStarButton}
-            >
-              <Ionicons
-                name={star <= currentValue ? 'star' : 'star-outline'}
-                size={18}
-                color={star <= currentValue ? '#FFD700' : '#ccc'}
-              />
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
-    );
-  };
+    if (!runId || !user?.id) return;
+    fetchExistingRatings();
+  }, [runId, user?.id, fetchExistingRatings]);
 
   const handleShareRun = () => {
     if (!run) return;
     mediumHaptic();
-    
+
     const content = getRunShareContent({
       run,
       facilityName: run.facility?.name || 'Unknown Facility',
@@ -597,7 +207,7 @@ function RunDetailsScreenContent() {
       playerCount: run.participants?.length || 0,
       isHost: run.created_by === user?.id,
     });
-    
+
     setShareContent(content);
     setShowShareSheet(true);
   };
@@ -614,88 +224,16 @@ function RunDetailsScreenContent() {
         playerCount: run.participants?.length || 0,
         isHost: run.created_by === user?.id,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error sharing run to friends:', error);
-      Alert.alert('Error', 'Failed to share this run. Please try again.');
+      const msg = error instanceof Error ? error.message : undefined;
+      showError(msg, 'Failed to share this run. Please try again.');
     }
   };
 
-  const handleSubmitComment = async () => {
-    if (!user || !runId) return;
-    if (!isJoined) {
-      Alert.alert('Join required', 'Join this run to post in the discussion.');
-      return;
-    }
-    const trimmed = newComment.trim();
-    if (!trimmed) return;
-
-    setCommentSubmitting(true);
-    try {
-      await addRunComment({
-        runId,
-        userId: user.id,
-        content: trimmed,
-        parentId: replyTo?.id || null,
-      });
-      setNewComment('');
-      setReplyTo(null);
-      successHaptic();
-      // Realtime will refresh, but do an eager refresh to feel snappy
-      fetchComments();
-    } catch (error: any) {
-      console.error('Error submitting comment:', error);
-      Alert.alert('Error', error.message || 'Failed to post comment');
-    } finally {
-      setCommentSubmitting(false);
-    }
-  };
-
-  const handleToggleLike = async (comment: RunCommentWithMeta) => {
-    if (!user) return;
-    // Optimistic update
-    setComments((prev) =>
-      prev.map((c) => {
-        if (c.id !== comment.id) return c;
-        const nextLiked = !c.likedByMe;
-        return {
-          ...c,
-          likedByMe: nextLiked,
-          likeCount: Math.max(0, (c.likeCount || 0) + (nextLiked ? 1 : -1)),
-        };
-      })
-    );
-
-    try {
-      await toggleCommentLike({
-        commentId: comment.id,
-        userId: user.id,
-        currentlyLiked: comment.likedByMe,
-      });
-    } catch (error: any) {
-      console.error('Error toggling like:', error);
-      // revert
-      fetchComments();
-    }
-  };
-
-  const handleDeleteComment = async (commentId: string) => {
-    Alert.alert('Delete comment', 'Delete this comment?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteRunComment(commentId);
-            successHaptic();
-            fetchComments();
-          } catch (error: any) {
-            console.error('Error deleting comment:', error);
-            Alert.alert('Error', 'Failed to delete comment');
-          }
-        },
-      },
-    ]);
+  const handleReportComment = (comment: RunCommentWithMeta) => {
+    mediumHaptic();
+    setReportComment(comment);
   };
 
   const handleAddToCalendar = async () => {
@@ -708,13 +246,13 @@ function RunDetailsScreenContent() {
     try {
       const startDate = new Date(run.start_time);
       const title = `${run.facility?.name || 'PullUp'} - ${run.format}`;
-      const location = run.facility?.address || undefined;
+      const addressLine = run.facility?.address || undefined;
       const notes = `PullUp run\nRun ID: ${run.id}`;
       const eventId = await addRunToCalendar({
         runId,
         title,
         startDate,
-        location,
+        location: addressLine,
         notes,
       });
       if (!eventId) {
@@ -724,9 +262,9 @@ function RunDetailsScreenContent() {
         successHaptic();
         Alert.alert('Added', 'This run was added to your calendar.');
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error adding to calendar:', error);
-      Alert.alert('Error', 'Failed to add to calendar.');
+      showError(undefined, 'Failed to add to calendar.');
     } finally {
       setCalendarLoading(false);
     }
@@ -741,9 +279,9 @@ function RunDetailsScreenContent() {
         setCalendarEventId(null);
         successHaptic();
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error removing from calendar:', error);
-      Alert.alert('Error', 'Failed to remove from calendar.');
+      showError(undefined, 'Failed to remove from calendar.');
     } finally {
       setCalendarLoading(false);
     }
@@ -756,7 +294,7 @@ function RunDetailsScreenContent() {
       else next.add(m);
       const arr = Array.from(next);
       arr.sort((a, b) => b - a);
-      return arr.length ? arr : [15];
+      return arr.length ? arr : [...DEFAULT_REMINDER_MINUTES];
     });
   };
 
@@ -783,9 +321,9 @@ function RunDetailsScreenContent() {
 
       successHaptic();
       Alert.alert('Saved', 'This run’s reminders were updated.');
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error saving run reminder override:', error);
-      Alert.alert('Error', 'Failed to save run reminder settings.');
+      showError(undefined, 'Failed to save run reminder settings.');
     } finally {
       setSavingRunReminders(false);
     }
@@ -814,259 +352,11 @@ function RunDetailsScreenContent() {
       });
       successHaptic();
       Alert.alert('Reset', 'This run now uses your default reminder settings.');
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error clearing run reminder override:', error);
-      Alert.alert('Error', 'Failed to reset run reminder settings.');
+      showError(undefined, 'Failed to reset run reminder settings.');
     } finally {
       setSavingRunReminders(false);
-    }
-  };
-
-  const handleJoin = async (skipConflictCheck: boolean = false) => {
-    if (!user || !run) return;
-    if (isJoined) return;
-
-    const priceCents = run.price_cents != null ? Number(run.price_cents) : 500;
-    const isCreator = run.created_by === user.id;
-    const requiresPayment = priceCents > 0 && !isCreator;
-
-    // Paid run: show payment modal (payment required before join)
-    if (requiresPayment) {
-      if (!skipConflictCheck) {
-        setCheckingConflicts(true);
-        try {
-          const conflictResult = await checkForConflicts(user.id, run);
-          if (conflictResult.hasConflict) {
-            setConflicts(conflictResult.conflicts);
-            setConflictWarningVisible(true);
-            setCheckingConflicts(false);
-            return;
-          }
-        } catch (err) {
-          console.error('Error checking conflicts:', err);
-        } finally {
-          setCheckingConflicts(false);
-        }
-      }
-      setShowPayModal(true);
-      return;
-    }
-
-    // Free run or creator: direct join
-    if (!skipConflictCheck) {
-      setCheckingConflicts(true);
-      try {
-        const conflictResult = await checkForConflicts(user.id, run);
-        if (conflictResult.hasConflict) {
-          setConflicts(conflictResult.conflicts);
-          setConflictWarningVisible(true);
-          setCheckingConflicts(false);
-          return;
-        }
-      } catch (err) {
-        console.error('Error checking conflicts:', err);
-      } finally {
-        setCheckingConflicts(false);
-      }
-    }
-
-    setJoining(true);
-    mediumHaptic();
-    try {
-      const { error } = await supabase.from('run_participants').insert({
-        run_id: run.id,
-        user_id: user.id,
-        checked_in: false,
-      });
-      if (error) {
-        if (error.message?.includes('Payment required') || error.message?.includes('payment')) {
-          setShowPayModal(true);
-        } else {
-          throw error;
-        }
-        return;
-      }
-      setIsJoined(true);
-
-      if (waitlistStatus) {
-        await leaveWaitlist(run.id, user.id);
-        setWaitlistStatus(null);
-      }
-
-      if (run.facility) {
-        const startTime = new Date(run.start_time);
-        const runTitle = `${run.facility.name} - ${run.format}`;
-        const minutes = await getUserReminderMinutes(user.id);
-        await cancelAllRunNotifications(run.id);
-        await scheduleRunReminderNotifications(run.id, runTitle, startTime, minutes);
-        await syncProactiveAlertsForJoinedRun({
-          runId: run.id,
-          facility: run.facility,
-          format: run.format,
-          startTime,
-        });
-      }
-
-      successHaptic();
-      Alert.alert("You're in", 'See you there!');
-    } catch (e: any) {
-      console.error(e);
-      if (e?.message?.includes('Payment required') || e?.message?.includes('payment')) {
-        setShowPayModal(true);
-      } else {
-        Alert.alert('Error', e.message || 'Failed to join run');
-      }
-    } finally {
-      setJoining(false);
-    }
-  };
-
-  const handlePaySuccess = async () => {
-    setIsJoined(true);
-    if (waitlistStatus && run) {
-      await leaveWaitlist(run.id, user!.id);
-      setWaitlistStatus(null);
-    }
-    if (run?.facility && user) {
-      const startTime = new Date(run.start_time);
-      const runTitle = `${run.facility.name} - ${run.format}`;
-      const minutes = await getUserReminderMinutes(user.id);
-      await cancelAllRunNotifications(run.id);
-      await scheduleRunReminderNotifications(run.id, runTitle, startTime, minutes);
-      await syncProactiveAlertsForJoinedRun({
-        runId: run.id,
-        facility: run.facility,
-        format: run.format,
-        startTime,
-      });
-    }
-    successHaptic();
-    Alert.alert("You're in", 'See you there!');
-    fetchRunDetails(); // Refresh run data
-  };
-  
-  const handleJoinWithConflict = () => {
-    setConflictWarningVisible(false);
-    handleJoin(true); // Skip conflict check since user acknowledged
-  };
-
-  const handleJoinWaitlist = async () => {
-    if (!user || !run) return;
-    if (waitlistStatus) return;
-    
-    setWaitlistLoading(true);
-    mediumHaptic();
-    try {
-      const waitlistEntry = await joinWaitlist(run.id, user.id);
-      setWaitlistStatus(waitlistEntry);
-      successHaptic();
-      Alert.alert(
-        'Added to Waitlist',
-        `You're #${waitlistEntry.position} on the waitlist. You'll be notified if a spot opens up!`
-      );
-    } catch (e: any) {
-      console.error('Error joining waitlist:', e);
-      Alert.alert('Error', e.message || 'Failed to join waitlist');
-    } finally {
-      setWaitlistLoading(false);
-    }
-  };
-
-  const handleLeaveWaitlist = async () => {
-    if (!user || !run || !waitlistStatus) return;
-    
-    setWaitlistLoading(true);
-    mediumHaptic();
-    try {
-      await leaveWaitlist(run.id, user.id);
-      setWaitlistStatus(null);
-      successHaptic();
-    } catch (e: any) {
-      console.error('Error leaving waitlist:', e);
-      Alert.alert('Error', e.message || 'Failed to leave waitlist');
-    } finally {
-      setWaitlistLoading(false);
-    }
-  };
-
-  const handleLeave = async () => {
-    if (!user || !run) return;
-    if (!isJoined) return;
-
-    setLeaving(true);
-    mediumHaptic();
-    try {
-      const { error } = await supabase
-        .from('run_participants')
-        .delete()
-        .eq('run_id', run.id)
-        .eq('user_id', user.id);
-
-      if (error) throw error;
-
-      setIsJoined(false);
-      setCheckedIn(false);
-      successHaptic();
-      fetchRunDetails();
-
-      await cancelAllRunNotifications(run.id);
-      Alert.alert('Left', "You've left this game.");
-    } catch (e: any) {
-      console.error('Error leaving run:', e);
-      Alert.alert('Error', e.message || 'Failed to leave game');
-    } finally {
-      setLeaving(false);
-    }
-  };
-
-  const handleCheckIn = async () => {
-    if (!user || !run || !location) return;
-
-    const dist = calculateDistance(
-      location.coords.latitude,
-      location.coords.longitude,
-      run.facility!.latitude,
-      run.facility!.longitude
-    );
-
-    // Check-in radius: 100 meters = ~0.062 miles
-    const checkInRadiusMiles = 0.062;
-    if (dist > checkInRadiusMiles) {
-      const distanceText = dist < 0.1 
-        ? `${Math.round(dist * 5280)} ft`
-        : `${dist.toFixed(2)} mi`;
-      Alert.alert(
-        'Too Far',
-        `You need to be within 0.06 mi (100m) of the facility. You are ${distanceText} away.`
-      );
-      return;
-    }
-
-    setCheckingIn(true);
-    try {
-      const { error } = await supabase
-        .from('run_participants')
-        .update({ checked_in: true })
-        .eq('run_id', run.id)
-        .eq('user_id', user.id);
-
-      if (error) throw error;
-
-      setCheckedIn(true);
-      Alert.alert('Success', 'You pulled up! Have fun!');
-
-      // Track check-in for app store review prompt
-      try {
-        const { recordCheckInAndMaybePromptReview } = require('../src/services/storeReview');
-        recordCheckInAndMaybePromptReview();
-      } catch {
-        // Non-critical
-      }
-    } catch (error: any) {
-      console.error('Error checking in:', error);
-      Alert.alert('Error', 'Failed to check in');
-    } finally {
-      setCheckingIn(false);
     }
   };
 
@@ -1087,10 +377,8 @@ function RunDetailsScreenContent() {
   }
 
   const playerCount = run.participants?.length || 0;
-  // Check-in radius: 100 meters = ~0.062 miles
-  const checkInRadiusMiles = 0.062;
   const canCheckIn =
-    isJoined && !checkedIn && distance !== null && distance <= checkInRadiusMiles;
+    isJoined && !checkedIn && distance !== null && distance <= CHECK_IN_RADIUS_MILES;
 
   const status = getRunStatus(run);
   const statusInfo = getRunStatusInfo(status);
@@ -1103,7 +391,7 @@ function RunDetailsScreenContent() {
     waitlistStatus,
     waitlistLoading,
     run,
-    user,
+    user: appUser,
     joining,
     checkingConflicts,
     checkedIn,
@@ -1124,11 +412,11 @@ function RunDetailsScreenContent() {
   // Friends NOT going (for invite)
   const friendsNotGoing = allFriends.filter(f => !friendsGoing.some(fg => fg.id === f.id));
 
-  const isPostRun = run.status === 'completed' || status === 'completed';
+  const isPostRun = run.status === 'completed';
 
   const detailsTabProps = {
     run,
-    user,
+    user: appUser,
     isPostRun,
     isJoined,
     checkedIn,
@@ -1172,7 +460,7 @@ function RunDetailsScreenContent() {
 
   const peopleTabProps = {
     run,
-    user,
+    user: appUser,
     friendsGoing,
     waitlistList,
     waitlistStatus,
@@ -1183,7 +471,7 @@ function RunDetailsScreenContent() {
 
   const discussionTabProps = {
     run,
-    user,
+    user: appUser,
     isJoined,
     comments,
     commentsLoading,
@@ -1197,6 +485,7 @@ function RunDetailsScreenContent() {
     onSubmitComment: handleSubmitComment,
     onToggleLike: handleToggleLike,
     onDeleteComment: handleDeleteComment,
+    onReportComment: handleReportComment,
     onUpdateRating: updateRatingValue,
     onSubmitRating: handleSubmitRating,
   };
@@ -1233,6 +522,18 @@ function RunDetailsScreenContent() {
               <Ionicons name="arrow-back" size={22} color="#fff" />
             </TouchableOpacity>
             <View style={styles.heroTopActions}>
+              {user && run ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    mediumHaptic();
+                    setReportRunOpen(true);
+                  }}
+                  style={styles.heroActionBtn}
+                  accessibilityLabel="Report run"
+                >
+                  <Ionicons name="flag-outline" size={18} color="#fff" />
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity onPress={handleShareRun} style={styles.heroActionBtn}>
                 <Ionicons name="share-outline" size={18} color="#fff" />
               </TouchableOpacity>
@@ -1385,7 +686,7 @@ function RunDetailsScreenContent() {
                 address: run.facility!.address,
                 label: run.facility!.name,
               });
-              if (!ok) Alert.alert('Error', 'Could not open directions');
+              if (!ok) showError(undefined, 'Could not open directions');
             }}
             accessibilityRole="button"
             accessibilityLabel="Get directions"
@@ -1445,6 +746,35 @@ function RunDetailsScreenContent() {
         onPress={() => scrollRef.current?.scrollToEnd({ animated: true })}
         style={{ bottom: 84 }}
       />
+
+      {user && run ? (
+        <ReportContentModal
+          visible={reportRunOpen}
+          onClose={() => setReportRunOpen(false)}
+          title="Report run"
+          subtitle="Flag misleading details, unsafe behavior, or policy violations. Include specifics in the details field."
+          targetType="run"
+          targetId={run.id}
+          subjectUserId={run.created_by}
+          onSubmitted={() =>
+            showAlert('Thanks', 'Your report was submitted. Our team will review it.')
+          }
+        />
+      ) : null}
+      {user && run && reportComment ? (
+        <ReportContentModal
+          visible={Boolean(reportComment)}
+          onClose={() => setReportComment(null)}
+          title="Report comment"
+          subtitle="Tell us why this comment violates community guidelines."
+          targetType="run_comment"
+          targetId={reportComment.id}
+          subjectUserId={reportComment.user_id}
+          onSubmitted={() =>
+            showAlert('Thanks', 'Your report was submitted. Our team will review it.')
+          }
+        />
+      ) : null}
 
       <RunDetailsOverlays
         shareContent={shareContent}
@@ -2943,3 +2273,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
+

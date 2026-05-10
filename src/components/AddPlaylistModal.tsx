@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#fff',
+    backgroundColor: '#1c1c1e',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: '90%',
@@ -359,12 +359,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: 'rgba(255,255,255,0.06)',
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#111',
+    color: '#fff',
   },
   closeButton: {
     padding: 4,
@@ -383,15 +383,15 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   tabActive: {
-    backgroundColor: '#e8f2ff',
+    backgroundColor: 'rgba(52,199,89,0.15)',
   },
   tabText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
   },
   tabTextActive: {
     color: '#34C759',
@@ -427,18 +427,18 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
     marginBottom: 6,
     marginTop: 12,
   },
   input: {
-    backgroundColor: '#f8f9fa',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 12,
     padding: 14,
     fontSize: 15,
-    color: '#111',
+    color: '#fff',
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    borderColor: 'rgba(255,255,255,0.1)',
   },
   inputError: {
     borderColor: '#FF3B30',
@@ -482,7 +482,7 @@ const styles = StyleSheet.create({
   categoryTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#111',
+    color: '#fff',
   },
   suggestionList: {
     gap: 8,
@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
   suggestionCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8f9fa',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 12,
     padding: 12,
     gap: 12,
@@ -508,12 +508,12 @@ const styles = StyleSheet.create({
   suggestionName: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#111',
+    color: '#fff',
     marginBottom: 2,
   },
   suggestionDescription: {
     fontSize: 12,
-    color: '#666',
+    color: 'rgba(255,255,255,0.6)',
     marginBottom: 4,
   },
   suggestionPlatform: {

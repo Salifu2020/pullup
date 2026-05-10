@@ -33,12 +33,25 @@ export const Colors = {
   /** Dark card variant — more opaque, inset feel for emphasis or hierarchy */
   bgCardDark: 'rgba(0,0,0,0.35)',
   bgCardDarkElevated: 'rgba(0,0,0,0.5)',
+  /**
+   * Premium opaque surface (dashboard mock) — stats, map chrome, elevated rows
+   */
+  surfaceCard: '#141f16',
+  surfaceCardBorder: 'rgba(57, 255, 20, 0.14)',
 
-  /** Accent (primary green) */
+  /** Accent (primary green) — CTAs, success, joined state */
   accent: '#34C759',
   accentDark: '#1B7A42',
   accentSubtle: 'rgba(52,199,89,0.12)',
   accentBorder: 'rgba(52,199,89,0.25)',
+
+  /**
+   * Link / map / informational actions (electric teal, not primary CTA green)
+   */
+  accentLink: '#2DD4BF',
+  accentLinkMuted: 'rgba(45, 212, 191, 0.88)',
+  accentLinkSubtle: 'rgba(45, 212, 191, 0.12)',
+  accentLinkBorder: 'rgba(45, 212, 191, 0.38)',
 
   /** Secondary accent — warm amber for highlights, live moments, section accents */
   accentWarm: '#F59E0B',
@@ -62,7 +75,8 @@ export const Colors = {
 
   /** Semantic */
   error: '#FF3B30',
-  warning: '#FF9500',
+  /** Warnings & conflict-style states — aligned with “run details” mock */
+  warning: '#F59E0B',
   info: '#5AC8FA',
   gold: '#FFD700',
 
@@ -149,12 +163,12 @@ export const T: Record<string, TextStyle> = {
     color: Colors.textPrimary,
   },
 
-  /** Screen subtitle: appears below screen title */
+  /** Screen subtitle: appears below screen title (teal link tone, not primary CTA) */
   screenSubtitle: {
     fontFamily: Fonts.semiBold,
     fontSize: FontSize.bodySmall,
     fontWeight: FontWeight.semiBold,
-    color: Colors.accent,
+    color: Colors.accentLink,
   },
 
   // ── Section-level ─────────────────────────────────────────
@@ -301,12 +315,21 @@ export const T: Record<string, TextStyle> = {
     color: Colors.textPrimary,
   },
 
-  /** Accent link text */
+  /** Tappable / inline link text */
   link: {
     fontFamily: Fonts.semiBold,
     fontSize: FontSize.bodySmall,
     fontWeight: FontWeight.semiBold,
-    color: Colors.accent,
+    color: Colors.accentLink,
+  },
+
+  /** Hero display — onboarding / profile headers (gamified surfaces only) */
+  heroDisplay: {
+    fontFamily: Fonts.black,
+    fontSize: 26,
+    fontWeight: FontWeight.black,
+    color: Colors.textPrimary,
+    letterSpacing: -0.75,
   },
 
   // ── Empty states ──────────────────────────────────────────

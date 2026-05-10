@@ -2,8 +2,9 @@ import { supabase } from './supabase';
 import { cancelAllRunNotifications, scheduleRunReminderNotifications } from './notifications';
 import { syncProactiveAlertsForJoinedRun } from './proactiveNotifications';
 import { Facility } from '../types';
+import { DEFAULT_REMINDER_MINUTES } from '../constants/reminders';
 
-export const DEFAULT_REMINDER_MINUTES = [15];
+export { DEFAULT_REMINDER_MINUTES };
 
 export async function getUserReminderMinutes(userId: string): Promise<number[]> {
   const { data, error } = await supabase

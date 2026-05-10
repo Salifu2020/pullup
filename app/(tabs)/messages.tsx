@@ -29,6 +29,7 @@ import { AnimatedListItem, FadeInView } from '../../src/components/AnimatedList'
 import { MessagesScreenSkeleton } from '../../src/components/SkeletonLoader';
 import { mediumHaptic, successHaptic } from '../../src/utils/haptics';
 import { T, Colors, FontSize, FontWeight } from '../../src/styles/typography';
+import BackgroundParticles from '../../src/components/BackgroundParticles';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const PINNED_STORAGE_KEY = '@pullup_pinned_conversations';
@@ -523,6 +524,7 @@ export default function MessagesTabScreen() {
 
   return (
     <View style={styles.container}>
+      <BackgroundParticles />
       {/* Header */}
       <View style={styles.header}>
         <View>

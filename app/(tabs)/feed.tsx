@@ -41,6 +41,7 @@ import { AnimatedListItem, FadeInView } from '../../src/components/AnimatedList'
 import { FeedScreenSkeleton } from '../../src/components/SkeletonLoader';
 import { T, Colors, FontSize, FontWeight } from '../../src/styles/typography';
 import { NotificationBell } from '../../src/components/NotificationBell';
+import BackgroundParticles from '../../src/components/BackgroundParticles';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -493,11 +494,7 @@ export default function FeedScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={StyleSheet.absoluteFill}>
-        <AmbientBackground />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,26,16,0.6)' }]} />
-      </View>
-
+      <BackgroundParticles />
       {/* Header */}
       <View style={styles.header}>
         <View>

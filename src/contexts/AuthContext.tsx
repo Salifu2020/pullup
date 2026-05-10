@@ -3,6 +3,7 @@ import { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase } from '../services/supabase';
 import { authAudit } from '../services/securityAudit';
 import { logError } from '../services/errorTracking';
+import { flushAnalytics, resetUser } from '../services/analytics';
 
 interface AuthContextType {
   user: SupabaseUser | null;
@@ -90,6 +91,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    await flushAnalytics();
+    resetUser();
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
     await authAudit.logout();

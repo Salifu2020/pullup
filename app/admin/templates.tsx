@@ -13,10 +13,11 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { supabase } from '../../src/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
-import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { RunTemplate } from '../../src/types';
 import { getRunTemplates, deleteRunTemplate, generateRunsFromTemplates, cancelTemplateSeries } from '../../src/services/runTemplates';
 import { mediumHaptic, successHaptic } from '../../src/utils/haptics';
+import { AdminScreenHeader } from '../../src/components/admin/AdminScreenHeader';
+import { AdminColors, AdminRadii } from '../../src/styles/adminTheme';
 
 export default function TemplatesScreen() {
   const { user } = useAuth();
@@ -67,8 +68,8 @@ export default function TemplatesScreen() {
 
   const handleDelete = async (templateId: string, templateName: string) => {
     Alert.alert(
-      'Delete Template',
-      `Are you sure you want to delete "${templateName}"? This will not delete existing runs, but will stop generating new ones.`,
+      'Staff delete template',
+      `You are deleting "${templateName}" as staff. Existing runs stay live, but new runs will stop generating.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -90,23 +91,36 @@ export default function TemplatesScreen() {
   };
 
   const handleToggleActive = async (template: RunTemplate) => {
-    mediumHaptic();
-    try {
-      await supabase
-        .from('run_templates')
-        .update({ active: !template.active })
-        .eq('id', template.id);
-      successHaptic();
-      fetchTemplates();
-    } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to update template');
-    }
+    const nextActive = !template.active;
+    Alert.alert(
+      nextActive ? 'Activate template?' : 'Pause template?',
+      `You are ${nextActive ? 'activating' : 'pausing'} "${template.name}" as staff.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: nextActive ? 'Activate' : 'Pause',
+          onPress: async () => {
+            mediumHaptic();
+            try {
+              await supabase
+                .from('run_templates')
+                .update({ active: nextActive })
+                .eq('id', template.id);
+              successHaptic();
+              fetchTemplates();
+            } catch (error: any) {
+              Alert.alert('Error', error.message || 'Failed to update template');
+            }
+          },
+        },
+      ]
+    );
   };
 
   const handleCancelSeries = async (templateId: string, templateName: string) => {
     Alert.alert(
-      'Cancel Series',
-      `Cancel all future runs from "${templateName}"? This will deactivate the template and cancel all upcoming runs.`,
+      'Staff cancel series',
+      `You are cancelling all future runs from "${templateName}". The template will be paused and upcoming generated runs will be cancelled.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -128,7 +142,7 @@ export default function TemplatesScreen() {
     );
   };
 
-  const handleGenerateRuns = async () => {
+  const generateRuns = async () => {
     setGenerating(true);
     mediumHaptic();
     try {
@@ -140,6 +154,17 @@ export default function TemplatesScreen() {
     } finally {
       setGenerating(false);
     }
+  };
+
+  const handleGenerateRuns = async () => {
+    Alert.alert(
+      'Generate scheduled runs?',
+      'You are generating official runs from active templates as staff.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Generate', onPress: generateRuns },
+      ]
+    );
   };
 
   const getRecurrenceLabel = (template: RunTemplate): string => {
@@ -163,7 +188,7 @@ export default function TemplatesScreen() {
   if (loading) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color="#34C759" />
+        <ActivityIndicator size="large" color={AdminColors.accentStrong} />
       </View>
     );
   }
@@ -171,7 +196,7 @@ export default function TemplatesScreen() {
   if (!isAdmin) {
     return (
       <View style={styles.container}>
-        <ScreenHeader title="Run Templates" />
+        <AdminScreenHeader title="Template management" />
         <View style={styles.center}>
           <Text style={styles.notAllowed}>Admin access required.</Text>
         </View>
@@ -181,9 +206,10 @@ export default function TemplatesScreen() {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader
-        title="Run Templates"
-        actions={[{ icon: 'add', onPress: () => router.push('/admin/add-template') }]}
+      <AdminScreenHeader
+        title="Template management"
+        subtitle={`${templates.length} recurring ${templates.length === 1 ? 'template' : 'templates'}`}
+        actions={[{ icon: 'add', label: 'Template', onPress: () => router.push('/admin/add-template') }]}
       />
 
       <ScrollView
@@ -200,21 +226,21 @@ export default function TemplatesScreen() {
           ) : (
             <>
               <Ionicons name="refresh" size={20} color="#fff" />
-              <Text style={styles.generateButtonText}>Generate Runs from Templates</Text>
+              <Text style={styles.generateButtonText}>Generate scheduled runs</Text>
             </>
           )}
         </TouchableOpacity>
 
         {templates.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Ionicons name="calendar-outline" size={64} color="rgba(255,255,255,0.3)" />
+            <Ionicons name="calendar-outline" size={64} color={AdminColors.textFaint} />
             <Text style={styles.emptyText}>No templates yet</Text>
-            <Text style={styles.emptySubtext}>Create a template to generate recurring runs</Text>
+            <Text style={styles.emptySubtext}>Recurring run rules will appear here.</Text>
             <TouchableOpacity
               style={styles.createButton}
               onPress={() => router.push('/admin/add-template')}
             >
-              <Text style={styles.createButtonText}>Create Template</Text>
+              <Text style={styles.createButtonText}>Create template</Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -226,12 +252,12 @@ export default function TemplatesScreen() {
                   <View style={styles.templateBadges}>
                     {template.active ? (
                       <View style={styles.activeBadge}>
-                        <Ionicons name="checkmark-circle" size={12} color="#34C759" />
+                        <Ionicons name="checkmark-circle" size={12} color={AdminColors.success} />
                         <Text style={styles.activeBadgeText}>Active</Text>
                       </View>
                     ) : (
                       <View style={styles.inactiveBadge}>
-                        <Ionicons name="close-circle" size={12} color="#999" />
+                        <Ionicons name="close-circle" size={12} color={AdminColors.textFaint} />
                         <Text style={styles.inactiveBadgeText}>Inactive</Text>
                       </View>
                     )}
@@ -244,7 +270,7 @@ export default function TemplatesScreen() {
                   <Ionicons
                     name={template.active ? 'pause-circle' : 'play-circle'}
                     size={24}
-                    color={template.active ? '#FF9500' : '#34C759'}
+                    color={template.active ? AdminColors.warning : AdminColors.accentStrong}
                   />
                 </TouchableOpacity>
               </View>
@@ -281,21 +307,21 @@ export default function TemplatesScreen() {
                   style={styles.actionButton}
                   onPress={() => router.push({ pathname: '/admin/add-template', params: { templateId: template.id } })}
                 >
-                  <Ionicons name="pencil" size={18} color="#34C759" />
+                  <Ionicons name="pencil" size={18} color={AdminColors.accentStrong} />
                   <Text style={styles.actionButtonText}>Edit</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.actionButton, styles.cancelButton]}
                   onPress={() => handleCancelSeries(template.id, template.name)}
                 >
-                  <Ionicons name="stop-circle" size={18} color="#FF9500" />
+                  <Ionicons name="stop-circle" size={18} color={AdminColors.warning} />
                   <Text style={[styles.actionButtonText, styles.cancelButtonText]}>Cancel Series</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.actionButton, styles.deleteButton]}
                   onPress={() => handleDelete(template.id, template.name)}
                 >
-                  <Ionicons name="trash" size={18} color="#FF3B30" />
+                  <Ionicons name="trash" size={18} color={AdminColors.danger} />
                   <Text style={[styles.actionButtonText, styles.deleteButtonText]}>Delete</Text>
                 </TouchableOpacity>
               </View>
@@ -310,13 +336,13 @@ export default function TemplatesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a1a10',
+    backgroundColor: AdminColors.bg,
   },
   loading: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#0a1a10',
+    backgroundColor: AdminColors.bg,
   },
   content: {
     flex: 1,
@@ -325,14 +351,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#34C759',
+    backgroundColor: AdminColors.accent,
     margin: 16,
-    padding: 16,
-    borderRadius: 12,
+    padding: 14,
+    borderRadius: AdminRadii.control,
     gap: 8,
   },
   generateButtonText: {
-    color: '#fff',
+    color: AdminColors.text,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -343,22 +369,22 @@ const styles = StyleSheet.create({
     padding: 32,
   },
   emptyText: {
-    color: 'rgba(255,255,255,0.8)',
+    color: AdminColors.text,
     fontSize: 18,
     fontWeight: '600',
     marginTop: 16,
   },
   emptySubtext: {
-    color: 'rgba(255,255,255,0.5)',
+    color: AdminColors.textMuted,
     fontSize: 14,
     marginTop: 8,
     textAlign: 'center',
   },
   createButton: {
-    backgroundColor: '#34C759',
+    backgroundColor: AdminColors.accent,
     paddingHorizontal: 24,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: AdminRadii.control,
     marginTop: 24,
   },
   createButtonText: {
@@ -367,13 +393,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   templateCard: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    margin: 16,
+    backgroundColor: AdminColors.surface,
+    margin: 12,
     marginBottom: 0,
-    padding: 16,
-    borderRadius: 12,
+    padding: 12,
+    borderRadius: AdminRadii.card,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: AdminColors.borderMuted,
   },
   templateHeader: {
     flexDirection: 'row',
@@ -385,8 +411,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   templateName: {
-    color: '#fff',
-    fontSize: 18,
+    color: AdminColors.text,
+    fontSize: 16,
     fontWeight: '700',
     marginBottom: 8,
   },
@@ -397,28 +423,28 @@ const styles = StyleSheet.create({
   activeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#34C75920',
+    backgroundColor: 'rgba(52,199,89,0.14)',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
     gap: 4,
   },
   activeBadgeText: {
-    color: '#34C759',
+    color: AdminColors.success,
     fontSize: 12,
     fontWeight: '600',
   },
   inactiveBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
     gap: 4,
   },
   inactiveBadgeText: {
-    color: '#999',
+    color: AdminColors.textFaint,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -435,7 +461,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   detailText: {
-    color: 'rgba(255,255,255,0.7)',
+    color: AdminColors.textSecondary,
     fontSize: 14,
   },
   templateActions: {
@@ -444,7 +470,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.08)',
+    borderTopColor: AdminColors.borderMuted,
   },
   actionButton: {
     flex: 1,
@@ -452,26 +478,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 10,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderRadius: AdminRadii.control,
+    backgroundColor: AdminColors.accentSoft,
     gap: 6,
   },
   actionButtonText: {
-    color: '#34C759',
+    color: AdminColors.accentStrong,
     fontSize: 14,
     fontWeight: '600',
   },
   cancelButton: {
-    backgroundColor: 'rgba(255,149,0,0.2)',
+    backgroundColor: 'rgba(255,149,0,0.16)',
   },
   cancelButtonText: {
-    color: '#FF9500',
+    color: AdminColors.warning,
   },
   deleteButton: {
-    backgroundColor: 'rgba(255,59,48,0.2)',
+    backgroundColor: 'rgba(255,59,48,0.16)',
   },
   deleteButtonText: {
-    color: '#FF3B30',
+    color: AdminColors.danger,
   },
   center: {
     flex: 1,
@@ -479,7 +505,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   notAllowed: {
-    color: 'rgba(255,255,255,0.6)',
+    color: AdminColors.textMuted,
     fontSize: 16,
   },
 });

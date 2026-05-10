@@ -1,0 +1,30 @@
+export const AdminColors = {
+  bg: '#090B0A',
+  bgDeep: '#050604',
+  surface: '#111410',
+  surfaceRaised: '#181C16',
+  surfaceMuted: 'rgba(255,255,255,0.055)',
+  header: 'rgba(9,11,10,0.96)',
+  nav: 'rgba(8,9,8,0.98)',
+  accent: '#F59E0B',
+  accentStrong: '#FFB020',
+  accentSoft: 'rgba(245,158,11,0.14)',
+  accentMuted: 'rgba(245,158,11,0.24)',
+  border: 'rgba(245,158,11,0.24)',
+  borderStrong: 'rgba(245,158,11,0.42)',
+  borderMuted: 'rgba(255,255,255,0.10)',
+  text: '#FFF7E8',
+  textSecondary: 'rgba(255,247,232,0.72)',
+  textMuted: 'rgba(255,247,232,0.52)',
+  textFaint: 'rgba(255,247,232,0.34)',
+  success: '#34C759',
+  info: '#5AC8FA',
+  danger: '#FF3B30',
+  warning: '#FF9500',
+} as const;
+
+export const AdminRadii = {
+  card: 10,
+  control: 8,
+  chip: 999,
+} as const;

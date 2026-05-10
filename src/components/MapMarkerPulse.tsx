@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
+import { Colors } from '../styles/typography';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -20,7 +21,7 @@ export function MapMarkerPulse({ runsCount, isSelected = false }: MapMarkerPulse
   // Determine color logic
   let baseColor = '#8e8e93'; // Grey for 0 runs
   if (isSelected) {
-    baseColor = '#FFD700'; // Gold if selected
+    baseColor = Colors.accentLink;
   } else if (runsCount > 0) {
     baseColor = '#34C759'; // Green for active runs
   }

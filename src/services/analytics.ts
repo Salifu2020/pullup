@@ -1,14 +1,13 @@
 /**
- * Lightweight analytics abstraction layer.
+ * Analytics abstraction layer backed by the official PostHog React Native SDK.
  *
- * Events are logged locally in __DEV__ mode and queued for a remote provider
- * (PostHog, Mixpanel, Amplitude, etc.) in production.
- *
- * To connect a real provider, replace the `flush` function body with
- * the provider's batch-upload API call.
+ * Configure:
+ * - EXPO_PUBLIC_POSTHOG_API_KEY — PostHog project API key (Settings → Project → API Keys)
+ * - EXPO_PUBLIC_POSTHOG_HOST — PostHog ingest host (e.g. https://us.i.posthog.com)
  */
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import PostHog from 'posthog-react-native';
+import Constants from 'expo-constants';
 
 // ─── Types ──────────────────────────────────────────────────────
 export interface AnalyticsEvent {
@@ -19,28 +18,44 @@ export interface AnalyticsEvent {
 }
 
 // ─── Configuration ──────────────────────────────────────────────
-const EVENTS_KEY = 'analytics_event_queue';
-const MAX_QUEUE_SIZE = 200;
-const FLUSH_INTERVAL_MS = 60_000; // Flush every 60 seconds
+const POSTHOG_API_KEY = process.env.EXPO_PUBLIC_POSTHOG_API_KEY ?? '';
+const POSTHOG_HOST = process.env.EXPO_PUBLIC_POSTHOG_HOST?.replace(/\/+$/, '') ?? '';
 
-let currentUserId: string | undefined;
-let flushTimer: ReturnType<typeof setInterval> | null = null;
+const APP_VERSION = Constants.expoConfig?.version ?? 'unknown';
+
+// ─── PostHog client ──────────────────────────────────────────────
+export const posthog: PostHog | null = POSTHOG_API_KEY
+  ? new PostHog(POSTHOG_API_KEY, { ...(POSTHOG_HOST ? { host: POSTHOG_HOST } : {}) })
+  : null;
+
+if (posthog) {
+  posthog.register({ app_version: APP_VERSION });
+}
 
 // ─── Public API ──────────────────────────────────────────────────
+
+/**
+ * Whether remote analytics is configured (PostHog API key present).
+ */
+export function isAnalyticsEnabled(): boolean {
+  return Boolean(POSTHOG_API_KEY);
+}
 
 /**
  * Identify the current user. Call on login / app start.
  */
 export function identifyUser(userId: string, traits?: Record<string, any>) {
-  currentUserId = userId;
-  trackEvent('user_identified', { userId, ...traits });
+  if (__DEV__) {
+    console.log('[Analytics] identify', userId, traits || '');
+  }
+  posthog?.identify(userId, traits);
 }
 
 /**
  * Clear user identity. Call on logout.
  */
 export function resetUser() {
-  currentUserId = undefined;
+  posthog?.reset();
 }
 
 /**
@@ -50,28 +65,10 @@ export async function trackEvent(
   name: string,
   properties?: Record<string, any>
 ): Promise<void> {
-  const event: AnalyticsEvent = {
-    name,
-    properties,
-    timestamp: new Date().toISOString(),
-    userId: currentUserId,
-  };
-
   if (__DEV__) {
     console.log(`[Analytics] ${name}`, properties || '');
   }
-
-  try {
-    const raw = await AsyncStorage.getItem(EVENTS_KEY);
-    const queue: AnalyticsEvent[] = raw ? JSON.parse(raw) : [];
-    queue.push(event);
-
-    // Trim old events if the queue grows too large
-    const trimmed = queue.length > MAX_QUEUE_SIZE ? queue.slice(-MAX_QUEUE_SIZE) : queue;
-    await AsyncStorage.setItem(EVENTS_KEY, JSON.stringify(trimmed));
-  } catch {
-    // Silently drop — analytics should never crash the app
-  }
+  posthog?.capture(name, properties);
 }
 
 /**
@@ -81,8 +78,7 @@ export const Analytics = {
   screenView: (screenName: string) =>
     trackEvent('screen_view', { screen: screenName }),
 
-  runJoined: (runId: string) =>
-    trackEvent('run_joined', { runId }),
+  runJoined: (runId: string) => trackEvent('run_joined', { runId }),
 
   runCreated: (runId: string, sportType?: string) =>
     trackEvent('run_created', { runId, sportType }),
@@ -111,62 +107,32 @@ export const Analytics = {
   shareAction: (contentType: string, contentId: string) =>
     trackEvent('share_action', { contentType, contentId }),
 
-  appOpened: () =>
-    trackEvent('app_opened'),
+  appOpened: () => trackEvent('app_opened'),
 };
 
-// ─── Flush (send to remote provider) ────────────────────────────
+// ─── Lifecycle ────────────────────────────────────────────────────
 
 /**
- * Flush queued events to the remote analytics provider.
- *
- * TODO: Replace the body of this function with your provider's batch API.
- * Example for PostHog:
- *   await fetch('https://app.posthog.com/batch', {
- *     method: 'POST',
- *     headers: { 'Content-Type': 'application/json' },
- *     body: JSON.stringify({ api_key: POSTHOG_KEY, batch: events }),
- *   });
+ * Flush queued events to PostHog immediately.
  */
-async function flush(): Promise<void> {
-  try {
-    const raw = await AsyncStorage.getItem(EVENTS_KEY);
-    if (!raw) return;
-
-    const events: AnalyticsEvent[] = JSON.parse(raw);
-    if (events.length === 0) return;
-
-    if (__DEV__) {
-      console.log(`[Analytics] Flushing ${events.length} events (no-op in dev)`);
-    }
-
-    // In production, send events to your provider here.
-    // On success, clear the queue:
-    await AsyncStorage.setItem(EVENTS_KEY, JSON.stringify([]));
-  } catch {
-    // Will retry on next flush cycle
-  }
+export async function flushAnalytics(): Promise<void> {
+  await posthog?.flush();
 }
 
 /**
- * Start the periodic flush timer. Call once at app start.
+ * Start analytics. No-op with the SDK (it handles lifecycle automatically).
+ * Kept for API compatibility.
  */
 export function startAnalytics() {
-  if (flushTimer) return; // Already started
-  flushTimer = setInterval(flush, FLUSH_INTERVAL_MS);
-
-  // Also flush once immediately
-  flush();
+  if (__DEV__ && !POSTHOG_API_KEY) {
+    console.log('[Analytics] Set EXPO_PUBLIC_POSTHOG_API_KEY to enable remote analytics');
+  }
 }
 
 /**
- * Stop the flush timer. Call on app teardown if needed.
+ * Stop analytics and flush any pending events.
+ * Kept for API compatibility.
  */
 export function stopAnalytics() {
-  if (flushTimer) {
-    clearInterval(flushTimer);
-    flushTimer = null;
-  }
-  // One final flush
-  flush();
+  flushAnalytics().catch(() => {});
 }

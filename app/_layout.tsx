@@ -1,15 +1,25 @@
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StripeProvider } from '@stripe/stripe-react-native';
 import { AuthProvider, useAuth } from '../src/contexts/AuthContext';
 import { NotificationProvider } from '../src/contexts/NotificationContext';
 import { NotificationCenterProvider } from '../src/contexts/NotificationCenterContext';
 import { StatusBar } from 'expo-status-bar';
+import { View } from 'react-native';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
+import { Colors } from '../src/styles/typography';
 import { NotificationSheet } from '../src/components/NotificationSheet';
 import { initErrorTracking } from '../src/services/errorTracking';
 import { startProximityMonitoring } from '../src/services/geofenceCheckIn';
-import { startAnalytics, identifyUser, Analytics } from '../src/services/analytics';
+import {
+  startAnalytics,
+  identifyUser,
+  Analytics,
+  flushAnalytics,
+  posthog,
+} from '../src/services/analytics';
+import { PostHogProvider } from 'posthog-react-native';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 
@@ -81,6 +91,15 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background') {
+        flushAnalytics().catch(() => {});
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
     if (fontsLoaded) {
       SplashScreen.hideAsync();
     }
@@ -90,22 +109,28 @@ export default function RootLayout() {
 
   const publishableKey = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? 'pk_test_placeholder';
 
-  return (
-    <ErrorBoundary>
-      <StripeProvider publishableKey={publishableKey}>
-        <AuthProvider>
-          <NotificationProvider>
-            <NotificationCenterProvider>
-              <StatusBar style="light" />
-              <AuthGuard />
-              <GeofenceMonitor />
-              <AnalyticsTracker />
-              <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />
-              <NotificationSheet />
-            </NotificationCenterProvider>
-          </NotificationProvider>
-        </AuthProvider>
-      </StripeProvider>
-    </ErrorBoundary>
+  const inner = (
+    <View style={{ flex: 1, backgroundColor: Colors.bg }}>
+      <ErrorBoundary>
+        <StripeProvider publishableKey={publishableKey}>
+          <AuthProvider>
+            <NotificationProvider>
+              <NotificationCenterProvider>
+                <StatusBar style="light" />
+                <AuthGuard />
+                <GeofenceMonitor />
+                <AnalyticsTracker />
+                <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right', contentStyle: { backgroundColor: Colors.bg } }} />
+                <NotificationSheet />
+              </NotificationCenterProvider>
+            </NotificationProvider>
+          </AuthProvider>
+        </StripeProvider>
+      </ErrorBoundary>
+    </View>
   );
+
+  return posthog ? (
+    <PostHogProvider client={posthog}>{inner}</PostHogProvider>
+  ) : inner;
 }

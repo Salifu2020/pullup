@@ -37,6 +37,7 @@ export interface RunDiscussionTabProps {
   onSubmitComment: () => void;
   onToggleLike: (comment: RunCommentWithMeta) => void;
   onDeleteComment: (id: string) => void;
+  onReportComment: (comment: RunCommentWithMeta) => void;
   onUpdateRating: (
     userId: string,
     field: 'overall' | 'sportsmanship' | 'skill' | 'punctuality' | 'comment',
@@ -61,6 +62,7 @@ export function RunDiscussionTab({
   onSubmitComment,
   onToggleLike,
   onDeleteComment,
+  onReportComment,
   onUpdateRating,
   onSubmitRating,
 }: RunDiscussionTabProps) {
@@ -136,6 +138,14 @@ export function RunDiscussionTab({
               <Ionicons name="chatbubble-ellipses-outline" size={16} color="#999" />
               <Text style={styles.commentActionText}>Reply</Text>
             </TouchableOpacity>
+            {!isMine && (
+              <TouchableOpacity
+                onPress={() => onReportComment(comment)}
+                style={styles.commentActionBtn}
+              >
+                <Ionicons name="flag-outline" size={16} color="#FF9500" />
+              </TouchableOpacity>
+            )}
             {isMine && (
               <TouchableOpacity
                 onPress={() => onDeleteComment(comment.id)}
