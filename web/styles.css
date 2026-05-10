@@ -1337,3 +1337,9 @@ html[data-reduced-motion='true'] .sports-marquee {
   color: var(--accent);
   flex-shrink: 0;
 }
+
+.marquee-emoji {
+  font-size: 1.125rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
