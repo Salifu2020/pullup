@@ -1,6 +1,7 @@
 import { Share, Linking, Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Run, User } from '../types';
+import { emojiForStoredSportType } from '../constants/sportTypes';
 import { getFacilityShareWebUrl, getRunShareWebUrl } from '../utils/shareLinks';
 import { UserStatistics } from './userStatistics';
 
@@ -495,6 +496,9 @@ async function shareViaEmail(content: ShareContent): Promise<{ success: boolean;
  * Get emoji for sport type
  */
 function getSportEmoji(sportType: string): string {
+  const hosted = emojiForStoredSportType(sportType);
+  if (hosted) return hosted;
+
   const sportEmojis: Record<string, string> = {
     basketball: '🏀',
     soccer: '⚽',
@@ -518,8 +522,6 @@ function getSportEmoji(sportType: string): string {
     gym: '🏋️',
     pickleball: '🏓',
     badminton: '🏸',
-    'beach volleyball': '🏖️',
-    'table tennis': '🏓',
     cricket: '🏏',
     rugby: '🏉',
     lacrosse: '🥍',
