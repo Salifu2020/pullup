@@ -1333,13 +1333,8 @@ html[data-reduced-motion='true'] .sports-marquee {
   white-space: nowrap;
 }
 
-.marquee-item svg {
-  color: var(--accent);
-  flex-shrink: 0;
-}
-
 .marquee-emoji {
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   line-height: 1;
   flex-shrink: 0;
 }
