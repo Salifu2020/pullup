@@ -27,6 +27,8 @@ import { isRematchRunShape, isFacility } from '../src/utils/validation';
 import { Colors, FontSize, FontWeight } from '../src/styles/typography';
 import { mediumHaptic, successHaptic } from '../src/utils/haptics';
 import { calculateDistance } from '../src/utils/distance';
+import { ChatPitchBackground, CHAT_PITCH_BASE } from '../src/components/ChatPitchBackground';
+import { AnimatedPressable } from '../src/components/AnimatedPressable';
 import {
   PICKUP_UNLIMITED_MAX_PLAYERS,
   isPickupFormat,
@@ -397,6 +399,7 @@ function CreateRunScreenContent() {
 
   return (
     <View style={styles.container}>
+      <ChatPitchBackground />
       {/* Header */}
       <ScreenHeader title={rematchRunId ? 'Quick Rematch' : 'Create Run'} />
       <View style={styles.progressContainer}>
@@ -962,14 +965,16 @@ function CreateRunScreenContent() {
               : `$${(selectedPriceCents / 100).toFixed(0)} entry`}
           </Text>
         </View>
-        <TouchableOpacity
+        <AnimatedPressable
+          scaleValue={0.96}
+          haptic
           style={[
             styles.bottomCreateBtn,
             (!canCreate || loading) && styles.bottomCreateBtnDisabled,
           ]}
           onPress={handleCreateRun}
           disabled={!canCreate || loading}
-          activeOpacity={0.9}
+          activeOpacity={1}
         >
           <LinearGradient
             colors={
@@ -990,7 +995,7 @@ function CreateRunScreenContent() {
               </>
             )}
           </LinearGradient>
-        </TouchableOpacity>
+        </AnimatedPressable>
       </View>
     </View>
   );
@@ -1007,7 +1012,7 @@ export default function CreateRunScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.bg,
+    backgroundColor: CHAT_PITCH_BASE,
   },
 
 
@@ -1019,8 +1024,8 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    backgroundColor: Colors.bg,
+    borderBottomColor: Colors.surfaceCardBorder,
+    backgroundColor: Colors.surfaceCard,
   },
   progressStep: {
     alignItems: 'center',
@@ -1254,11 +1259,13 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   datePickerSheet: {
-    backgroundColor: Colors.bgCard,
+    backgroundColor: Colors.surfaceCard,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingBottom: 34,
     paddingHorizontal: 16,
+    borderTopWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
   },
   datePickerHeader: {
     flexDirection: 'row',
@@ -1397,9 +1404,9 @@ const styles = StyleSheet.create({
   },
   previewCard: {
     marginTop: 14,
-    backgroundColor: Colors.bgCard,
+    backgroundColor: 'rgba(255,255,255,0.04)',
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.surfaceCardBorder,
     borderRadius: 14,
     padding: 14,
   },
@@ -1490,13 +1497,8 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: 'rgba(52,199,89,0.35)',
-    backgroundColor: 'rgba(10,26,16,0.96)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
-    shadowRadius: 18,
-    elevation: 6,
+    borderColor: Colors.surfaceCardBorder,
+    backgroundColor: Colors.surfaceCard,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -1553,8 +1555,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: Colors.bg,
+    borderTopColor: Colors.surfaceCardBorder,
+    backgroundColor: Colors.surfaceCard,
   },
   bottomSummary: { flex: 1, paddingRight: 12 },
   bottomSummaryTitle: {

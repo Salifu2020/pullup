@@ -265,7 +265,7 @@ export function RunDetailsTab({
               <View style={styles.joinedPill}>
                 <Ionicons name="checkmark-circle" size={14} color="#34C759" />
                 <Text style={styles.joinedPillText}>
-                  {checkedIn ? 'Checked in' : 'Joined'}
+                  {checkedIn ? 'Checked in' : 'In Game'}
                 </Text>
               </View>
             ) : null}
@@ -404,8 +404,8 @@ export function RunDetailsTab({
             />
             <Text style={styles.summaryHintText}>
               {canCheckIn
-                ? "You're close enough to check in."
-                : 'Check-in unlocks within 0.06 mi (100m) of the facility.'}
+                ? "You're close enough to check in. Use Leave below if you can't make it."
+                : "Check-in unlocks within 0.06 mi (100m). Use Leave below if you can't make it."}
             </Text>
           </View>
         ) : null}

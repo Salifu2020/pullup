@@ -89,12 +89,13 @@ function QuickJoinCard({ run, router }: { run: QuickJoinRun; router: any }) {
   return (
     <AnimatedPressable
       haptic
+      scaleValue={0.96}
       style={[
         styles.quickJoinCard,
         isLive && styles.quickJoinCardLive,
         isSoon && styles.quickJoinCardSoon,
       ]}
-      activeOpacity={0.85}
+      activeOpacity={1}
       onPress={() => router.push({ pathname: '/run-details', params: { runId: run.id } })}
     >
       <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
@@ -474,6 +475,7 @@ function HomeScreenContent() {
             >
               <AnimatedPressable
                 haptic
+                scaleValue={0.96}
                 style={[styles.openNowChip, openNowFilter && styles.openNowChipSelected]}
                 onPress={() => { setOpenNowFilter(!openNowFilter); }}
               >
@@ -484,7 +486,13 @@ function HomeScreenContent() {
                 if (!sportType || typeof sportType !== 'string') return null;
                 const isSelected = selectedSportTypes.has(sportType);
                 return (
-                  <AnimatedPressable haptic key={sportType} style={[styles.sportChip, isSelected && styles.sportChipSelected]} onPress={() => toggleSportType(sportType)}>
+                  <AnimatedPressable
+                    haptic
+                    scaleValue={0.96}
+                    key={sportType}
+                    style={[styles.sportChip, isSelected && styles.sportChipSelected]}
+                    onPress={() => toggleSportType(sportType)}
+                  >
                     <Text style={[styles.sportChipText, isSelected && styles.sportChipTextSelected]}>
                       {`${sportType.charAt(0).toUpperCase()}${sportType.slice(1)}`}
                     </Text>

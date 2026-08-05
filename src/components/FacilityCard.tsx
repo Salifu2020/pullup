@@ -83,14 +83,14 @@ export function FacilityCard({
 
   const handlePressIn = () => {
     if (variant === 'full') {
-      Animated.spring(scaleAnim, { toValue: 0.98, useNativeDriver: true, tension: 400, friction: 14 }).start();
+      Animated.spring(scaleAnim, { toValue: 0.96, useNativeDriver: true, tension: 300, friction: 10 }).start();
     }
     mediumHaptic();
   };
 
   const handlePressOut = () => {
     if (variant === 'full') {
-      Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: true, tension: 400, friction: 14 }).start();
+      Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: true, tension: 300, friction: 10 }).start();
     }
   };
 

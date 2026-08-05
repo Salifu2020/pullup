@@ -408,8 +408,24 @@ function RunDetailsScreenContent() {
     if (primaryAction.key === 'join') return handleJoin();
     if (primaryAction.key === 'join_waitlist') return handleJoinWaitlist();
     if (primaryAction.key === 'leave_waitlist') return handleLeaveWaitlist();
-    if (primaryAction.key === 'leave') return handleLeave();
     if (primaryAction.key === 'check_in') return handleCheckIn();
+  };
+
+  const handleLeavePress = () => {
+    Alert.alert(
+      'Leave this game?',
+      'Your spot will open for someone else.',
+      [
+        { text: 'Stay', style: 'cancel' },
+        {
+          text: 'Leave Game',
+          style: 'destructive',
+          onPress: () => {
+            void handleLeave();
+          },
+        },
+      ]
+    );
   };
 
   // Friends NOT going (for invite)
@@ -562,7 +578,7 @@ function RunDetailsScreenContent() {
               {isJoined ? (
                 <View style={styles.heroJoinedPill}>
                   <Ionicons name="checkmark-circle" size={13} color="#34C759" />
-                  <Text style={styles.heroJoinedText}>{checkedIn ? 'Checked In' : 'Joined'}</Text>
+                  <Text style={styles.heroJoinedText}>{checkedIn ? 'Checked In' : 'In Game'}</Text>
                 </View>
               ) : null}
             </View>
@@ -727,6 +743,7 @@ function RunDetailsScreenContent() {
       <RunActionBar
         primaryAction={primaryAction}
         isJoined={isJoined}
+        canLeave={isJoined && !checkedIn && status !== 'cancelled'}
         joining={joining}
         checkingConflicts={checkingConflicts}
         waitlistLoading={waitlistLoading}
@@ -734,6 +751,7 @@ function RunDetailsScreenContent() {
         leaving={leaving}
         runId={run.id}
         onPress={handlePrimaryActionPress}
+        onLeave={handleLeavePress}
       />
 
       <ScrollToTopButton

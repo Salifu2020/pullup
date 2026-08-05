@@ -58,7 +58,7 @@ export function getPrimaryAction({
   if (canCheckIn) {
     return { key: 'check_in', label: 'Check In', disabled: checkingIn };
   }
-  return { key: 'leave', label: 'Leave Game', disabled: leaving };
+  return { key: 'in_game', label: "You're In", disabled: true };
 }
 
 export function formatRunDetailsTime(dateString: string): string {

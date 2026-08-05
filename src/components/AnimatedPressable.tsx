@@ -1,15 +1,19 @@
-import React, { useRef, useCallback } from 'react';
+import React, { useCallback } from 'react';
 import {
-  Animated,
   TouchableOpacity,
   TouchableOpacityProps,
   ViewStyle,
   StyleProp,
 } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+} from 'react-native-reanimated';
 import { mediumHaptic } from '../utils/haptics';
 
 interface AnimatedPressableProps extends TouchableOpacityProps {
-  /** Scale value when pressed (0-1). Default 0.97 */
+  /** Scale value when pressed (0-1). Default 0.96 to match Button */
   scaleValue?: number;
   /** Whether to trigger haptic on press. Default false */
   haptic?: boolean;
@@ -18,57 +22,58 @@ interface AnimatedPressableProps extends TouchableOpacityProps {
   children: React.ReactNode;
 }
 
+const PRESS_SPRING = { damping: 15, stiffness: 300 };
+
 /**
- * Reusable pressable card with spring scale animation.
- * Wraps any card/touchable to add a subtle press-in / press-out scale effect.
+ * Reusable pressable with spring scale feedback (aligned with Button).
  */
 export function AnimatedPressable({
-  scaleValue = 0.97,
+  scaleValue = 0.96,
   haptic = false,
   containerStyle,
   children,
   onPressIn,
   onPressOut,
-  activeOpacity = 0.9,
+  activeOpacity = 1,
   style,
+  disabled,
   ...rest
 }: AnimatedPressableProps) {
-  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
 
   const handlePressIn = useCallback(
     (e: any) => {
-      Animated.spring(scaleAnim, {
-        toValue: scaleValue,
-        useNativeDriver: true,
-        tension: 300,
-        friction: 10,
-      }).start();
-      if (haptic) mediumHaptic();
+      if (!disabled) {
+        scale.value = withSpring(scaleValue, PRESS_SPRING);
+        if (haptic) mediumHaptic();
+      }
       onPressIn?.(e);
     },
-    [scaleValue, haptic, onPressIn]
+    [disabled, scaleValue, haptic, onPressIn, scale]
   );
 
   const handlePressOut = useCallback(
     (e: any) => {
-      Animated.spring(scaleAnim, {
-        toValue: 1,
-        useNativeDriver: true,
-        tension: 300,
-        friction: 10,
-      }).start();
+      if (!disabled) {
+        scale.value = withSpring(1, PRESS_SPRING);
+      }
       onPressOut?.(e);
     },
-    [onPressOut]
+    [disabled, onPressOut, scale]
   );
 
   return (
-    <Animated.View style={[{ transform: [{ scale: scaleAnim }] }, containerStyle]}>
+    <Animated.View style={[animatedStyle, containerStyle]}>
       <TouchableOpacity
         activeOpacity={activeOpacity}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         style={style}
+        disabled={disabled}
         {...rest}
       >
         {children}

@@ -156,26 +156,39 @@ export function FacilityRunCard({ item, facility, onJoinOrLeave }: FacilityRunCa
     if (!user || !item) return;
     if (!isJoined) return;
 
-    setJoining(true);
-    mediumHaptic();
-    try {
-      const { error } = await supabase
-        .from('run_participants')
-        .delete()
-        .eq('run_id', item.id)
-        .eq('user_id', user.id);
-      if (error) throw error;
+    Alert.alert(
+      'Leave this game?',
+      'Your spot will open for someone else.',
+      [
+        { text: 'Stay', style: 'cancel' },
+        {
+          text: 'Leave Game',
+          style: 'destructive',
+          onPress: async () => {
+            setJoining(true);
+            mediumHaptic();
+            try {
+              const { error } = await supabase
+                .from('run_participants')
+                .delete()
+                .eq('run_id', item.id)
+                .eq('user_id', user.id);
+              if (error) throw error;
 
-      setIsJoined(false);
-      successHaptic();
-      onJoinOrLeave();
-      await cancelAllRunNotifications(item.id);
-    } catch (e: any) {
-      console.error('Error leaving run:', e);
-      Alert.alert('Error', e.message || 'Failed to leave game');
-    } finally {
-      setJoining(false);
-    }
+              setIsJoined(false);
+              successHaptic();
+              onJoinOrLeave();
+              await cancelAllRunNotifications(item.id);
+            } catch (e: any) {
+              console.error('Error leaving run:', e);
+              Alert.alert('Error', e.message || 'Failed to leave game');
+            } finally {
+              setJoining(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const handleJoinWaitlist = async () => {
@@ -305,11 +318,11 @@ export function FacilityRunCard({ item, facility, onJoinOrLeave }: FacilityRunCa
               disabled={joining || status === 'cancelled'}
             >
               {joining ? (
-                <ActivityIndicator color="#fff" size="small" />
+                <ActivityIndicator color="#FF8A80" size="small" />
               ) : (
                 <>
-                  <Ionicons name="checkmark-circle" size={18} color="#fff" />
-                  <Text style={styles.joinButtonText}>Joined</Text>
+                  <Ionicons name="exit-outline" size={18} color="#FF8A80" />
+                  <Text style={[styles.joinButtonText, styles.leaveButtonText]}>Leave Game</Text>
                 </>
               )}
             </TouchableOpacity>
@@ -377,7 +390,12 @@ const styles = StyleSheet.create({
   runCard: { marginRight: 16, marginBottom: 12, padding: 14, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderLeftWidth: 3, borderLeftColor: '#34C759' },
   joinButtonContainer: { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)' },
   joinButton: { backgroundColor: '#34C759', borderRadius: 10, paddingVertical: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  leaveButton: { backgroundColor: 'rgba(255,255,255,0.12)' },
+  leaveButton: {
+    backgroundColor: 'rgba(255,59,48,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,59,48,0.28)',
+  },
+  leaveButtonText: { color: '#FF8A80' },
   waitlistButton: { backgroundColor: '#FF9500' },
   cancelledButton: { backgroundColor: 'rgba(255,59,48,0.3)' },
   joinButtonText: { color: '#fff', fontSize: 15, fontWeight: '700' },
