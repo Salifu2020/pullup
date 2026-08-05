@@ -19,8 +19,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { supabase } from '../../src/services/supabase';
 import { lightHaptic, successHaptic, errorHaptic } from '../../src/utils/haptics';
-import BackgroundParticles from '../../src/components/BackgroundParticles';
-import { isRateLimited, getResetTime } from '../../src/services/rateLimit';
+import { ChatPitchBackground, CHAT_PITCH_BASE } from '../../src/components/ChatPitchBackground';
+import { Colors } from '../../src/styles/typography';
 import { authAudit } from '../../src/services/securityAudit';
 
 export default function ForgotPasswordScreen() {
@@ -105,12 +105,7 @@ export default function ForgotPasswordScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={['#0a1a10', '#132b1a', '#183322', '#132b1a', '#0a1a10']}
-        locations={[0, 0.25, 0.5, 0.75, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-      <BackgroundParticles />
+      <ChatPitchBackground />
 
       <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
       <KeyboardAvoidingView
@@ -161,50 +156,30 @@ export default function ForgotPasswordScreen() {
             }
           </Animated.Text>
 
+          <Animated.View style={[styles.formPanel, animStyle(formAnim, 16)]}>
           {sent ? (
-            <>
-              {/* Success state */}
-              <Animated.View style={animStyle(buttonAnim, 20)}>
-                {/* Back to Login Button */}
-                <TouchableOpacity
-                  onPress={() => router.replace('/(auth)/login')}
-                  activeOpacity={0.9}
-                  accessibilityRole="button"
-                  accessibilityLabel="Back to Login"
+            <Animated.View style={[{ transform: [{ scale: buttonScale }] }, animStyle(buttonAnim, 20)]}>
+              <TouchableOpacity
+                onPress={() => router.replace('/(auth)/login')}
+                onPressIn={handlePressIn}
+                onPressOut={handlePressOut}
+                activeOpacity={0.9}
+                accessibilityRole="button"
+                accessibilityLabel="Back to Login"
+              >
+                <LinearGradient
+                  colors={['#1B7A42', '#34C759']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.button}
                 >
-                  <LinearGradient
-                    colors={['#1B7A42', '#34C759']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.button}
-                  >
-                    <Text style={styles.buttonText}>Back to Login</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-              </Animated.View>
-
-              {/* Resend */}
-              <Animated.View style={[styles.resendSection, animStyle(footerAnim, 10)]}>
-                <TouchableOpacity
-                  onPress={() => {
-                    setSent(false);
-                    checkAnim.setValue(0);
-                  }}
-                  style={styles.linkButton}
-                  accessibilityRole="button"
-                  accessibilityLabel="Didn't receive the email? Try again"
-                >
-                  <Text style={styles.linkText}>
-                    Didn't receive it?{' '}
-                    <Text style={styles.linkTextBold}>Try again</Text>
-                  </Text>
-                </TouchableOpacity>
-              </Animated.View>
-            </>
+                  <Text style={styles.buttonText}>Back to Login</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </Animated.View>
           ) : (
             <>
-              {/* Email Input */}
-              <Animated.View style={[styles.formContainer, animStyle(formAnim, 20)]}>
+              <View style={styles.formContainer}>
                 <View style={[styles.inputWrapper, focusedField === 'email' && styles.inputWrapperFocused]}>
                   <Ionicons name="mail-outline" size={20} color={focusedField === 'email' ? '#FF9500' : 'rgba(255,255,255,0.45)'} style={styles.inputIcon} />
                   <TextInput
@@ -225,9 +200,8 @@ export default function ForgotPasswordScreen() {
                     onBlur={() => setFocusedField(null)}
                   />
                 </View>
-              </Animated.View>
+              </View>
 
-              {/* Reset Button */}
               <Animated.View style={[{ transform: [{ scale: buttonScale }] }, animStyle(buttonAnim, 20)]}>
                 <TouchableOpacity
                   onPress={handleResetPassword}
@@ -253,22 +227,41 @@ export default function ForgotPasswordScreen() {
                   </LinearGradient>
                 </TouchableOpacity>
               </Animated.View>
-
-              {/* Back to Login link */}
-              <Animated.View style={[styles.footerSection, animStyle(footerAnim, 10)]}>
-                <TouchableOpacity
-                  onPress={() => router.back()}
-                  style={styles.linkButton}
-                  accessibilityRole="link"
-                  accessibilityLabel="Back to login"
-                >
-                  <Text style={styles.linkText}>
-                    Remember your password?{' '}
-                    <Text style={styles.linkTextBold}>Login</Text>
-                  </Text>
-                </TouchableOpacity>
-              </Animated.View>
             </>
+          )}
+          </Animated.View>
+
+          {sent ? (
+            <Animated.View style={[styles.resendSection, animStyle(footerAnim, 10)]}>
+              <TouchableOpacity
+                onPress={() => {
+                  setSent(false);
+                  checkAnim.setValue(0);
+                }}
+                style={styles.linkButton}
+                accessibilityRole="button"
+                accessibilityLabel="Didn't receive the email? Try again"
+              >
+                <Text style={styles.linkText}>
+                  Didn't receive it?{' '}
+                  <Text style={styles.linkTextBold}>Try again</Text>
+                </Text>
+              </TouchableOpacity>
+            </Animated.View>
+          ) : (
+            <Animated.View style={[styles.footerSection, animStyle(footerAnim, 10)]}>
+              <TouchableOpacity
+                onPress={() => router.back()}
+                style={styles.linkButton}
+                accessibilityRole="link"
+                accessibilityLabel="Back to login"
+              >
+                <Text style={styles.linkText}>
+                  Remember your password?{' '}
+                  <Text style={styles.linkTextBold}>Login</Text>
+                </Text>
+              </TouchableOpacity>
+            </Animated.View>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -280,7 +273,7 @@ export default function ForgotPasswordScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a1a10',
+    backgroundColor: CHAT_PITCH_BASE,
   },
   flex: {
     flex: 1,
@@ -340,19 +333,29 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: 'center',
     color: 'rgba(255,255,255,0.5)',
-    marginBottom: 32,
+    marginBottom: 24,
     lineHeight: 22,
     paddingHorizontal: 8,
   },
 
   // Form
+  formPanel: {
+    backgroundColor: Colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
+    borderRadius: 20,
+    paddingHorizontal: 18,
+    paddingTop: 20,
+    paddingBottom: 18,
+    marginBottom: 20,
+  },
   formContainer: {
     marginBottom: 8,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.10)',
     borderRadius: 14,
@@ -361,7 +364,7 @@ const styles = StyleSheet.create({
   },
   inputWrapperFocused: {
     borderColor: '#FF9500',
-    backgroundColor: 'rgba(255, 149, 0, 0.06)',
+    backgroundColor: 'rgba(255, 149, 0, 0.08)',
   },
   inputIcon: {
     marginRight: 10,
@@ -394,11 +397,9 @@ const styles = StyleSheet.create({
   // Footer
   footerSection: {
     alignItems: 'center',
-    marginTop: 28,
   },
   resendSection: {
     alignItems: 'center',
-    marginTop: 24,
   },
   linkButton: {
     paddingVertical: 8,

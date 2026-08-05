@@ -10,11 +10,10 @@ import { Image } from 'expo-image';
 import Reanimated from 'react-native-reanimated';
 const AnimatedImage = Reanimated.createAnimatedComponent(Image);
 import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { Facility } from '../types';
 import { formatDistance } from '../utils/formatDistance';
-import { Colors, FontSize, FontWeight } from '../styles/typography';
+import { Colors, FontSize, FontWeight, T } from '../styles/typography';
 import { openDirections } from '../utils/directions';
 import { mediumHaptic } from '../utils/haptics';
 import { FillBar } from './FillBar';
@@ -80,19 +79,18 @@ export function FacilityCard({
 }: FacilityCardProps) {
   const isDark = appearance === 'dark';
   const scaleAnim = useRef(new Animated.Value(1)).current;
-  // Safe: FacilityWithExtras extends Facility; callers pass facilities with optional extras
   const f: FacilityWithExtras = facility as FacilityWithExtras;
 
   const handlePressIn = () => {
     if (variant === 'full') {
-      Animated.spring(scaleAnim, { toValue: 0.95, useNativeDriver: true, tension: 400, friction: 12 }).start();
+      Animated.spring(scaleAnim, { toValue: 0.98, useNativeDriver: true, tension: 400, friction: 14 }).start();
     }
     mediumHaptic();
   };
 
   const handlePressOut = () => {
     if (variant === 'full') {
-      Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: true, tension: 400, friction: 12 }).start();
+      Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: true, tension: 400, friction: 14 }).start();
     }
   };
 
@@ -117,7 +115,7 @@ export function FacilityCard({
           <Image source={{ uri: imageUrl }} style={styles.compactImage} contentFit="cover" />
         ) : (
           <View style={styles.compactImagePlaceholder}>
-            <Ionicons name="image-outline" size={28} color="rgba(255,255,255,0.3)" />
+            <Ionicons name="image-outline" size={24} color="rgba(255,255,255,0.28)" />
           </View>
         )}
         <View style={styles.compactInfo}>
@@ -143,7 +141,7 @@ export function FacilityCard({
           <Image source={{ uri: imageUrl }} style={styles.listImage} contentFit="cover" transition={200} />
         ) : (
           <View style={styles.listImagePlaceholder}>
-            <Ionicons name="image-outline" size={28} color="rgba(255,255,255,0.3)" />
+            <Ionicons name="image-outline" size={24} color="rgba(255,255,255,0.28)" />
           </View>
         )}
         <View style={styles.listInfo}>
@@ -151,62 +149,70 @@ export function FacilityCard({
             <Text style={styles.listName} numberOfLines={1}>{f.name}</Text>
             {showUnfavorite && onUnfavorite ? (
               <TouchableOpacity onPress={onUnfavorite} style={styles.unfavoriteBtn} hitSlop={8}>
-                <Ionicons name="heart" size={20} color="#FF3B30" />
+                <Ionicons name="heart" size={18} color="#FF3B30" />
               </TouchableOpacity>
             ) : null}
           </View>
           <Text style={styles.listSport}>{f.sport_type}</Text>
-          {f.address ? <Text style={styles.listAddress} numberOfLines={1}>{f.address}</Text> : null}
           <View style={styles.listMeta}>
             {f.distance !== undefined && (
-              <View style={styles.metaItem}>
-                <Ionicons name="location-outline" size={12} color="#5ac8fa" />
-                <Text style={styles.metaText}>{formatDistance(f.distance)}</Text>
+              <View style={styles.metaChip}>
+                <Ionicons name="navigate-outline" size={11} color={Colors.accentLink} />
+                <Text style={styles.metaChipTextTeal}>{formatDistance(f.distance)}</Text>
               </View>
             )}
             {f.upcoming_runs_count !== undefined && f.upcoming_runs_count > 0 && (
-              <View style={styles.metaItem}>
-                <Ionicons name="flash-outline" size={12} color="#34C759" />
-                <Text style={styles.metaTextGreen}>
+              <View style={styles.metaChip}>
+                <Ionicons name="flash-outline" size={11} color={Colors.accent} />
+                <Text style={styles.metaChipTextGreen}>
                   {f.upcoming_runs_count} run{f.upcoming_runs_count !== 1 ? 's' : ''}
                 </Text>
               </View>
             )}
             {f.average_rating != null && f.average_rating > 0 && (
-              <View style={styles.metaItem}>
-                <Ionicons name="star" size={12} color="#FFD700" />
-                <Text style={styles.metaText}>{f.average_rating.toFixed(1)}</Text>
+              <View style={styles.metaChip}>
+                <Ionicons name="star" size={11} color="#FFD700" />
+                <Text style={styles.metaChipText}>{f.average_rating.toFixed(1)}</Text>
               </View>
             )}
             {hasOperatingHours && f.is_open !== undefined && (
-              <View style={[styles.openBadge, f.is_open ? styles.openBadgeOpen : styles.openBadgeClosed]}>
-                <Text style={[styles.openBadgeText, f.is_open ? styles.openBadgeTextOpen : styles.openBadgeTextClosed]}>
+              <View style={[styles.statusPill, f.is_open ? styles.statusPillOpen : styles.statusPillClosed]}>
+                <Text style={[styles.statusPillText, f.is_open ? styles.statusPillTextOpen : styles.statusPillTextClosed]}>
                   {f.is_open ? 'Open' : 'Closed'}
                 </Text>
               </View>
             )}
           </View>
         </View>
-        <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.5)" />
+        <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.35)" />
       </TouchableOpacity>
     );
   }
 
-  // ── Full (home) ───────────────────────────────────────────────
+  // ── Full (Discover) ───────────────────────────────────────────
   const upcomingRunsCount = f.upcoming_runs_count ?? 0;
   const hasUpcomingRuns = upcomingRunsCount > 0;
+
+  const metaParts: string[] = [];
+  if (f.distance !== undefined && !isNaN(f.distance)) metaParts.push(formatDistance(f.distance));
+  if (f.next_run_time) metaParts.push(formatNextRun(f.next_run_time));
+  else if (hasUpcomingRuns) metaParts.push(`${upcomingRunsCount} upcoming`);
+  if (f.average_rating != null && f.average_rating > 0) metaParts.push(`${f.average_rating.toFixed(1)}★`);
 
   return (
     <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
       <TouchableOpacity
-        style={[styles.fullCard, isDark && styles.fullCardDark, hasUpcomingRuns && styles.fullCardAccent]}
-        activeOpacity={0.9}
+        style={[
+          styles.fullCard,
+          isDark && styles.fullCardDark,
+          hasUpcomingRuns && styles.fullCardActive,
+        ]}
+        activeOpacity={0.92}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         onPress={onPress}
         onLongPress={onLongPress || handleDirections}
       >
-        <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill} />
         <View style={styles.fullImageContainer}>
           {imageUrl ? (
             <AnimatedImage
@@ -222,72 +228,73 @@ export function FacilityCard({
             />
           ) : (
             <View style={styles.fullImagePlaceholder}>
-              <Ionicons name="image-outline" size={32} color="rgba(255,255,255,0.3)" />
+              <Ionicons name="football-outline" size={36} color="rgba(52,199,89,0.35)" />
             </View>
           )}
-          <LinearGradient colors={['transparent', 'rgba(0,0,0,0.6)', 'rgba(0,0,0,0.9)']} style={styles.fullGradient} />
+          <LinearGradient
+            colors={['transparent', 'rgba(8,20,12,0.55)', 'rgba(8,20,12,0.92)']}
+            locations={[0.35, 0.7, 1]}
+            style={styles.fullGradient}
+          />
+
           {f.sport_type?.trim() ? (
-            <View style={styles.sportBadge}><Text style={styles.sportBadgeText}>{f.sport_type}</Text></View>
-          ) : null}
-          {f.average_rating != null && f.average_rating > 0 && (
-            <View style={styles.ratingBadge}>
-              <Ionicons name="star" size={10} color="#FFD700" />
-              <Text style={styles.ratingText}>{f.average_rating.toFixed(1)}</Text>
+            <View style={styles.sportBadge}>
+              <Text style={styles.sportBadgeText}>{f.sport_type}</Text>
             </View>
-          )}
-          {timingBadge && (
+          ) : null}
+
+          {timingBadge ? (
             <View style={[styles.timingBadge, timingBadge.variant === 'live' ? styles.timingBadgeLive : styles.timingBadgeSoon]}>
               <View style={styles.timingDot} />
               <Text style={styles.timingBadgeText}>{timingBadge.label}</Text>
             </View>
-          )}
-          {hasOperatingHours && f.is_open !== undefined && (
-            f.is_open ? (
-              <View style={styles.fullOpenBadge}><Ionicons name="checkmark-circle" size={10} color="#fff" /><Text style={styles.fullOpenBadgeText}>Open</Text></View>
-            ) : (
-              <View style={styles.fullClosedBadge}><Ionicons name="close-circle" size={10} color="#fff" /><Text style={styles.fullClosedBadgeText}>Closed</Text></View>
-            )
-          )}
-        </View>
-        <View style={styles.fullContent}>
-          <Text style={styles.fullName} numberOfLines={1}>{f.name || 'Unnamed Facility'}</Text>
-          <View style={styles.fullMetaRow}>
-            {f.distance !== undefined && !isNaN(f.distance) ? (
-              <View style={styles.distanceBadge}>
-                <Ionicons name="location" size={10} color="#34C759" />
-                <Text style={styles.distanceText}>{formatDistance(f.distance)}</Text>
-              </View>
-            ) : <View />}
-            <TouchableOpacity style={styles.directionsButton} activeOpacity={0.85} onPress={handleDirections}>
-              <Ionicons name="navigate-outline" size={14} color="rgba(255,255,255,0.85)" />
-              <Text style={styles.directionsButtonText}>Directions</Text>
-            </TouchableOpacity>
-            <View style={styles.viewRunsHint}>
-              <Text style={styles.viewRunsText}>View runs</Text>
-              <View
-                style={[
-                  styles.runCountBadge,
-                  hasUpcomingRuns ? styles.runCountBadgeActive : styles.runCountBadgeEmpty,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.runCountText,
-                    hasUpcomingRuns ? styles.runCountTextActive : styles.runCountTextEmpty,
-                  ]}
-                >
-                  {upcomingRunsCount}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.7)" />
-            </View>
-          </View>
-          {f.next_run_time ? (
-            <View style={styles.nextRunRow}>
-              <Ionicons name="time-outline" size={12} color="rgba(255,255,255,0.7)" />
-              <Text style={styles.nextRunText}>{`Next run: ${formatNextRun(f.next_run_time)}`}</Text>
+          ) : hasOperatingHours && f.is_open !== undefined ? (
+            <View style={[styles.imageStatusBadge, f.is_open ? styles.imageStatusOpen : styles.imageStatusClosed]}>
+              <Text style={styles.imageStatusText}>{f.is_open ? 'Open' : 'Closed'}</Text>
             </View>
           ) : null}
+        </View>
+
+        <View style={styles.fullContent}>
+          <View style={styles.fullTitleRow}>
+            <Text style={styles.fullName} numberOfLines={1}>{f.name || 'Unnamed Facility'}</Text>
+            <TouchableOpacity
+              style={styles.directionsIconBtn}
+              activeOpacity={0.8}
+              onPress={handleDirections}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Get directions"
+            >
+              <Ionicons name="navigate" size={16} color={Colors.accentLink} />
+            </TouchableOpacity>
+          </View>
+
+          {metaParts.length > 0 && (
+            <Text style={styles.fullMetaLine} numberOfLines={1}>
+              {metaParts.join('  ·  ')}
+            </Text>
+          )}
+
+          <View style={styles.fullFooter}>
+            <View style={[styles.runsPill, hasUpcomingRuns ? styles.runsPillActive : styles.runsPillEmpty]}>
+              <Ionicons
+                name={hasUpcomingRuns ? 'flash' : 'calendar-outline'}
+                size={13}
+                color={hasUpcomingRuns ? Colors.accent : 'rgba(255,255,255,0.45)'}
+              />
+              <Text style={[styles.runsPillText, hasUpcomingRuns ? styles.runsPillTextActive : styles.runsPillTextEmpty]}>
+                {hasUpcomingRuns
+                  ? `${upcomingRunsCount} run${upcomingRunsCount !== 1 ? 's' : ''}`
+                  : 'No upcoming runs'}
+              </Text>
+            </View>
+            <View style={styles.viewCta}>
+              <Text style={styles.viewCtaText}>View</Text>
+              <Ionicons name="chevron-forward" size={14} color={Colors.accent} />
+            </View>
+          </View>
+
           {capacityBar && (
             <FillBar
               current={capacityBar.current}
@@ -306,140 +313,167 @@ const styles = StyleSheet.create({
   // Compact
   compactCard: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
+    backgroundColor: Colors.surfaceCard,
+    borderRadius: 14,
+    padding: 10,
+    marginBottom: 10,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
+    borderColor: Colors.surfaceCardBorder,
   },
   compactCardDark: {
     backgroundColor: Colors.bgCardDark,
     borderColor: 'rgba(255,255,255,0.06)',
   },
-  compactImage: { width: 60, height: 60, borderRadius: 8, marginRight: 12 },
+  compactImage: { width: 56, height: 56, borderRadius: 10, marginRight: 12 },
   compactImagePlaceholder: {
-    width: 60, height: 60, borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    width: 56, height: 56, borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.05)',
     justifyContent: 'center', alignItems: 'center', marginRight: 12,
   },
   compactInfo: { flex: 1 },
-  compactName: { fontSize: FontSize.bodyLarge, fontWeight: FontWeight.bold, color: Colors.textPrimary, marginBottom: 4 },
-  compactSport: { fontSize: FontSize.body, color: Colors.accent, marginBottom: 2, textTransform: 'capitalize' },
-  compactAddress: { fontSize: FontSize.caption, color: Colors.textTertiary },
+  compactName: { ...T.bodyStrong, marginBottom: 2 },
+  compactSport: { fontSize: FontSize.caption, color: Colors.accent, marginBottom: 2, textTransform: 'capitalize', fontWeight: FontWeight.semiBold },
+  compactAddress: { fontSize: FontSize.micro, color: Colors.textTertiary },
   compactActions: { flexDirection: 'row', gap: 8, alignItems: 'center' },
 
   // List
   listCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 14,
-    marginBottom: 12,
-    padding: 12,
+    backgroundColor: Colors.surfaceCard,
+    borderRadius: 16,
+    marginBottom: 10,
+    padding: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
+    borderColor: Colors.surfaceCardBorder,
   },
   listCardDark: {
     backgroundColor: Colors.bgCardDark,
     borderColor: 'rgba(255,255,255,0.06)',
   },
-  listImage: { width: 64, height: 64, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.06)' },
+  listImage: { width: 60, height: 60, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.05)' },
   listImagePlaceholder: {
-    width: 64, height: 64, borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    width: 60, height: 60, borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.05)',
     alignItems: 'center', justifyContent: 'center',
   },
-  listInfo: { flex: 1, marginLeft: 12, marginRight: 8 },
+  listInfo: { flex: 1, marginLeft: 12, marginRight: 6 },
   listHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   listName: { color: Colors.textPrimary, fontSize: FontSize.bodyLarge, fontWeight: FontWeight.bold, flex: 1, marginRight: 8 },
-  unfavoriteBtn: { padding: 4 },
-  listSport: { color: '#34C759', fontSize: 12, fontWeight: '700', marginTop: 4, textTransform: 'capitalize' },
-  listAddress: { color: 'rgba(255,255,255,0.6)', fontSize: 12, marginTop: 4 },
-  listMeta: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 6 },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { color: '#5ac8fa', fontSize: 12, fontWeight: '600' },
-  metaTextGreen: { color: '#34C759', fontSize: 12, fontWeight: '600' },
-  openBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
-  openBadgeOpen: { backgroundColor: 'rgba(52,199,89,0.2)' },
-  openBadgeClosed: { backgroundColor: 'rgba(142,142,147,0.2)' },
-  openBadgeText: { fontSize: FontSize.micro, fontWeight: FontWeight.bold },
-  openBadgeTextOpen: { color: Colors.accent },
-  openBadgeTextClosed: { color: '#8e8e93' },
+  unfavoriteBtn: { padding: 2 },
+  listSport: { color: Colors.accent, fontSize: FontSize.caption, fontWeight: FontWeight.semiBold, marginTop: 3, textTransform: 'capitalize' },
+  listMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 6 },
+  metaChip: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  metaChipText: { color: Colors.textSecondary, fontSize: FontSize.micro, fontWeight: FontWeight.semiBold },
+  metaChipTextTeal: { color: Colors.accentLink, fontSize: FontSize.micro, fontWeight: FontWeight.semiBold },
+  metaChipTextGreen: { color: Colors.accent, fontSize: FontSize.micro, fontWeight: FontWeight.semiBold },
+  statusPill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 },
+  statusPillOpen: { backgroundColor: 'rgba(52,199,89,0.16)' },
+  statusPillClosed: { backgroundColor: 'rgba(142,142,147,0.18)' },
+  statusPillText: { fontSize: FontSize.nano, fontWeight: FontWeight.bold },
+  statusPillTextOpen: { color: Colors.accent },
+  statusPillTextClosed: { color: '#8e8e93' },
 
   // Full
   fullCard: {
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderRadius: 16,
+    backgroundColor: Colors.surfaceCard,
+    borderRadius: 18,
     marginBottom: 12,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-    borderTopWidth: 1,
-    shadowColor: Colors.accent,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15,
-    shadowRadius: 16,
-    elevation: 8,
+    borderColor: Colors.surfaceCardBorder,
   },
   fullCardDark: {
     backgroundColor: Colors.bgCardDarkElevated,
+    borderColor: 'rgba(255,255,255,0.07)',
+  },
+  fullCardActive: {
+    borderColor: 'rgba(52,199,89,0.28)',
+  },
+  fullImageContainer: { position: 'relative', height: 132 },
+  fullImage: { width: '100%', height: '100%', backgroundColor: 'rgba(255,255,255,0.04)' },
+  fullImagePlaceholder: {
+    width: '100%', height: '100%',
+    backgroundColor: 'rgba(27,122,66,0.12)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  fullGradient: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 72 },
+  sportBadge: {
+    position: 'absolute', top: 10, left: 10,
+    backgroundColor: 'rgba(8,20,12,0.72)',
+    paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
+  },
+  sportBadgeText: {
+    color: Colors.textPrimary, fontSize: FontSize.nano, fontWeight: FontWeight.bold,
+    textTransform: 'uppercase', letterSpacing: 0.6,
+  },
+  timingBadge: {
+    position: 'absolute', bottom: 10, left: 10,
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999,
+  },
+  timingBadgeLive: { backgroundColor: 'rgba(255,59,48,0.92)' },
+  timingBadgeSoon: { backgroundColor: 'rgba(255,149,0,0.92)' },
+  timingDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#fff' },
+  timingBadgeText: { color: Colors.textPrimary, fontSize: FontSize.micro, fontWeight: FontWeight.bold },
+  imageStatusBadge: {
+    position: 'absolute', bottom: 10, left: 10,
+    paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999,
+  },
+  imageStatusOpen: { backgroundColor: 'rgba(52,199,89,0.9)' },
+  imageStatusClosed: { backgroundColor: 'rgba(80,80,80,0.85)' },
+  imageStatusText: { color: Colors.textPrimary, fontSize: FontSize.nano, fontWeight: FontWeight.bold },
+
+  fullContent: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 14 },
+  fullTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  fullName: {
+    flex: 1,
+    color: Colors.textPrimary,
+    fontSize: FontSize.cardTitle,
+    fontWeight: FontWeight.extraBold,
+    letterSpacing: 0.2,
+  },
+  directionsIconBtn: {
+    width: 34, height: 34, borderRadius: 17,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(45,212,191,0.12)',
+    borderWidth: 1, borderColor: 'rgba(45,212,191,0.28)',
+  },
+  fullMetaLine: {
+    ...T.caption,
+    color: Colors.textTertiary,
+    marginTop: 6,
+    marginBottom: 12,
+  },
+  fullFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  runsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  runsPillActive: {
+    backgroundColor: 'rgba(52,199,89,0.12)',
+    borderColor: 'rgba(52,199,89,0.28)',
+  },
+  runsPillEmpty: {
+    backgroundColor: 'rgba(255,255,255,0.04)',
     borderColor: 'rgba(255,255,255,0.08)',
   },
-  fullCardAccent: {
-    borderTopWidth: 3,
-    borderTopColor: Colors.accentWarm,
-  },
-  fullImageContainer: { position: 'relative', height: 120 },
-  fullImage: { width: '100%', height: '100%', backgroundColor: 'rgba(255,255,255,0.06)' },
-  fullImagePlaceholder: { width: '100%', height: '100%', backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center' },
-  fullGradient: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 60 },
-  sportBadge: { position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(52,199,89,0.9)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  sportBadgeText: { color: Colors.textPrimary, fontSize: FontSize.nano, fontWeight: FontWeight.bold, textTransform: 'uppercase', letterSpacing: 0.5 },
-  ratingBadge: { position: 'absolute', top: 8, left: 8, flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
-  ratingText: { color: Colors.textPrimary, fontSize: FontSize.micro, fontWeight: FontWeight.bold },
-  timingBadge: { position: 'absolute', bottom: 8, left: 8, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.20)' },
-  timingBadgeLive: { 
-    backgroundColor: 'rgba(255,59,48,0.92)',
-    shadowColor: '#FF3B30',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 10,
-    elevation: 6,
-  },
-  timingBadgeSoon: { backgroundColor: 'rgba(255,149,0,0.92)' },
-  timingDot: { width: 7, height: 7, borderRadius: 999, backgroundColor: '#fff', opacity: 0.95 },
-  timingBadgeText: { color: Colors.textPrimary, fontSize: FontSize.caption, fontWeight: FontWeight.extraBold },
-  fullOpenBadge: { position: 'absolute', bottom: 8, right: 8, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, backgroundColor: 'rgba(52,199,89,0.9)' },
-  fullOpenBadgeText: { color: Colors.textPrimary, fontSize: FontSize.nano, fontWeight: FontWeight.bold },
-  fullClosedBadge: { position: 'absolute', bottom: 8, right: 8, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, backgroundColor: 'rgba(142,142,147,0.9)' },
-  fullClosedBadgeText: { color: Colors.textPrimary, fontSize: FontSize.nano, fontWeight: FontWeight.bold },
-  fullContent: { padding: 12 },
-  fullName: { color: Colors.textPrimary, fontSize: FontSize.sectionHeader, fontWeight: FontWeight.extraBold, marginBottom: 6 },
-  fullMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  distanceBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  distanceText: { color: Colors.accent, fontSize: FontSize.caption, fontWeight: FontWeight.semiBold },
-  directionsButton: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: Colors.borderLight },
-  directionsButtonText: { fontSize: FontSize.caption, color: Colors.textSecondary, fontWeight: FontWeight.bold },
-  viewRunsHint: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: Colors.borderLight },
-  viewRunsText: { fontSize: FontSize.caption, color: Colors.textSecondary, fontWeight: FontWeight.bold },
-  nextRunRow: { marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  capacityBar: { marginTop: 10 },
-  nextRunText: { fontSize: FontSize.caption, color: Colors.textSecondary, fontWeight: FontWeight.semiBold },
-  runCountBadge: { minWidth: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  runCountBadgeActive: { 
-    backgroundColor: 'rgba(52,199,89,0.25)', 
-    borderWidth: 1, 
-    borderColor: 'rgba(52,199,89,0.4)',
-    shadowColor: '#34C759',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.6,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  runCountBadgeEmpty: { backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
-  runCountText: { fontSize: FontSize.micro, fontWeight: FontWeight.extraBold },
-  runCountTextActive: { color: Colors.accent },
-  runCountTextEmpty: { color: Colors.textSecondary },
+  runsPillText: { fontSize: FontSize.caption, fontWeight: FontWeight.semiBold },
+  runsPillTextActive: { color: Colors.accent },
+  runsPillTextEmpty: { color: 'rgba(255,255,255,0.4)' },
+  viewCta: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  viewCtaText: { fontSize: FontSize.caption, color: Colors.accent, fontWeight: FontWeight.bold },
+  capacityBar: { marginTop: 12 },
 });

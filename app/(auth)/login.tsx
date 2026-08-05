@@ -24,7 +24,8 @@ import { supabase } from '../../src/services/supabase';
 import { hasCompletedOnboarding } from '../../src/services/onboarding';
 import { lightHaptic, successHaptic, errorHaptic } from '../../src/utils/haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AmbientBackground } from '../../src/components/AmbientBackground';
+import { ChatPitchBackground, CHAT_PITCH_BASE } from '../../src/components/ChatPitchBackground';
+import { Colors } from '../../src/styles/typography';
 import { signInWithGoogle, signInWithApple, isAppleSignInAvailable } from '../../src/services/oauthLogin';
 import { isRateLimited, getResetTime } from '../../src/services/rateLimit';
 import { authAudit } from '../../src/services/securityAudit';
@@ -422,7 +423,7 @@ export default function LoginScreen() {
 
   return (
     <View style={styles.container}>
-      <AmbientBackground />
+      <ChatPitchBackground />
 
       <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
       <KeyboardAvoidingView
@@ -452,26 +453,27 @@ export default function LoginScreen() {
             {isReturningUser ? 'Welcome back! Ready to play?' : 'Login to join the game'}
           </Animated.Text>
 
+          <Animated.View style={[styles.formPanel, animStyle(formAnim, 16)]}>
           {/* Throttle banner */}
           {throttleSeconds > 0 && (
-            <Animated.View style={[styles.throttleBanner, animStyle(formAnim, 10)]}>
+            <View style={styles.throttleBanner}>
               <Ionicons name="time-outline" size={18} color="#FF9500" />
               <Text style={styles.throttleBannerText}>
                 Too many attempts. Try again in {throttleSeconds}s
               </Text>
-            </Animated.View>
+            </View>
           )}
 
           {/* General error banner */}
           {errors.general && throttleSeconds === 0 && (
-            <Animated.View style={[styles.errorBanner, animStyle(formAnim, 10)]}>
+            <View style={styles.errorBanner}>
               <Ionicons name="alert-circle" size={18} color="#FF453A" />
               <Text style={styles.errorBannerText}>{errors.general}</Text>
-            </Animated.View>
+            </View>
           )}
 
           {/* Form */}
-          <Animated.View style={[styles.formContainer, animStyle(formAnim, 20), { transform: [...(animStyle(formAnim, 20).transform), { translateX: shakeAnim }] }]}>
+          <Animated.View style={[styles.formContainer, { transform: [{ translateX: shakeAnim }] }]}>
             {/* Email Input */}
             <View style={[
               styles.inputWrapper,
@@ -543,7 +545,7 @@ export default function LoginScreen() {
           </Animated.View>
 
           {/* Forgot Password */}
-          <Animated.View style={[styles.forgotRow, animStyle(formAnim, 15)]}>
+          <View style={styles.forgotRow}>
             <TouchableOpacity
               onPress={() => router.push('/(auth)/forgot-password')}
               accessibilityRole="link"
@@ -552,7 +554,7 @@ export default function LoginScreen() {
             >
               <Text style={styles.forgotText}>Forgot Password?</Text>
             </TouchableOpacity>
-          </Animated.View>
+          </View>
 
           {/* Login Button */}
           <Animated.View style={[
@@ -597,7 +599,7 @@ export default function LoginScreen() {
 
           {/* Biometric Login */}
           {biometricAvailable && (
-            <Animated.View style={[styles.biometricSection, animStyle(buttonAnim, 15)]}>
+            <View style={styles.biometricSection}>
               <TouchableOpacity
                 onPress={handleBiometricLogin}
                 disabled={loading}
@@ -609,18 +611,18 @@ export default function LoginScreen() {
                 <Ionicons name={biometricIconName as any} size={22} color="#34C759" />
                 <Text style={styles.biometricText}>Log in with {biometricLabel}</Text>
               </TouchableOpacity>
-            </Animated.View>
+            </View>
           )}
 
           {/* Divider */}
-          <Animated.View style={[styles.dividerRow, animStyle(footerAnim, 10)]}>
+          <View style={styles.dividerRow}>
             <View style={styles.dividerLine} />
             <Text style={styles.dividerText}>or continue with</Text>
             <View style={styles.dividerLine} />
-          </Animated.View>
+          </View>
 
           {/* Social Login Buttons */}
-          <Animated.View style={[styles.socialSection, animStyle(footerAnim, 10)]}>
+          <View style={styles.socialSection}>
             <TouchableOpacity
               onPress={handleGoogleLogin}
               disabled={loading || oauthLoading !== null}
@@ -658,6 +660,7 @@ export default function LoginScreen() {
                 )}
               </TouchableOpacity>
             )}
+          </View>
           </Animated.View>
 
           {/* Footer */}
@@ -701,7 +704,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a1a10',
+    backgroundColor: CHAT_PITCH_BASE,
   },
   flex: {
     flex: 1,
@@ -748,18 +751,28 @@ const styles = StyleSheet.create({
     fontSize: 16,
     textAlign: 'center',
     color: 'rgba(255,255,255,0.5)',
-    marginBottom: 36,
+    marginBottom: 28,
     letterSpacing: 0.3,
   },
 
   // Form
+  formPanel: {
+    backgroundColor: Colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
+    borderRadius: 20,
+    paddingHorizontal: 18,
+    paddingTop: 20,
+    paddingBottom: 18,
+    marginBottom: 20,
+  },
   formContainer: {
     marginBottom: 8,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.10)',
     borderRadius: 14,
@@ -768,7 +781,7 @@ const styles = StyleSheet.create({
   },
   inputWrapperFocused: {
     borderColor: '#34C759',
-    backgroundColor: 'rgba(27, 122, 66, 0.08)',
+    backgroundColor: 'rgba(27, 122, 66, 0.12)',
   },
   inputWrapperError: {
     borderColor: '#FF453A',
@@ -930,7 +943,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 14,
-    marginBottom: 24,
+    marginBottom: 0,
   },
   socialButton: {
     flex: 1,

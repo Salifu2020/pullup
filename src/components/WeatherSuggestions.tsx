@@ -171,7 +171,6 @@ export function WeatherSuggestions() {
         <View style={styles.content}>
           <Text style={styles.message}>{suggestion.message}</Text>
         </View>
-        <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
       </TouchableOpacity>
     </View>
   );
@@ -179,33 +178,35 @@ export function WeatherSuggestions() {
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: 8,
-    paddingHorizontal: 4,
+    marginBottom: 10,
+    paddingHorizontal: 0,
   },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.bgCard,
-    borderRadius: 14,
-    padding: 14,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: 10,
   },
   content: {
     flex: 1,
     marginRight: 8,
   },
   message: {
-    ...T.body,
-    color: Colors.textPrimary,
+    ...T.bodySmall,
+    color: Colors.textSecondary,
     fontWeight: FontWeight.medium,
+    lineHeight: 18,
   },
 });

@@ -22,9 +22,11 @@ interface SmartSuggestionsProps {
   userId: string;
   userLocation?: { latitude: number; longitude: number };
   onSeeAll?: () => void;
+  /** Hide the section title when nested under a parent "For you" block */
+  hideHeader?: boolean;
 }
 
-export function SmartSuggestions({ userId, userLocation, onSeeAll }: SmartSuggestionsProps) {
+export function SmartSuggestions({ userId, userLocation, onSeeAll, hideHeader = false }: SmartSuggestionsProps) {
   const router = useRouter();
   const [suggestions, setSuggestions] = useState<RunSuggestion[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,6 +76,13 @@ export function SmartSuggestions({ userId, userLocation, onSeeAll }: SmartSugges
   };
 
   if (loading) {
+    if (hideHeader) {
+      return (
+        <View style={styles.embeddedLoading}>
+          <ActivityIndicator size="small" color="#34C759" />
+        </View>
+      );
+    }
     return (
       <View style={styles.container}>
         <View style={styles.header}>
@@ -94,24 +103,26 @@ export function SmartSuggestions({ userId, userLocation, onSeeAll }: SmartSugges
   }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Ionicons name="sparkles" size={20} color="#FFD700" />
-          <Text style={styles.title}>For You</Text>
+    <View style={[styles.container, hideHeader && styles.containerEmbedded]}>
+      {!hideHeader && (
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <Ionicons name="sparkles" size={20} color="#FFD700" />
+            <Text style={styles.title}>For You</Text>
+          </View>
+          {onSeeAll && suggestions.length > 3 && (
+            <TouchableOpacity onPress={onSeeAll} style={styles.seeAllButton}>
+              <Text style={styles.seeAllText}>See All</Text>
+              <Ionicons name="chevron-forward" size={16} color="#34C759" />
+            </TouchableOpacity>
+          )}
         </View>
-        {onSeeAll && suggestions.length > 3 && (
-          <TouchableOpacity onPress={onSeeAll} style={styles.seeAllButton}>
-            <Text style={styles.seeAllText}>See All</Text>
-            <Ionicons name="chevron-forward" size={16} color="#34C759" />
-          </TouchableOpacity>
-        )}
-      </View>
+      )}
 
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, hideHeader && styles.scrollContentEmbedded]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} />
         }
@@ -216,6 +227,14 @@ const styles = StyleSheet.create({
   container: {
     marginBottom: 16,
   },
+  containerEmbedded: {
+    marginBottom: 8,
+    marginTop: 4,
+  },
+  embeddedLoading: {
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -251,6 +270,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 12,
     gap: 12,
+  },
+  scrollContentEmbedded: {
+    paddingHorizontal: 0,
   },
   card: {
     width: 200,

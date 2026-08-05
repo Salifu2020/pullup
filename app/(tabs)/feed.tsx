@@ -24,7 +24,6 @@ import Animated, {
   withSequence,
 } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
-import { AmbientBackground } from '../../src/components/AmbientBackground';
 import { useAuth } from '../../src/contexts/AuthContext';
 import {
   getActivityFeed,
@@ -40,9 +39,8 @@ import { AnimatedPressable } from '../../src/components/AnimatedPressable';
 import { AnimatedListItem, FadeInView } from '../../src/components/AnimatedList';
 import { FeedScreenSkeleton } from '../../src/components/SkeletonLoader';
 import { T, Colors, FontSize, FontWeight } from '../../src/styles/typography';
-import { CHAT_PITCH_BASE } from '../../src/components/ChatPitchBackground';
+import { ChatPitchBackground, CHAT_PITCH_BASE } from '../../src/components/ChatPitchBackground';
 import { NotificationBell } from '../../src/components/NotificationBell';
-import BackgroundParticles from '../../src/components/BackgroundParticles';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -286,46 +284,16 @@ export default function FeedScreen() {
     );
   }, [items, filter]);
 
-  const summary = useMemo(() => {
-    return {
-      activityCount: items.length,
-      friendsPlayingCount: friendsPlaying.length,
-      weekRuns: digest?.runsJoined ?? 0,
-    };
-  }, [items.length, friendsPlaying.length, digest?.runsJoined]);
-
   // ── Friends Playing Section ────────────────────────────────
 
   const renderFriendsPlaying = () => {
-    // Fallback to mock data to show UI if DB is empty
-    const displayFriends = friendsPlaying.length > 0 ? friendsPlaying : [
-      {
-        runId: 'mock1',
-        format: '5v5 Full Court',
-        startTime: new Date().toISOString(),
-        facilityName: 'Brooklyn Bridge Park',
-        friends: [{ id: '1', name: 'Alex', avatar_url: '' }, { id: '2', name: 'Jordan', avatar_url: '' }],
-        totalPlayers: 8,
-        maxPlayers: 10,
-        status: 'active'
-      } as FriendsPlayingRun,
-      {
-        runId: 'mock2',
-        format: '3v3 Half Court',
-        startTime: new Date(Date.now() + 3600000).toISOString(),
-        facilityName: 'Rucker Park',
-        friends: [{ id: '3', name: 'Casey', avatar_url: '' }],
-        totalPlayers: 4,
-        maxPlayers: 6,
-        status: 'active'
-      } as FriendsPlayingRun
-    ];
+    if (friendsPlaying.length === 0) return null;
 
     return (
       <FadeInView style={styles.friendsPlayingSection}>
-        <View style={[styles.sectionHeaderRow, styles.sectionHeaderAccent]}>
+        <View style={styles.sectionHeaderRow}>
           <View style={styles.liveDot} />
-          <Text style={styles.sectionHeaderText}>Friends are playing</Text>
+          <Text style={styles.sectionHeaderText}>Friends playing</Text>
         </View>
         <Animated.ScrollView
           horizontal
@@ -334,7 +302,7 @@ export default function FeedScreen() {
           onScroll={friendsScrollHandler}
           scrollEventThrottle={16}
         >
-          {displayFriends.map((run, index) => (
+          {friendsPlaying.map((run, index) => (
             <AnimatedFriendCard
               key={run.runId}
               run={run}
@@ -354,56 +322,48 @@ export default function FeedScreen() {
   // ── Weekly Digest Card ─────────────────────────────────────
 
   const renderWeeklyDigest = () => {
-    // Always render with a fallback so UI is visible
-    const safeDigest = digest && (digest.runsJoined > 0 || digest.checkIns > 0 || digest.newFriends > 0) 
-      ? digest 
-      : { runsJoined: 3, checkIns: 5, newFriends: 2, weekLabel: 'This Week' };
+    if (!digest || (digest.runsJoined <= 0 && digest.checkIns <= 0 && digest.newFriends <= 0)) {
+      return null;
+    }
 
     return (
       <FadeInView delay={150}>
-        <BlurView intensity={20} tint="dark" style={styles.digestCard}>
-          <LinearGradient
-            colors={['rgba(52,199,89,0.12)', 'rgba(52,199,89,0.04)']}
-            style={styles.digestGradient}
-          >
-            <View style={styles.digestHeaderRow}>
-              <Ionicons name="calendar-outline" size={16} color="#34C759" />
-              <Text style={styles.digestTitle}>This Week</Text>
-              <Text style={styles.digestWeekLabel}>{safeDigest.weekLabel}</Text>
+        <View style={styles.digestCard}>
+          <View style={styles.digestHeaderRow}>
+            <Ionicons name="calendar-outline" size={16} color="#34C759" />
+            <Text style={styles.digestTitle}>This week</Text>
+            <Text style={styles.digestWeekLabel}>{digest.weekLabel}</Text>
+          </View>
+          <View style={styles.digestStatsRow}>
+            <View style={styles.digestStatBlock}>
+              <View style={[styles.digestIconWrap, { backgroundColor: 'rgba(52,199,89,0.15)' }]}>
+                <Ionicons name="footsteps" size={18} color="#34C759" />
+              </View>
+              <View style={styles.digestTextWrap}>
+                <AnimatedNumber value={digest.runsJoined} />
+                <Text style={styles.digestStatLabel}>Runs</Text>
+              </View>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.digestStatsScroll}>
-              <View style={styles.digestStatBlock}>
-                <View style={[styles.digestIconWrap, { backgroundColor: 'rgba(52,199,89,0.15)' }]}>
-                  <Ionicons name="footsteps" size={20} color="#34C759" />
-                </View>
-                <View style={styles.digestTextWrap}>
-                  <AnimatedNumber value={safeDigest.runsJoined} />
-                  <Text style={styles.digestStatLabel}>Runs</Text>
-                </View>
+            <View style={styles.digestStatBlock}>
+              <View style={[styles.digestIconWrap, { backgroundColor: 'rgba(255,149,0,0.15)' }]}>
+                <Ionicons name="location" size={18} color="#FF9500" />
               </View>
-              
-              <View style={styles.digestStatBlock}>
-                <View style={[styles.digestIconWrap, { backgroundColor: 'rgba(255,149,0,0.15)' }]}>
-                  <Ionicons name="location" size={20} color="#FF9500" />
-                </View>
-                <View style={styles.digestTextWrap}>
-                  <AnimatedNumber value={safeDigest.checkIns} />
-                  <Text style={styles.digestStatLabel}>Check-ins</Text>
-                </View>
+              <View style={styles.digestTextWrap}>
+                <AnimatedNumber value={digest.checkIns} />
+                <Text style={styles.digestStatLabel}>Check-ins</Text>
               </View>
-              
-              <View style={styles.digestStatBlock}>
-                <View style={[styles.digestIconWrap, { backgroundColor: 'rgba(90,200,250,0.15)' }]}>
-                  <Ionicons name="people" size={20} color="#5ac8fa" />
-                </View>
-                <View style={styles.digestTextWrap}>
-                  <AnimatedNumber value={safeDigest.newFriends} />
-                  <Text style={styles.digestStatLabel}>Friends</Text>
-                </View>
+            </View>
+            <View style={styles.digestStatBlock}>
+              <View style={[styles.digestIconWrap, { backgroundColor: 'rgba(90,200,250,0.15)' }]}>
+                <Ionicons name="people" size={18} color="#5ac8fa" />
               </View>
-            </ScrollView>
-          </LinearGradient>
-        </BlurView>
+              <View style={styles.digestTextWrap}>
+                <AnimatedNumber value={digest.newFriends} />
+                <Text style={styles.digestStatLabel}>Friends</Text>
+              </View>
+            </View>
+          </View>
+        </View>
       </FadeInView>
     );
   };
@@ -421,7 +381,6 @@ export default function FeedScreen() {
           accessibilityRole="button"
           accessibilityLabel={`${item.title}. ${item.subtitle}. ${timeAgo(item.timestamp)}`}
         >
-          <BlurView intensity={15} tint="dark" style={[StyleSheet.absoluteFill, { borderRadius: 16 }]} />
           {/* Facility image thumbnail */}
           {item.facilityImageUrl ? (
             <Image
@@ -484,6 +443,7 @@ export default function FeedScreen() {
   if (loading) {
     return (
       <View style={styles.container}>
+        <ChatPitchBackground />
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Activity</Text>
           <NotificationBell />
@@ -495,7 +455,7 @@ export default function FeedScreen() {
 
   return (
     <View style={styles.container}>
-      <BackgroundParticles />
+      <ChatPitchBackground />
       {/* Header */}
       <View style={styles.header}>
         <View>
@@ -505,37 +465,21 @@ export default function FeedScreen() {
         <NotificationBell />
       </View>
 
-      <View style={styles.summaryRow}>
-        <View style={styles.summaryChip}>
-          <Ionicons name="pulse-outline" size={14} color={Colors.accent} />
-          <Text style={styles.summaryChipLabel}>{summary.activityCount} updates</Text>
-        </View>
-        <View style={styles.summaryChip}>
-          <Ionicons name="people-outline" size={14} color="#5ac8fa" />
-          <Text style={styles.summaryChipLabel}>{summary.friendsPlayingCount} playing</Text>
-        </View>
-        <View style={styles.summaryChip}>
-          <Ionicons name="flash-outline" size={14} color={Colors.accentWarm} />
-          <Text style={styles.summaryChipLabel}>{summary.weekRuns} this week</Text>
-        </View>
-      </View>
-
-      {/* Filter tabs */}
-      <View style={styles.filterRow}>
-        {([
-          { key: 'all' as FilterTab, label: 'All', icon: 'pulse-outline' },
-          { key: 'friends' as FilterTab, label: 'Friends', icon: 'people-outline' },
-          { key: 'my' as FilterTab, label: 'For You', icon: 'star-outline' },
-        ]).map((tab) => {
-          const active = filter === tab.key;
-          return (
-            <TouchableOpacity
-              key={tab.key}
-              style={{ overflow: 'hidden', borderRadius: 20 }}
-              onPress={() => setFilter(tab.key)}
-              activeOpacity={0.8}
-            >
-              <BlurView intensity={20} tint="dark" style={[styles.filterTab, active && styles.filterTabActive]}>
+      <View style={styles.controlsPanel}>
+        <View style={styles.filterRow}>
+          {([
+            { key: 'all' as FilterTab, label: 'All', icon: 'pulse-outline' },
+            { key: 'friends' as FilterTab, label: 'Friends', icon: 'people-outline' },
+            { key: 'my' as FilterTab, label: 'For You', icon: 'star-outline' },
+          ]).map((tab) => {
+            const active = filter === tab.key;
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                style={[styles.filterTab, active && styles.filterTabActive]}
+                onPress={() => setFilter(tab.key)}
+                activeOpacity={0.8}
+              >
                 <Ionicons
                   name={tab.icon as any}
                   size={14}
@@ -544,10 +488,10 @@ export default function FeedScreen() {
                 <Text style={[styles.filterTabText, active && styles.filterTabTextActive]}>
                   {tab.label}
                 </Text>
-              </BlurView>
-            </TouchableOpacity>
-          );
-        })}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </View>
 
       {/* Feed list */}
@@ -614,54 +558,41 @@ const styles = StyleSheet.create({
     color: Colors.textTertiary,
     marginTop: 2,
   },
-  summaryRow: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingBottom: 10,
-  },
-  summaryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+  controlsPanel: {
+    marginHorizontal: 16,
+    marginBottom: 8,
+    backgroundColor: Colors.surfaceCard,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  summaryChipLabel: {
-    ...T.micro,
-    color: Colors.textSecondary,
-    fontWeight: FontWeight.bold,
+    borderColor: Colors.surfaceCardBorder,
+    borderRadius: 16,
+    padding: 8,
   },
   // Filter tabs
   filterRow: {
     flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 12,
+    gap: 6,
   },
   filterTab: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 5,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    borderColor: 'transparent',
+    backgroundColor: 'transparent',
   },
   filterTabActive: {
-    backgroundColor: 'rgba(52,199,89,0.18)',
+    backgroundColor: 'rgba(52,199,89,0.16)',
     borderColor: Colors.accentBorder,
   },
   filterTabText: {
     fontSize: FontSize.bodySmall,
     fontWeight: FontWeight.bold,
-    color: '#667',
+    color: Colors.textIconMuted,
   },
   filterTabTextActive: {
     color: Colors.accent,
@@ -685,12 +616,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginBottom: 10,
-  },
-  sectionHeaderAccent: {
-    paddingLeft: 10,
-    marginLeft: 4,
-    borderLeftWidth: 3,
-    borderLeftColor: Colors.accentWarm,
   },
   liveDot: {
     width: 8,
@@ -821,16 +746,15 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(52,199,89,0.15)',
-  },
-  digestGradient: {
-    padding: 16,
+    borderColor: Colors.surfaceCardBorder,
+    backgroundColor: Colors.surfaceCard,
+    padding: 14,
   },
   digestHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   digestTitle: {
     ...T.cardTitle,
@@ -840,54 +764,43 @@ const styles = StyleSheet.create({
   },
   digestWeekLabel: {
     ...T.caption,
+    color: Colors.textMuted,
   },
-  digestStatsScroll: {
-    gap: 12,
-    marginTop: 4,
+  digestStatsRow: {
+    flexDirection: 'row',
+    gap: 10,
   },
   digestStatBlock: {
+    flex: 1,
     flexDirection: 'row',
-    width: 140,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
     alignItems: 'center',
-    gap: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    gap: 8,
   },
   digestIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   digestTextWrap: {
     flex: 1,
   },
-  digestStatValue: {
-    ...T.statValueAccent,
-    fontSize: 24,
-  },
   digestStatLabel: {
-    ...T.statLabel,
-    fontSize: FontSize.micro,
-    textTransform: 'none' as const,
-    letterSpacing: 0,
-    marginTop: 2,
+    ...T.micro,
+    color: Colors.textMuted,
+    marginTop: 1,
   },
   // Feed Card
   feedCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: 'transparent',
+    backgroundColor: Colors.surfaceCard,
     borderRadius: 16,
     padding: 12,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: Colors.surfaceCardBorder,
     gap: 12,
   },
   feedCardThumbnail: {

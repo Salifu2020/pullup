@@ -20,7 +20,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useRouter } from 'expo-router';
 import { lightHaptic, successHaptic, errorHaptic } from '../../src/utils/haptics';
-import { AmbientBackground } from '../../src/components/AmbientBackground';
+import { ChatPitchBackground, CHAT_PITCH_BASE } from '../../src/components/ChatPitchBackground';
+import { Colors } from '../../src/styles/typography';
 import { signInWithGoogle, signInWithApple, isAppleSignInAvailable } from '../../src/services/oauthLogin';
 import { supabase } from '../../src/services/supabase';
 import { hasCompletedOnboarding } from '../../src/services/onboarding';
@@ -346,7 +347,7 @@ export default function SignUpScreen() {
 
   return (
     <View style={styles.container}>
-      <AmbientBackground />
+      <ChatPitchBackground />
 
       <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
       <KeyboardAvoidingView
@@ -387,16 +388,17 @@ export default function SignUpScreen() {
             Join PullUp today
           </Animated.Text>
 
+          <Animated.View style={[styles.formPanel, animStyle(formAnim, 16)]}>
           {/* General error banner */}
           {errors.general && (
-            <Animated.View style={[styles.errorBanner, animStyle(formAnim, 10)]}>
+            <View style={styles.errorBanner}>
               <Ionicons name="alert-circle" size={18} color="#FF453A" />
               <Text style={styles.errorBannerText}>{errors.general}</Text>
-            </Animated.View>
+            </View>
           )}
 
           {/* Form */}
-          <Animated.View style={[styles.formContainer, animStyle(formAnim, 20), { transform: [...(animStyle(formAnim, 20).transform), { translateX: shakeAnim }] }]}>
+          <Animated.View style={[styles.formContainer, { transform: [{ translateX: shakeAnim }] }]}>
             {/* Name Row */}
             <View style={styles.nameRow}>
               <View style={styles.nameFieldWrap}>
@@ -616,7 +618,7 @@ export default function SignUpScreen() {
           </Animated.View>
 
           {/* Terms & Privacy */}
-          <Animated.View style={[styles.termsSection, animStyle(buttonAnim, 10)]}>
+          <View style={styles.termsSection}>
             <Text style={styles.termsText}>
               By signing up, you agree to our{' '}
               <Text
@@ -635,17 +637,17 @@ export default function SignUpScreen() {
                 Privacy Policy
               </Text>
             </Text>
-          </Animated.View>
+          </View>
 
           {/* Divider */}
-          <Animated.View style={[styles.dividerRow, animStyle(footerAnim, 10)]}>
+          <View style={styles.dividerRow}>
             <View style={styles.dividerLine} />
             <Text style={styles.dividerText}>or sign up with</Text>
             <View style={styles.dividerLine} />
-          </Animated.View>
+          </View>
 
           {/* Social Sign Up Buttons */}
-          <Animated.View style={[styles.socialSection, animStyle(footerAnim, 10)]}>
+          <View style={styles.socialSection}>
             <TouchableOpacity
               onPress={handleGoogleSignUp}
               disabled={loading || oauthLoading !== null}
@@ -683,6 +685,7 @@ export default function SignUpScreen() {
                 )}
               </TouchableOpacity>
             )}
+          </View>
           </Animated.View>
 
           {/* Footer */}
@@ -709,7 +712,7 @@ export default function SignUpScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a1a10',
+    backgroundColor: CHAT_PITCH_BASE,
   },
   flex: {
     flex: 1,
@@ -772,7 +775,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     textAlign: 'center',
     color: 'rgba(255,255,255,0.5)',
-    marginBottom: 32,
+    marginBottom: 24,
     letterSpacing: 0.3,
   },
 
@@ -804,6 +807,16 @@ const styles = StyleSheet.create({
   },
 
   // Form
+  formPanel: {
+    backgroundColor: Colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
+    borderRadius: 20,
+    paddingHorizontal: 18,
+    paddingTop: 20,
+    paddingBottom: 18,
+    marginBottom: 20,
+  },
   formContainer: {
     marginBottom: 8,
   },
@@ -817,7 +830,7 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.10)',
     borderRadius: 14,
@@ -826,7 +839,7 @@ const styles = StyleSheet.create({
   },
   inputWrapperFocused: {
     borderColor: '#34C759',
-    backgroundColor: 'rgba(27, 122, 66, 0.08)',
+    backgroundColor: 'rgba(27, 122, 66, 0.12)',
   },
   inputWrapperError: {
     borderColor: '#FF453A',
@@ -912,7 +925,7 @@ const styles = StyleSheet.create({
   dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 24,
+    marginVertical: 20,
   },
   dividerLine: {
     flex: 1,
@@ -933,7 +946,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 14,
-    marginBottom: 24,
+    marginBottom: 0,
   },
   socialButton: {
     flex: 1,

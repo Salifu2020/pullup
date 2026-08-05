@@ -24,7 +24,7 @@ import Animated, {
   interpolate,
   Extrapolation,
 } from 'react-native-reanimated';
-import { AmbientBackground } from '../../src/components/AmbientBackground';
+import { ChatPitchBackground } from '../../src/components/ChatPitchBackground';
 import { FillBar } from '../../src/components/FillBar';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
@@ -43,7 +43,6 @@ import { ShareSheet } from '../../src/components/ShareSheet';
 import { generateStatsShareContent, ShareContent } from '../../src/services/socialShare';
 import { getAchievementProgress, Achievement } from '../../src/services/achievements';
 import { ProfileHeaderSkeleton } from '../../src/components/SkeletonLoader';
-import BackgroundParticles from '../../src/components/BackgroundParticles';
 import { Colors } from '../../src/styles/typography';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -230,6 +229,7 @@ export default function ProfileTabScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
+        <ChatPitchBackground />
         <ProfileHeaderSkeleton />
       </View>
     );
@@ -239,7 +239,7 @@ export default function ProfileTabScreen() {
 
   return (
     <View style={styles.container}>
-      <BackgroundParticles />
+      <ChatPitchBackground />
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle} accessibilityRole="header">Profile</Text>

@@ -17,11 +17,10 @@ import Animated, {
   useAnimatedScrollHandler,
   interpolate,
   Extrapolation,
-  withTiming,
   runOnJS,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import BackgroundParticles from '../../src/components/BackgroundParticles';
+import { ChatPitchBackground } from '../../src/components/ChatPitchBackground';
 import { BlurView } from 'expo-blur';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
@@ -34,11 +33,10 @@ import { formatDistance } from '../../src/utils/formatDistance';
 import { HomeScreenSkeleton } from '../../src/components/SkeletonLoader';
 import { ErrorView } from '../../src/components/ErrorView';
 import { AnimatedListItem } from '../../src/components/AnimatedList';
-import { mediumHaptic, successHaptic } from '../../src/utils/haptics';
+import { mediumHaptic } from '../../src/utils/haptics';
 import { ScrollToTopButton } from '../../src/components/ScrollToTopButton';
 import { AnimatedPressable } from '../../src/components/AnimatedPressable';
 import { SmartSuggestions } from '../../src/components/SmartSuggestions';
-import { RunsNearYou } from '../../src/components/RunsNearYou';
 import { WeatherSuggestions } from '../../src/components/WeatherSuggestions';
 import { openDirections } from '../../src/utils/directions';
 import { isFacilityOpen } from '../../src/services/facilities';
@@ -70,15 +68,6 @@ function getGreeting(): string {
   if (h < 12) return 'Good morning';
   if (h < 17) return 'Good afternoon';
   return 'Good evening';
-}
-
-function getGreetingEmoji(): string {
-  const h = new Date().getHours();
-  if (h < 6) return '🌙';
-  if (h < 12) return '☀️';
-  if (h < 17) return '⛅';
-  if (h < 20) return '🌇';
-  return '🌙';
 }
 
 // ── Quick Join Card ────────────────────────────────────────────
@@ -188,6 +177,12 @@ function HomeScreenContent() {
   const stickyHeaderBlurStyle = useAnimatedStyle(() => {
     const opacity = interpolate(scrollY.value, [20, 60], [0, 1], Extrapolation.CLAMP);
     return { opacity };
+  });
+
+  const compactTitleStyle = useAnimatedStyle(() => {
+    const opacity = interpolate(scrollY.value, [24, 56], [0, 1], Extrapolation.CLAMP);
+    const translateY = interpolate(scrollY.value, [24, 56], [8, 0], Extrapolation.CLAMP);
+    return { opacity, transform: [{ translateY }] };
   });
 
   useEffect(() => {
@@ -353,13 +348,6 @@ function HomeScreenContent() {
     return list;
   }, [filtered, sortBy]);
 
-  const homeStats = useMemo(() => {
-    const openNow = facilitiesWithDistance.filter((f) => !!f.is_open).length;
-    const nearby = facilitiesWithDistance.filter((f) => (f.distance ?? Infinity) <= 3).length;
-    const withRuns = facilitiesWithDistance.filter((f) => (f.upcoming_runs_count ?? 0) > 0).length;
-    return { openNow, nearby, withRuns };
-  }, [facilitiesWithDistance]);
-
   const toggleSportType = (sportType: string) => {
     mediumHaptic();
     const s = new Set(selectedSportTypes);
@@ -387,14 +375,11 @@ function HomeScreenContent() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-
+        <ChatPitchBackground />
         <View style={styles.header}>
           <View style={styles.headerTopRow}>
             <View style={styles.greetingContainer}>
-              <View style={styles.greetingRow}>
-                <View style={styles.greetingAccentDot} />
-                <Text style={styles.greetingText}>{getGreeting()} {getGreetingEmoji()}</Text>
-              </View>
+              <Text style={styles.greetingText}>{getGreeting()}</Text>
               <Text style={styles.greetingSubtext}>Find your next game</Text>
             </View>
           </View>
@@ -405,39 +390,38 @@ function HomeScreenContent() {
   }
 
   const firstName = userName ? userName.split(' ')[0] : '';
+  const showForYou = !hasActiveFilters && (!!quickJoinRun || !!user || !!location);
 
   return (
     <View style={styles.container}>
-      <BackgroundParticles />
+      <ChatPitchBackground />
 
-      {/* ── Sticky Blur Header (appears on scroll) ──────── */}
+      {/* Compact title appears as greeting collapses */}
       <Animated.View style={[styles.stickyHeaderBlur, stickyHeaderBlurStyle]} pointerEvents="none">
         <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
+      </Animated.View>
+      <Animated.View style={[styles.compactTitleBar, compactTitleStyle]} pointerEvents="none">
+        <Text style={styles.compactTitle}>Discover</Text>
       </Animated.View>
 
       {/* ── Header ───────────────────────────────────── */}
       <View style={styles.header}>
         <View style={styles.headerTopRow}>
-          {/* Greeting — collapses on scroll */}
           <Animated.View style={[styles.greetingContainer, greetingAnimStyle]}>
-            <View style={styles.greetingRow}>
-              <View style={styles.greetingAccentDot} />
-              <Text style={styles.greetingText}>
-                {getGreeting()}{firstName ? `, ${firstName}` : ''} {getGreetingEmoji()}
-              </Text>
-            </View>
+            <Text style={styles.greetingText}>
+              {getGreeting()}{firstName ? `, ${firstName}` : ''}
+            </Text>
             <Text style={styles.greetingSubtext}>Find your next game</Text>
           </Animated.View>
 
-          {/* Action Buttons */}
           <View style={styles.headerRight}>
             <TouchableOpacity
               onPress={() => router.push('/browse-facilities')}
-              style={styles.listBtn}
+              style={styles.headerIconBtn}
               accessibilityRole="button"
               accessibilityLabel="Browse facilities list"
             >
-              <Ionicons name="list" size={18} color="#fff" />
+              <Ionicons name="list" size={18} color="rgba(255,255,255,0.75)" />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => router.push('/map-browse')}
@@ -451,91 +435,72 @@ function HomeScreenContent() {
           </View>
         </View>
 
-        {/* ── Personalization stats ──────────────────────────────── */}
-        {!hasActiveFilters && (
-          <View style={styles.personalizedStatsRow}>
-            <View style={styles.personalizedStatChip}>
-              <Ionicons name="flash-outline" size={14} color={Colors.accentWarm} />
-              <Text style={styles.personalizedStatText}>{homeStats.withRuns} active facilities</Text>
+        <View style={styles.controlsPanel}>
+          <View style={styles.searchAndSortRow}>
+            <View style={styles.searchInputContainer}>
+              <Ionicons name="search" size={16} color="rgba(255,255,255,0.5)" style={styles.searchIcon} />
+              <TextInput
+                placeholder="Search facilities..."
+                placeholderTextColor="rgba(255,255,255,0.4)"
+                value={query}
+                onChangeText={setQuery}
+                style={styles.search}
+              />
+              {query.length > 0 && (
+                <TouchableOpacity onPress={() => setQuery('')} style={styles.clearBtn}>
+                  <Ionicons name="close-circle" size={16} color="rgba(255,255,255,0.5)" />
+                </TouchableOpacity>
+              )}
             </View>
-            <View style={styles.personalizedStatChip}>
-              <Ionicons name="time-outline" size={14} color={Colors.accent} />
-              <Text style={styles.personalizedStatText}>{homeStats.openNow} open now</Text>
-            </View>
-            <View style={styles.personalizedStatChip}>
-              <Ionicons name="locate-outline" size={14} color="#5ac8fa" />
-              <Text style={styles.personalizedStatText}>{homeStats.nearby} nearby</Text>
-            </View>
-          </View>
-        )}
 
-        {/* ── Filters Row ──────────────────────────────── */}
-        {/* ── Search & Sort Row ──────────────────────────────── */}
-        <View style={styles.searchAndSortRow}>
-          <View style={styles.searchInputContainer}>
-            <Ionicons name="search" size={16} color="rgba(255,255,255,0.5)" style={styles.searchIcon} />
-            <TextInput 
-              placeholder="Search..." 
-              placeholderTextColor="rgba(255,255,255,0.4)" 
-              value={query} 
-              onChangeText={setQuery} 
-              style={styles.search} 
-            />
-            {query.length > 0 && (
-              <TouchableOpacity onPress={() => setQuery('')} style={styles.clearBtn}>
-                <Ionicons name="close-circle" size={16} color="rgba(255,255,255,0.5)" />
-              </TouchableOpacity>
+            {location && (
+              <View style={styles.sortContainer}>
+                <TouchableOpacity style={[styles.sortBtn, sortBy === 'distance' && styles.sortBtnActive]} onPress={() => { mediumHaptic(); setSortBy('distance'); }}>
+                  <Ionicons name="locate" size={16} color={sortBy === 'distance' ? '#fff' : 'rgba(255,255,255,0.6)'} />
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.sortBtn, sortBy === 'name' && styles.sortBtnActive]} onPress={() => { mediumHaptic(); setSortBy('name'); }}>
+                  <Ionicons name="text" size={16} color={sortBy === 'name' ? '#fff' : 'rgba(255,255,255,0.6)'} />
+                </TouchableOpacity>
+              </View>
             )}
           </View>
 
-          {location && (
-            <View style={styles.sortContainer}>
-              <TouchableOpacity style={[styles.sortBtn, sortBy === 'distance' && styles.sortBtnActive]} onPress={() => { mediumHaptic(); setSortBy('distance'); }}>
-                <Ionicons name="locate" size={16} color={sortBy === 'distance' ? '#fff' : 'rgba(255,255,255,0.6)'} />
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.sortBtn, sortBy === 'name' && styles.sortBtnActive]} onPress={() => { mediumHaptic(); setSortBy('name'); }}>
-                <Ionicons name="text" size={16} color={sortBy === 'name' ? '#fff' : 'rgba(255,255,255,0.6)'} />
-              </TouchableOpacity>
-            </View>
+          <View style={styles.filterChipsRow}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.sportFiltersContainer}
+              style={styles.sportFiltersScrollView}
+            >
+              <AnimatedPressable
+                haptic
+                style={[styles.openNowChip, openNowFilter && styles.openNowChipSelected]}
+                onPress={() => { setOpenNowFilter(!openNowFilter); }}
+              >
+                <Ionicons name="time" size={14} color={openNowFilter ? '#fff' : '#34C759'} />
+                <Text style={[styles.openNowChipText, openNowFilter && styles.openNowChipTextSelected]}>Open Now</Text>
+              </AnimatedPressable>
+              {availableSportTypes.map((sportType) => {
+                if (!sportType || typeof sportType !== 'string') return null;
+                const isSelected = selectedSportTypes.has(sportType);
+                return (
+                  <AnimatedPressable haptic key={sportType} style={[styles.sportChip, isSelected && styles.sportChipSelected]} onPress={() => toggleSportType(sportType)}>
+                    <Text style={[styles.sportChipText, isSelected && styles.sportChipTextSelected]}>
+                      {`${sportType.charAt(0).toUpperCase()}${sportType.slice(1)}`}
+                    </Text>
+                  </AnimatedPressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          {hasActiveFilters && (
+            <TouchableOpacity onPress={clearFilters} style={styles.clearFiltersButton}>
+              <Ionicons name="close-circle" size={14} color="#34C759" />
+              <Text style={styles.clearFiltersButtonText}>Clear filters</Text>
+            </TouchableOpacity>
           )}
         </View>
-
-        {/* ── Filter Chips Row ──────────────────────────────── */}
-        <View style={styles.filterChipsRow}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.sportFiltersContainer}
-            style={styles.sportFiltersScrollView}
-          >
-            <AnimatedPressable
-              haptic
-              style={[styles.openNowChip, openNowFilter && styles.openNowChipSelected]}
-              onPress={() => { setOpenNowFilter(!openNowFilter); }}
-            >
-              <Ionicons name="time" size={14} color={openNowFilter ? '#fff' : '#34C759'} />
-              <Text style={[styles.openNowChipText, openNowFilter && styles.openNowChipTextSelected]}>Open Now</Text>
-            </AnimatedPressable>
-            {availableSportTypes.map((sportType) => {
-              if (!sportType || typeof sportType !== 'string') return null;
-              const isSelected = selectedSportTypes.has(sportType);
-              return (
-                <AnimatedPressable haptic key={sportType} style={[styles.sportChip, isSelected && styles.sportChipSelected]} onPress={() => toggleSportType(sportType)}>
-                  <Text style={[styles.sportChipText, isSelected && styles.sportChipTextSelected]}>
-                    {`${sportType.charAt(0).toUpperCase()}${sportType.slice(1)}`}
-                  </Text>
-                </AnimatedPressable>
-              );
-            })}
-          </ScrollView>
-        </View>
-
-        {hasActiveFilters && (
-          <TouchableOpacity onPress={clearFilters} style={styles.clearFiltersButton}>
-            <Ionicons name="close-circle" size={14} color="#34C759" />
-            <Text style={styles.clearFiltersButtonText}>Clear filters</Text>
-          </TouchableOpacity>
-        )}
       </View>
 
       {/* ── Content ──────────────────────────────────── */}
@@ -557,48 +522,30 @@ function HomeScreenContent() {
           scrollEventThrottle={16}
           ListHeaderComponent={
             <View>
-              {/* Quick Join */}
-              {quickJoinRun && !hasActiveFilters && (
-                <View style={styles.sectionBlock}>
-                  <View style={styles.bestNextRunBanner}>
-                    <Ionicons name="sparkles-outline" size={14} color={Colors.accent} />
-                    <Text style={styles.bestNextRunBannerText}>Best next run for you</Text>
+              {showForYou && (
+                <View style={styles.forYouBlock}>
+                  <View style={styles.sectionHeaderRow}>
+                    <Text style={styles.sectionTitle}>For you</Text>
                   </View>
-                  <View style={[styles.sectionHeaderRow, styles.sectionHeaderAccent]}>
-                    <View style={styles.sectionAccentBar} />
-                    <Ionicons name="flash" size={18} color={Colors.accentWarm} />
-                    <Text style={styles.sectionTitle}>Quick Join</Text>
-                  </View>
-                  <QuickJoinCard run={quickJoinRun} router={router} />
+
+                  {quickJoinRun && (
+                    <QuickJoinCard run={quickJoinRun} router={router} />
+                  )}
+
+                  {location && <WeatherSuggestions />}
+
+                  {user && (
+                    <SmartSuggestions
+                      hideHeader
+                      userId={user.id}
+                      userLocation={location ? { latitude: location.coords.latitude, longitude: location.coords.longitude } : undefined}
+                    />
+                  )}
                 </View>
               )}
 
-              {/* Smart Suggestions */}
-              {user && !hasActiveFilters && (
-                <SmartSuggestions
-                  userId={user.id}
-                  userLocation={location ? { latitude: location.coords.latitude, longitude: location.coords.longitude } : undefined}
-                />
-              )}
-
-              {/* Weather Suggestions */}
-              {location && !hasActiveFilters && (
-                <WeatherSuggestions />
-              )}
-
-              {/* Runs Near You */}
-              {user && !hasActiveFilters && (
-                <RunsNearYou
-                  userId={user.id}
-                  userLocation={location ? { latitude: location.coords.latitude, longitude: location.coords.longitude } : undefined}
-                />
-              )}
-
-              {/* Facilities Section Header */}
               {sorted.length > 0 && (
-                <View style={[styles.sectionHeaderRow, styles.sectionHeaderAccentGreen]}>
-                  <View style={[styles.sectionAccentBar, styles.sectionAccentBarGreen]} />
-                  <Ionicons name="business" size={18} color={Colors.accent} />
+                <View style={styles.sectionHeaderRow}>
                   <Text style={styles.sectionTitle}>Facilities</Text>
                   <Text style={styles.sectionCount}>{sorted.length}</Text>
                 </View>
@@ -636,109 +583,72 @@ function HomeScreenContent() {
 // ── Styles ──────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: 'transparent', paddingHorizontal: 12, paddingTop: 54 },
-  header: { paddingBottom: 8 },
+  header: { paddingBottom: 4 },
   headerTopRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 },
   greetingContainer: { flex: 1, marginRight: 12 },
-  greetingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  greetingAccentDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Colors.accentWarm,
-    shadowColor: Colors.accentWarm,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 4,
-    elevation: 2,
-  },
   greetingText: { ...T.heroTitle, lineHeight: 28 },
   greetingSubtext: { ...T.body, color: Colors.textTertiary, fontWeight: FontWeight.medium, marginTop: 4 },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0, paddingTop: 2 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0, paddingTop: 2 },
 
-  listBtn: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.12)',
-    alignItems: 'center', justifyContent: 'center', marginRight: 4,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)',
+  headerIconBtn: {
+    width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
   },
   mapBtn: {
     width: 36, height: 36, borderRadius: 18, backgroundColor: '#34C759',
-    alignItems: 'center', justifyContent: 'center', marginRight: 4,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3.84, elevation: 5,
+    alignItems: 'center', justifyContent: 'center',
+    shadowColor: '#34C759', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.35, shadowRadius: 6, elevation: 4,
   },
-  // ── Filters & Search ────
-  searchAndSortRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 14, gap: 10 },
-  searchInputContainer: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)', borderRadius: 16, paddingHorizontal: 12, height: 44 },
+
+  controlsPanel: {
+    backgroundColor: Colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
+    borderRadius: 18,
+    paddingTop: 12,
+    paddingBottom: 10,
+    paddingHorizontal: 10,
+    marginBottom: 4,
+  },
+  searchAndSortRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, paddingBottom: 10, gap: 8 },
+  searchInputContainer: {
+    flex: 1, flexDirection: 'row', alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
+    borderRadius: 14, paddingHorizontal: 12, height: 42,
+  },
   searchIcon: { marginRight: 8 },
   search: { flex: 1, color: '#fff', paddingVertical: 0, fontSize: FontSize.body },
   clearBtn: { marginLeft: 8, padding: 6 },
-  sortContainer: { flexDirection: 'row', gap: 8, flexShrink: 0 },
-  sortBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
-  sortBtnActive: { backgroundColor: '#34C759', borderColor: '#34C759', shadowColor: '#34C759', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
-  
-  filterChipsRow: { paddingHorizontal: 4, paddingBottom: 12, marginTop: -2 },
+  sortContainer: { flexDirection: 'row', gap: 6, flexShrink: 0 },
+  sortBtn: {
+    width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center',
+  },
+  sortBtnActive: { backgroundColor: '#34C759', borderColor: '#34C759' },
+
+  filterChipsRow: { paddingHorizontal: 2 },
   sportFiltersScrollView: { flexGrow: 0 },
-  sportFiltersContainer: { flexDirection: 'row', gap: 8, paddingRight: 8 },
-  sportChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
-  sportChipSelected: { backgroundColor: '#34C759', borderColor: '#34C759', shadowColor: '#34C759', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
+  sportFiltersContainer: { flexDirection: 'row', gap: 8, paddingRight: 4 },
+  sportChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
+  sportChipSelected: { backgroundColor: '#34C759', borderColor: '#34C759' },
   sportChipText: { ...T.bodySmall, color: 'rgba(255,255,255,0.8)' },
   sportChipTextSelected: { color: Colors.textPrimary, fontWeight: FontWeight.bold },
-  openNowChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: 'rgba(52,199,89,0.12)', borderWidth: 1, borderColor: 'rgba(52,199,89,0.4)' },
-  openNowChipSelected: { backgroundColor: '#34C759', borderColor: '#34C759', shadowColor: '#34C759', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
+  openNowChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: 'rgba(52,199,89,0.12)', borderWidth: 1, borderColor: 'rgba(52,199,89,0.35)' },
+  openNowChipSelected: { backgroundColor: '#34C759', borderColor: '#34C759' },
   openNowChipText: { color: '#34C759', fontSize: FontSize.bodySmall, fontWeight: FontWeight.semiBold },
   openNowChipTextSelected: { color: Colors.textPrimary, fontWeight: FontWeight.bold },
-  clearFiltersButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 16 },
+  clearFiltersButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingTop: 8, paddingBottom: 2 },
   clearFiltersButtonText: { color: Colors.accent, fontSize: FontSize.bodySmall, fontWeight: FontWeight.semiBold },
-  personalizedStatsRow: {
-    flexDirection: 'row',
+
+  forYouBlock: {
+    marginTop: 6,
+    marginBottom: 4,
     gap: 8,
-    paddingHorizontal: 4,
-    paddingBottom: 10,
-    flexWrap: 'wrap',
-  },
-  personalizedStatChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  personalizedStatText: {
-    ...T.micro,
-    color: Colors.textSecondary,
-    fontWeight: FontWeight.bold,
   },
 
   // ── Section Headers ────
-  sectionBlock: { marginBottom: 8 },
-  bestNextRunBanner: {
-    marginTop: 2,
-    marginBottom: 6,
-    marginHorizontal: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(52,199,89,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(52,199,89,0.2)',
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  bestNextRunBannerText: {
-    ...T.micro,
-    color: Colors.accent,
-    fontWeight: FontWeight.bold,
-  },
-  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingTop: 12, paddingBottom: 10 },
-  sectionHeaderAccent: { paddingLeft: 10, marginLeft: 4, borderLeftWidth: 3, borderLeftColor: Colors.accentWarm, borderRadius: 1 },
-  sectionHeaderAccentGreen: { paddingLeft: 10, marginLeft: 4, borderLeftWidth: 3, borderLeftColor: Colors.accent, borderRadius: 1 },
-  sectionAccentBar: { width: 3, height: 16, borderRadius: 1.5, backgroundColor: Colors.accentWarm },
-  sectionAccentBarGreen: { backgroundColor: Colors.accent },
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingTop: 10, paddingBottom: 8 },
   sectionTitle: { ...T.sectionHeader, fontWeight: FontWeight.bold, flex: 1 },
   sectionCount: { ...T.body, color: Colors.textMuted, marginRight: 4 },
 
@@ -746,11 +656,11 @@ const styles = StyleSheet.create({
   quickJoinCard: {
     borderRadius: 16,
     overflow: 'hidden',
-    marginBottom: 4,
+    marginBottom: 2,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.10)',
-    borderLeftWidth: 4,
-    borderLeftColor: Colors.accentWarm,
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.accent,
   },
   quickJoinCardSoon: { borderLeftColor: Colors.accentWarm },
   quickJoinCardLive: { borderLeftColor: Colors.error },
@@ -759,7 +669,7 @@ const styles = StyleSheet.create({
   quickJoinDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#34C759' },
   quickJoinDotLive: { backgroundColor: '#FF3B30' },
   quickJoinInfo: { flex: 1 },
-  quickJoinTime: { ...T.cardTitle, },
+  quickJoinTime: { ...T.cardTitle },
   quickJoinFacility: { ...T.bodySmall, color: Colors.textSecondary, fontWeight: FontWeight.medium, marginTop: 2 },
   quickJoinDistance: { ...T.caption, color: 'rgba(255,255,255,0.45)', fontWeight: FontWeight.medium, marginTop: 2 },
   quickJoinRight: { alignItems: 'flex-end', gap: 6 },
@@ -769,7 +679,7 @@ const styles = StyleSheet.create({
   quickJoinBtnText: { ...T.buttonSmall },
 
   // ── Loading / Empty ────
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent' },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent', paddingHorizontal: 12, paddingTop: 54 },
   emptyContainer: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 60 },
   emptyIconCircle: { width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(52,199,89,0.08)', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   emptyText: { ...T.emptyTitle },
@@ -777,19 +687,33 @@ const styles = StyleSheet.create({
   emptyButton: { marginTop: 16, backgroundColor: Colors.accent, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 12 },
   emptyButtonText: { ...T.button },
 
-  // ── Sticky Header Blur ─────
   stickyHeaderBlur: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    height: 100,
+    height: 56,
     zIndex: 10,
     overflow: 'hidden',
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.06)',
   },
-
+  compactTitleBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 54,
+    zIndex: 11,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingBottom: 10,
+  },
+  compactTitle: {
+    ...T.sectionHeader,
+    color: Colors.textPrimary,
+    fontWeight: FontWeight.bold,
+  },
 });
 
 export default function HomeScreen() {

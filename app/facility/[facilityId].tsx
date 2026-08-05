@@ -42,6 +42,7 @@ import { getOpenCloseStatus } from '../../src/services/facilities';
 import { generateFacilityShareContent } from '../../src/services/socialShare';
 import { Share } from 'react-native';
 import { FacilityRunCard } from '../../src/components/FacilityRunCard';
+import { ChatPitchBackground, CHAT_PITCH_BASE } from '../../src/components/ChatPitchBackground';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const GALLERY_HEIGHT = 280;
@@ -814,6 +815,7 @@ export default function FacilityScreen() {
   if (loading) {
     return (
       <View style={styles.loading}>
+        <ChatPitchBackground />
         <ActivityIndicator size="large" color="#34C759" />
       </View>
     );
@@ -821,6 +823,7 @@ export default function FacilityScreen() {
 
   return (
     <View style={styles.container}>
+      <ChatPitchBackground />
       <View style={styles.topBar}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color="#fff" />
@@ -1078,8 +1081,8 @@ export default function FacilityScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0a1a10' },
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0a1a10' },
+  container: { flex: 1, backgroundColor: CHAT_PITCH_BASE },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: CHAT_PITCH_BASE },
 
   // ── Top bar ────────────────────────────────────
   topBar: { paddingTop: 54, paddingBottom: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)' },
@@ -1112,24 +1115,24 @@ const styles = StyleSheet.create({
   },
   heroStatCard: {
     flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: Colors.surfaceCard,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 12,
+    borderColor: Colors.surfaceCardBorder,
+    borderRadius: 14,
     paddingVertical: 10,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
   },
   heroStatValue: {
     color: '#fff',
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
   },
   heroStatLabel: {
-    color: 'rgba(255,255,255,0.55)',
-    fontSize: 11,
+    color: 'rgba(255,255,255,0.5)',
+    fontSize: 10,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
@@ -1156,11 +1159,11 @@ const styles = StyleSheet.create({
   directionsCtaText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   descriptionContainer: { marginBottom: 16 },
   infoCard: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    backgroundColor: Colors.surfaceCard,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 12,
-    padding: 12,
+    borderColor: Colors.surfaceCardBorder,
+    borderRadius: 16,
+    padding: 14,
     marginBottom: 14,
   },
   descriptionText: { color: 'rgba(255,255,255,0.8)', fontSize: 14, lineHeight: 22 },
@@ -1169,14 +1172,28 @@ const styles = StyleSheet.create({
   contactChipText: { color: '#34C759', fontSize: 13, fontWeight: '600', flex: 1 },
 
   // ── Amenities ──────────────────────────────────
-  amenitiesContainer: { marginBottom: 16 },
+  amenitiesContainer: {
+    marginBottom: 16,
+    backgroundColor: Colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
+    borderRadius: 16,
+    padding: 14,
+  },
   sectionTitle: { color: '#fff', fontSize: 15, fontWeight: '700', marginBottom: 10 },
   amenitiesList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   amenityItem: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(52,199,89,0.1)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
   amenityText: { color: '#34C759', fontSize: 12, fontWeight: '600' },
 
   // ── Operating Hours ────────────────────────────
-  operatingHoursContainer: { marginBottom: 8 },
+  operatingHoursContainer: {
+    marginBottom: 8,
+    backgroundColor: Colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
+    borderRadius: 16,
+    padding: 14,
+  },
   hoursRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' },
   hoursRowToday: { backgroundColor: 'rgba(52,199,89,0.06)', marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 8 },
   hoursDay: { color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: '600', width: 42 },
@@ -1192,7 +1209,7 @@ const styles = StyleSheet.create({
   runsHeaderBadgeText: { color: '#34C759', fontSize: 12, fontWeight: '700' },
 
   // ── Sticky Filters ─────────────────────────────
-  stickyFilters: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)', backgroundColor: '#0a1a10' },
+  stickyFilters: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)', backgroundColor: 'rgba(8,57,22,0.92)' },
   dateFiltersContainer: { flexDirection: 'row', gap: 8, paddingVertical: 8 },
   dateChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
   dateChipSelected: { backgroundColor: '#fff', borderColor: '#fff' },
@@ -1218,9 +1235,9 @@ const styles = StyleSheet.create({
   nextRunHintText: { color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '700' },
 
   // ── Section Headers ────────────────────────────
-  sectionHeader: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 10, backgroundColor: '#0a1a10' },
+  sectionHeader: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 10, backgroundColor: 'transparent' },
   sectionHeaderText: { color: 'rgba(255,255,255,0.9)', fontSize: 14, fontWeight: '800', letterSpacing: 0.2 },
-  sectionEmptyRow: { marginLeft: 40, marginRight: 16, marginBottom: 12, padding: 14, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.04)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  sectionEmptyRow: { marginLeft: 40, marginRight: 16, marginBottom: 12, padding: 14, borderRadius: 14, backgroundColor: Colors.surfaceCard, borderWidth: 1, borderColor: Colors.surfaceCardBorder },
   sectionEmptyText: { color: 'rgba(255,255,255,0.5)', fontSize: 13, fontWeight: '600' },
 
   // ── Timeline ───────────────────────────────────
@@ -1238,7 +1255,7 @@ const styles = StyleSheet.create({
   reviewsBadgeText: { color: '#FFD700', fontSize: 12, fontWeight: '700' },
 
   // Star Breakdown
-  breakdownCard: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  breakdownCard: { flexDirection: 'row', backgroundColor: Colors.surfaceCard, borderRadius: 14, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: Colors.surfaceCardBorder },
   breakdownLeft: { alignItems: 'center', justifyContent: 'center', marginRight: 20, width: 70 },
   breakdownBigNum: { color: '#fff', fontSize: 36, fontWeight: '800', lineHeight: 40 },
   breakdownStarsRow: { flexDirection: 'row', gap: 2, marginTop: 4 },
@@ -1251,7 +1268,7 @@ const styles = StyleSheet.create({
   barCount: { color: 'rgba(255,255,255,0.4)', fontSize: 11, fontWeight: '600', width: 18 },
 
   // Review Cards
-  reviewCard: { backgroundColor: 'rgba(255,255,255,0.06)', padding: 14, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  reviewCard: { backgroundColor: Colors.surfaceCard, padding: 14, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: Colors.surfaceCardBorder },
   reviewHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   reviewAuthorRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   reviewAvatarCircle: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(52,199,89,0.15)', alignItems: 'center', justifyContent: 'center' },
@@ -1270,7 +1287,7 @@ const styles = StyleSheet.create({
 
   // ── Review Modal ───────────────────────────────
   modalOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', alignItems: 'center', zIndex: 1000 },
-  modalContent: { backgroundColor: '#0f2518', borderRadius: 20, padding: 20, width: '90%', maxWidth: 400, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
+  modalContent: { backgroundColor: Colors.surfaceCard, borderRadius: 20, padding: 20, width: '90%', maxWidth: 400, borderWidth: 1, borderColor: Colors.surfaceCardBorder },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   modalTitle: { color: '#fff', fontSize: 20, fontWeight: '800' },
   modalLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '700', marginTop: 16, marginBottom: 8 },
