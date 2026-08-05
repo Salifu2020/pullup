@@ -28,6 +28,7 @@ import { Colors } from '../src/styles/typography';
 import { FacilityCardSkeleton } from '../src/components/SkeletonLoader';
 import { MapMarkerPulse } from '../src/components/MapMarkerPulse';
 import { getFacilitiesPaginated, FACILITY_PAGE_SIZE } from '../src/services/facilities';
+import { ChatPitchBackground, CHAT_PITCH_BASE } from '../src/components/ChatPitchBackground';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -270,6 +271,7 @@ function MapBrowseContent() {
 
   return (
     <View style={styles.container}>
+      <ChatPitchBackground />
       <View style={styles.topSection}>
         {/* Header */}
         <View style={styles.header}>
@@ -443,7 +445,7 @@ function MapBrowseContent() {
           style={styles.listView}
           contentContainerStyle={styles.listContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} progressBackgroundColor="#0a1a10" />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} progressBackgroundColor={CHAT_PITCH_BASE} />
           }
           onEndReached={loadMore}
           onEndReachedThreshold={0.3}
@@ -515,13 +517,13 @@ export default function MapBrowseScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.bg,
+    backgroundColor: CHAT_PITCH_BASE,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: Colors.bg,
+    backgroundColor: CHAT_PITCH_BASE,
   },
   skeletonContainer: {
     flex: 1,
@@ -541,11 +543,11 @@ const styles = StyleSheet.create({
   },
   topSection: {
     paddingTop: 54,
-    paddingBottom: 8,
-    paddingHorizontal: 16,
-    backgroundColor: Colors.bg,
+    paddingBottom: 10,
+    paddingHorizontal: 12,
+    backgroundColor: Colors.surfaceCard,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.08)',
+    borderBottomColor: Colors.surfaceCardBorder,
   },
   header: {
     flexDirection: 'row',
@@ -588,8 +590,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 12,
-    marginBottom: 12,
+    borderRadius: 14,
+    marginBottom: 8,
     paddingHorizontal: 12,
     height: 42,
   },

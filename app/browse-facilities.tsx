@@ -24,6 +24,8 @@ import { openDirections } from '../src/utils/directions';
 import { EmptyState } from '../src/components/EmptyState';
 import { AnimatedListItem } from '../src/components/AnimatedList';
 import { FacilityCard, FacilityWithExtras } from '../src/components/FacilityCard';
+import { ChatPitchBackground, CHAT_PITCH_BASE } from '../src/components/ChatPitchBackground';
+import { Colors } from '../src/styles/typography';
 
 type SortOption = 'name' | 'distance' | 'runs';
 
@@ -216,6 +218,7 @@ function BrowseFacilitiesContent() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
+        <ChatPitchBackground />
         <ActivityIndicator size="large" color="#34C759" />
       </View>
     );
@@ -223,6 +226,7 @@ function BrowseFacilitiesContent() {
 
   return (
     <View style={styles.container}>
+      <ChatPitchBackground />
       <ScreenHeader
         title="Browse Facilities"
         actions={[
@@ -234,6 +238,7 @@ function BrowseFacilitiesContent() {
         ]}
       />
 
+      <View style={styles.controlsPanel}>
       {/* Search */}
       <View style={styles.searchContainer}>
         <Ionicons name="search" size={18} color="rgba(255,255,255,0.5)" style={styles.searchIcon} />
@@ -312,6 +317,7 @@ function BrowseFacilitiesContent() {
           </TouchableOpacity>
         )}
       </View>
+      </View>
 
       <FlatList
         data={sorted}
@@ -321,7 +327,7 @@ function BrowseFacilitiesContent() {
           sorted.length === 0 ? styles.emptyContainer : styles.listContent
         }
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} progressBackgroundColor="#0a1a10" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} progressBackgroundColor={CHAT_PITCH_BASE} />
         }
         onEndReached={loadMore}
         onEndReachedThreshold={0.3}
@@ -363,12 +369,23 @@ export default function BrowseFacilitiesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0a1a10' },
+  container: { flex: 1, backgroundColor: CHAT_PITCH_BASE },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#0a1a10',
+    backgroundColor: CHAT_PITCH_BASE,
+  },
+  controlsPanel: {
+    backgroundColor: Colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
+    borderRadius: 18,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    paddingTop: 12,
+    paddingBottom: 10,
+    paddingHorizontal: 10,
   },
   searchContainer: {
     flexDirection: 'row',
@@ -376,16 +393,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 12,
-    marginHorizontal: 16,
-    marginBottom: 12,
+    borderRadius: 14,
+    marginBottom: 10,
     paddingHorizontal: 12,
     height: 44,
   },
   searchIcon: { marginRight: 8 },
   searchInput: { flex: 1, color: '#fff', fontSize: 15, paddingVertical: 0 },
   clearSearch: { padding: 4 },
-  filtersSection: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)' },
+  filtersSection: { paddingHorizontal: 2, paddingBottom: 2 },
   filtersRow: { flexDirection: 'row', gap: 8, paddingBottom: 10 },
   filterChip: {
     flexDirection: 'row',
@@ -401,7 +417,7 @@ const styles = StyleSheet.create({
   filterChipActive: { backgroundColor: '#34C759', borderColor: '#34C759' },
   filterChipText: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '600' },
   filterChipTextActive: { color: '#fff', fontWeight: '700' },
-  sortRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  sortRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   sortLabel: { color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '600' },
   sortChip: {
     paddingHorizontal: 12,

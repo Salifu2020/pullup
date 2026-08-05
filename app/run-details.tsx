@@ -54,6 +54,7 @@ import {
   RunDetailsOverlays,
 } from '../src/components/RunDetails';
 import { Colors } from '../src/styles/typography';
+import { ChatPitchBackground, CHAT_PITCH_BASE } from '../src/components/ChatPitchBackground';
 import {
   formatRunDetailsDate,
   formatRunDetailsTime,
@@ -363,6 +364,7 @@ function RunDetailsScreenContent() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
+        <ChatPitchBackground />
         <ActivityIndicator size="large" color="#34C759" />
       </View>
     );
@@ -371,7 +373,8 @@ function RunDetailsScreenContent() {
   if (!run) {
     return (
       <View style={styles.container}>
-        <Text>Run not found</Text>
+        <ChatPitchBackground />
+        <Text style={{ color: '#fff', textAlign: 'center', marginTop: 80 }}>Run not found</Text>
       </View>
     );
   }
@@ -491,11 +494,13 @@ function RunDetailsScreenContent() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
-    >
+    <View style={styles.container}>
+      <ChatPitchBackground />
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
+      >
       {/* Hero Header */}
       <View style={styles.heroContainer}>
         {run.facility?.image_url ? (
@@ -513,7 +518,7 @@ function RunDetailsScreenContent() {
           </View>
         )}
         <LinearGradient
-          colors={['transparent', 'rgba(10,26,16,0.7)', '#0a1a10']}
+          colors={['transparent', 'rgba(8,57,22,0.55)', CHAT_PITCH_BASE]}
           style={styles.heroGradient}
         />
         <View style={styles.heroOverlay}>
@@ -797,6 +802,7 @@ function RunDetailsScreenContent() {
         onPlaylistAdded={fetchPlaylists}
       />
     </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -813,13 +819,16 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a1a10',
+    backgroundColor: CHAT_PITCH_BASE,
+  },
+  flex: {
+    flex: 1,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#0a1a10',
+    backgroundColor: CHAT_PITCH_BASE,
   },
   // Hero Header
   heroContainer: {
@@ -834,7 +843,7 @@ const styles = StyleSheet.create({
   },
   heroImagePlaceholder: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#0d2618',
+    backgroundColor: 'rgba(27,122,66,0.18)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -971,7 +980,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(52,199,89,0.1)',
-    backgroundColor: '#0d2618',
+    backgroundColor: Colors.surfaceCard,
   },
   avatarPreviewScroll: {
     flexDirection: 'row',
@@ -1014,7 +1023,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: '#34C759',
     borderWidth: 2,
-    borderColor: '#0d2618',
+    borderColor: Colors.surfaceCard,
   },
   avatarPreviewMore: {
     width: 34,
@@ -1049,7 +1058,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     paddingBottom: 8,
-    backgroundColor: '#0a1a10',
+    backgroundColor: 'transparent',
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(52,199,89,0.1)',
   },
@@ -1076,7 +1085,7 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(52,199,89,0.1)',
-    backgroundColor: '#0a1a10',
+    backgroundColor: 'transparent',
   },
   tabButton: {
     flex: 1,
@@ -1459,7 +1468,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderTopWidth: 1,
     borderTopColor: 'rgba(52,199,89,0.1)',
-    backgroundColor: '#0a1a10',
+    backgroundColor: Colors.surfaceCard,
   },
   bottomIconBtn: {
     width: 44,
@@ -1509,7 +1518,7 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     padding: 16,
-    backgroundColor: '#0a1a10',
+    backgroundColor: 'transparent',
   },
   facilityName: {
     fontSize: 24,
@@ -2027,7 +2036,7 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     borderTopWidth: 1,
     borderTopColor: 'rgba(52,199,89,0.1)',
-    backgroundColor: '#0a1a10',
+    backgroundColor: Colors.surfaceCard,
   },
   commentInput: {
     flex: 1,

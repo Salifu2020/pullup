@@ -22,6 +22,7 @@ import { SkillLevel } from '../../src/types';
 import { mediumHaptic, successHaptic } from '../../src/utils/haptics';
 import { Colors } from '../../src/styles/typography';
 import { ONBOARDING_SPORT_OPTIONS } from '../../src/constants/sportTypes';
+import { ChatPitchBackground, CHAT_PITCH_BASE } from '../../src/components/ChatPitchBackground';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -69,7 +70,7 @@ function StepIllustration({ step, isActive }: { step: OnboardingStep; isActive: 
   const configs: Record<OnboardingStep, { icon: string; size: number; colors: [string, string]; orbitIcons?: string[] }> = {
     welcome: { icon: 'basketball', size: 60, colors: ['rgba(52,199,89,0.2)', 'rgba(52,199,89,0.05)'], orbitIcons: ['people', 'location', 'flash'] },
     sports: { icon: 'basketball', size: 52, colors: ['rgba(255,149,0,0.2)', 'rgba(255,149,0,0.05)'], orbitIcons: ['football', 'tennisball', 'baseball'] },
-    skill: { icon: 'trending-up', size: 52, colors: ['rgba(175,82,222,0.2)', 'rgba(175,82,222,0.05)'] },
+    skill: { icon: 'trending-up', size: 52, colors: ['rgba(45,212,191,0.2)', 'rgba(45,212,191,0.05)'] },
     location: { icon: 'navigate', size: 52, colors: ['rgba(52,199,89,0.2)', 'rgba(52,199,89,0.05)'], orbitIcons: ['location', 'map'] },
     notifications: { icon: 'notifications', size: 52, colors: ['rgba(255,59,48,0.2)', 'rgba(255,59,48,0.05)'] },
     ready: { icon: 'checkmark-circle', size: 64, colors: ['rgba(52,199,89,0.25)', 'rgba(52,199,89,0.05)'] },
@@ -436,12 +437,7 @@ export default function OnboardingScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={['rgba(52,199,89,0.08)', 'transparent', 'rgba(52,199,89,0.04)']}
-        style={StyleSheet.absoluteFill}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      />
+      <ChatPitchBackground />
 
       {/* ── Top Bar ──────────────────────────────── */}
       <View style={styles.topBar}>
@@ -563,7 +559,7 @@ export default function OnboardingScreen() {
 
 // ── Styles ─────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0a1a10' },
+  container: { flex: 1, backgroundColor: CHAT_PITCH_BASE },
 
   // Top bar
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: Platform.OS === 'ios' ? 58 : 44, paddingHorizontal: 20, paddingBottom: 8 },
@@ -598,7 +594,11 @@ const styles = StyleSheet.create({
 
   // Sport grid
   sportGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center', width: '100%' },
-  sportCard: { width: '46%', paddingVertical: 14, paddingHorizontal: 10, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.08)', alignItems: 'center', gap: 4, position: 'relative' },
+  sportCard: {
+    width: '46%', paddingVertical: 14, paddingHorizontal: 10, borderRadius: 14,
+    backgroundColor: Colors.surfaceCard, borderWidth: 1.5, borderColor: Colors.surfaceCardBorder,
+    alignItems: 'center', gap: 4, position: 'relative',
+  },
   sportCardSelected: { backgroundColor: 'rgba(52,199,89,0.15)', borderColor: '#34C759' },
   sportEmoji: { fontSize: 28 },
   sportCardText: { color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '600' },
@@ -607,7 +607,10 @@ const styles = StyleSheet.create({
 
   // Skill list
   skillList: { width: '100%', gap: 10 },
-  skillCard: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.08)', gap: 12 },
+  skillCard: {
+    flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 14,
+    backgroundColor: Colors.surfaceCard, borderWidth: 1.5, borderColor: Colors.surfaceCardBorder, gap: 12,
+  },
   skillCardSelected: { backgroundColor: 'rgba(52,199,89,0.1)', borderColor: '#34C759' },
   skillIconWrap: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   skillCardInfo: { flex: 1 },
@@ -616,14 +619,20 @@ const styles = StyleSheet.create({
   skillCardDescription: { color: 'rgba(255,255,255,0.4)', fontSize: 12, marginTop: 2 },
 
   // Permission steps
-  permissionBenefits: { width: '100%', gap: 14, backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: 16, padding: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)' },
+  permissionBenefits: {
+    width: '100%', gap: 14, backgroundColor: Colors.surfaceCard, borderRadius: 16, padding: 18,
+    borderWidth: 1, borderColor: Colors.surfaceCardBorder,
+  },
   benefitRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   benefitText: { color: 'rgba(255,255,255,0.7)', fontSize: 14, fontWeight: '600', flex: 1 },
   grantedBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 16, backgroundColor: 'rgba(52,199,89,0.12)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
   grantedText: { color: '#34C759', fontSize: 13, fontWeight: '700' },
 
   // Summary (ready step)
-  summaryCard: { width: '100%', backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 16, padding: 16, gap: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)' },
+  summaryCard: {
+    width: '100%', backgroundColor: Colors.surfaceCard, borderRadius: 16, padding: 16, gap: 14,
+    borderWidth: 1, borderColor: Colors.surfaceCardBorder,
+  },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   summaryIconWrap: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   summaryText: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '600', flex: 1 },

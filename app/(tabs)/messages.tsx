@@ -9,8 +9,6 @@ import {
   TextInput,
   Alert,
   Animated,
-  Dimensions,
-  Platform,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -30,10 +28,9 @@ import { AnimatedListItem, FadeInView } from '../../src/components/AnimatedList'
 import { MessagesScreenSkeleton } from '../../src/components/SkeletonLoader';
 import { mediumHaptic, successHaptic } from '../../src/utils/haptics';
 import { T, Colors, FontSize, FontWeight } from '../../src/styles/typography';
-import { CHAT_PITCH_BASE } from '../../src/components/ChatPitchBackground';
+import { ChatPitchBackground, CHAT_PITCH_BASE } from '../../src/components/ChatPitchBackground';
 import { isRunShareContent } from '../../src/utils/shareLinks';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const PINNED_STORAGE_KEY = '@pullup_pinned_conversations';
 
 // ── Helpers ──────────────────────────────────────────────────
@@ -513,6 +510,7 @@ export default function MessagesTabScreen() {
   if (loading) {
     return (
       <View style={styles.container}>
+        <ChatPitchBackground />
         <View style={styles.header}>
           <View>
             <Text style={styles.headerTitle}>Messages</Text>
@@ -532,14 +530,17 @@ export default function MessagesTabScreen() {
 
   return (
     <View style={styles.container}>
+      <ChatPitchBackground />
       {/* Header */}
       <View style={styles.header}>
         <View>
           <Text style={styles.headerTitle}>Messages</Text>
-          {totalUnread > 0 && (
+          {totalUnread > 0 ? (
             <Text style={styles.headerSubtitle}>
               {totalUnread} unread message{totalUnread !== 1 ? 's' : ''}
             </Text>
+          ) : (
+            <Text style={styles.headerSubtitle}>Chats with players</Text>
           )}
         </View>
         <View style={styles.headerActions}>
@@ -550,7 +551,7 @@ export default function MessagesTabScreen() {
             accessibilityRole="button"
             accessibilityLabel="Find players to message"
           >
-            <Ionicons name="create-outline" size={20} color="#34C759" />
+            <Ionicons name="create-outline" size={18} color="#fff" />
           </TouchableOpacity>
         </View>
       </View>
@@ -558,33 +559,33 @@ export default function MessagesTabScreen() {
       {/* Search Bar */}
       {(conversations.length > 0 || searchQuery.length > 0) && (
         <FadeInView style={styles.searchContainer}>
-          <View
-            style={[styles.searchBar, searchFocused && styles.searchBarFocused]}
-          >
-            <Ionicons
-              name="search"
-              size={16}
-              color={searchFocused ? '#34C759' : 'rgba(255,255,255,0.4)'}
-            />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search conversations..."
-              placeholderTextColor="rgba(255,255,255,0.35)"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => setSearchFocused(false)}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity
-                onPress={() => setSearchQuery('')}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Ionicons name="close-circle" size={16} color="rgba(255,255,255,0.4)" />
-              </TouchableOpacity>
-            )}
+          <View style={styles.controlsPanel}>
+            <View style={[styles.searchBar, searchFocused && styles.searchBarFocused]}>
+              <Ionicons
+                name="search"
+                size={16}
+                color={searchFocused ? '#34C759' : 'rgba(255,255,255,0.4)'}
+              />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search conversations..."
+                placeholderTextColor="rgba(255,255,255,0.35)"
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              {searchQuery.length > 0 && (
+                <TouchableOpacity
+                  onPress={() => setSearchQuery('')}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Ionicons name="close-circle" size={16} color="rgba(255,255,255,0.4)" />
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         </FadeInView>
       )}
@@ -706,9 +707,14 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(52,199,89,0.12)',
+    backgroundColor: '#34C759',
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#34C759',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.35,
+    shadowRadius: 6,
+    elevation: 4,
   },
 
   // Search
@@ -716,20 +722,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 8,
   },
+  controlsPanel: {
+    backgroundColor: Colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
+    borderRadius: 16,
+    padding: 8,
+  },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: 24,
-    paddingHorizontal: 16,
-    height: 48,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 42,
     gap: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   searchBarFocused: {
     borderColor: 'rgba(52,199,89,0.4)',
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: 'rgba(27,122,66,0.12)',
   },
   searchInput: {
     flex: 1,
@@ -805,58 +818,22 @@ const styles = StyleSheet.create({
   conversationCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
+    padding: 14,
     backgroundColor: Colors.surfaceCard,
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: Colors.surfaceCardBorder,
     gap: 14,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.35,
-        shadowRadius: 10,
-      },
-      android: {
-        elevation: 5,
-      },
-      default: {},
-    }),
   },
   conversationCardUnread: {
-    backgroundColor: '#152a1e',
-    borderColor: 'rgba(52, 199, 89, 0.45)',
+    backgroundColor: Colors.surfaceCard,
+    borderColor: 'rgba(52, 199, 89, 0.35)',
     borderWidth: 1,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#34C759',
-        shadowOffset: { width: 0, height: 0 },
-        shadowOpacity: 0.22,
-        shadowRadius: 12,
-      },
-      android: {
-        elevation: 6,
-      },
-      default: {},
-    }),
   },
   conversationCardPinned: {
-    backgroundColor: '#1a2218',
+    backgroundColor: Colors.surfaceCard,
     borderColor: Colors.accentWarmBorder,
     borderWidth: 1,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.3,
-        shadowRadius: 10,
-      },
-      android: {
-        elevation: 5,
-      },
-      default: {},
-    }),
   },
 
   // Avatar

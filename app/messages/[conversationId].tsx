@@ -50,6 +50,7 @@ import {
 } from 'expo-audio';
 import { Colors, T } from '../../src/styles/typography';
 import { ReportContentModal } from '../../src/components/ReportContentModal';
+import { ChatPitchBackground, CHAT_PITCH_BASE } from '../../src/components/ChatPitchBackground';
 import { getConnectionStatus } from '../../src/services/userConnections';
 import {
   extractRunIdFromShareContent,
@@ -1438,12 +1439,15 @@ export default function ConversationScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
+        <ChatPitchBackground />
         <ActivityIndicator size="large" color="#34C759" />
       </View>
     );
   }
 
   return (
+    <View style={styles.root}>
+      <ChatPitchBackground />
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -1747,6 +1751,7 @@ export default function ConversationScreen() {
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -1755,6 +1760,10 @@ export default function ConversationScreen() {
 // ────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: CHAT_PITCH_BASE,
+  },
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -1763,7 +1772,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'transparent',
+    backgroundColor: CHAT_PITCH_BASE,
   },
   messagesScroll: {
     flex: 1,
@@ -1777,8 +1786,8 @@ const styles = StyleSheet.create({
     paddingTop: 56,
     gap: 10,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(52,199,89,0.1)',
-    backgroundColor: '#0d2618',
+    borderBottomColor: Colors.surfaceCardBorder,
+    backgroundColor: Colors.surfaceCard,
   },
   backButton: {
     width: 36,
@@ -2287,9 +2296,9 @@ const styles = StyleSheet.create({
     padding: 12,
     paddingBottom: 34,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.06)',
+    borderTopColor: Colors.surfaceCardBorder,
     gap: 10,
-    backgroundColor: 'rgba(10,26,16,0.95)',
+    backgroundColor: Colors.surfaceCard,
   },
   inputContainerDisabled: {
     opacity: 0.45,
@@ -2361,12 +2370,14 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   shareRunModalContent: {
-    backgroundColor: '#0d2618',
+    backgroundColor: Colors.surfaceCard,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingHorizontal: 16,
     paddingBottom: 40,
     maxHeight: '70%',
+    borderTopWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
   },
   shareRunModalHandle: {
     width: 36,

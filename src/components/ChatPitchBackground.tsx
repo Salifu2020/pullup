@@ -79,8 +79,10 @@ export function ChatPitchBackground() {
           borderWidth: 1.5,
           borderColor: LINE,
           opacity: 0.32,
-          left: (SW - circleSize) / 2,
-          top: SH * 0.34,
+          left: '50%',
+          top: '50%',
+          marginLeft: -circleSize / 2,
+          marginTop: -circleSize / 2,
         }}
       />
     </View>
