@@ -20,8 +20,8 @@ export function ChatPitchBackground() {
   const circleSize = Math.min(SW, SH) * 0.34;
 
   return (
-    <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
-      <View style={[StyleSheet.absoluteFillObject, { flexDirection: 'row' }]}>
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
         {Array.from({ length: STRIPE_COUNT }).map((_, i) => (
           <View
             key={i}
@@ -36,14 +36,14 @@ export function ChatPitchBackground() {
       <LinearGradient
         colors={['rgba(3,12,5,0.62)', 'rgba(3,12,5,0.22)', 'rgba(3,12,5,0.68)']}
         locations={[0, 0.42, 1]}
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
 
       <View
         pointerEvents="none"
         style={[
-          StyleSheet.absoluteFillObject,
+          StyleSheet.absoluteFill,
           {
             marginHorizontal: 12,
             marginVertical: 14,

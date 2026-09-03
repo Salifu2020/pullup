@@ -6,13 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "scheme": "pullup",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0f4a2c"
-    },
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
@@ -27,13 +21,6 @@
       "associatedDomains": [
         "applinks:pullup.app"
       ],
-      "notification": {
-        "icon": "./assets/notification-icon.png",
-        "color": "#1B7A42",
-        "iosDisplayInForeground": true,
-        "androidMode": "default",
-        "androidCollapsedTitle": "PullUp"
-      },
       "bundleIdentifier": "com.pullup.app"
     },
     "android": {
@@ -41,7 +28,6 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0f4a2c"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.ACCESS_FINE_LOCATION",
@@ -101,7 +87,27 @@
         {
           "microphonePermission": "Allow PullUp to access your microphone for voice messages."
         }
-      ]
+      ],
+      [
+        "@stripe/stripe-react-native",
+        {
+          "merchantIdentifier": "",
+          "enableGooglePay": false
+        }
+      ],
+      "expo-font",
+      "expo-image",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#0f4a2c"
+        }
+      ],
+      "expo-status-bar",
+      "expo-web-browser",
+      "expo-asset"
     ],
     "extra": {
       "router": {},

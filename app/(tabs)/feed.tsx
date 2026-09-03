@@ -639,18 +639,18 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   fpCardImage: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     width: '100%',
     height: '100%',
   },
   fpCardImagePlaceholder: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: '#0d2618',
     alignItems: 'center',
     justifyContent: 'center',
   },
   fpCardGradient: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   fpCardContent: {
     position: 'absolute',

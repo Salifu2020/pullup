@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   successOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: '#1B7A42',
     flexDirection: 'row',
     alignItems: 'center',

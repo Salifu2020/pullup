@@ -875,7 +875,7 @@ export default function ConversationScreen() {
               return;
             }
             const result = await ImagePicker.launchCameraAsync({
-              mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+              mediaTypes: ['videos'],
               videoMaxDuration: 30,
             });
             if (!result.canceled && result.assets[0]) {
@@ -892,7 +892,7 @@ export default function ConversationScreen() {
               return;
             }
             const result = await ImagePicker.launchImageLibraryAsync({
-              mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+              mediaTypes: ['videos'],
               videoMaxDuration: 30,
             });
             if (!result.canceled && result.assets[0]) {
@@ -933,7 +933,7 @@ export default function ConversationScreen() {
                       return;
                     }
                     const result = await ImagePicker.launchCameraAsync({
-                      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+                      mediaTypes: ['images'],
                       allowsEditing: true,
                       quality: 0.7,
                     });
@@ -951,7 +951,7 @@ export default function ConversationScreen() {
                       return;
                     }
                     const result = await ImagePicker.launchImageLibraryAsync({
-                      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+                      mediaTypes: ['images'],
                       allowsEditing: false,
                       quality: 0.7,
                       allowsMultipleSelection: true,
