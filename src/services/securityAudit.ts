@@ -75,21 +75,16 @@ export interface LogSecurityEventParams {
  */
 export async function logSecurityEvent(params: LogSecurityEventParams): Promise<void> {
   try {
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    const { error } = await supabase
-      .from('security_audit_log')
-      .insert({
-        event_type: params.eventType,
-        user_id: user?.id || null,
-        ip_address: params.ipAddress || null,
-        user_agent: params.userAgent || null,
-        resource_type: params.resourceType || null,
-        resource_id: params.resourceId || null,
-        action: params.action,
-        status: params.status || 'success',
-        details: params.details || null,
-      });
+    const { error } = await supabase.rpc('insert_own_security_audit_log', {
+      p_event_type: params.eventType,
+      p_action: params.action,
+      p_status: params.status || 'success',
+      p_resource_type: params.resourceType || null,
+      p_resource_id: params.resourceId || null,
+      p_details: params.details || null,
+      p_ip_address: params.ipAddress || null,
+      p_user_agent: params.userAgent || null,
+    });
 
     if (error) {
       console.error('Failed to log security event:', error);

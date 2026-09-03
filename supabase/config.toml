@@ -10,6 +10,10 @@ verify_jwt = false
 [functions.stripe-webhook]
 verify_jwt = false
 
+# Invoked by pg_net with x-waitlist-push-secret (not a user JWT).
+[functions.send-waitlist-push]
+verify_jwt = false
+
 # Public HTML + Open Graph for shared run/facility links (no auth).
 [functions.share-preview]
 verify_jwt = false

@@ -5,8 +5,20 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers':
+    'authorization, x-client-info, apikey, content-type, x-waitlist-push-secret',
 };
+
+function secretsMatch(provided: string | null, expected: string): boolean {
+  if (!provided || provided.length !== expected.length) return false;
+  const a = provided;
+  const b = expected;
+  let mismatch = 0;
+  for (let i = 0; i < a.length; i++) {
+    mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return mismatch === 0;
+}
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
@@ -33,6 +45,23 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
       status: 405,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
+  const expectedSecret = Deno.env.get('WAITLIST_PUSH_SECRET')?.trim() ?? '';
+  if (!expectedSecret) {
+    console.error('WAITLIST_PUSH_SECRET is not set');
+    return new Response(JSON.stringify({ error: 'Push not configured' }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
+  const providedSecret = req.headers.get('x-waitlist-push-secret');
+  if (!secretsMatch(providedSecret, expectedSecret)) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }

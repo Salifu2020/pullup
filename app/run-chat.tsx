@@ -158,6 +158,7 @@ export default function RunChatScreen() {
       <TouchableOpacity
         activeOpacity={0.85}
         onLongPress={() => {
+          if (item.removed_at) return;
           if (!isCurrentUser && user?.id) {
             mediumHaptic();
             setReportMessage(item);

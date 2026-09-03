@@ -156,6 +156,7 @@ export interface RunMessage {
   user_id: string;
   content: string;
   created_at: string;
+  removed_at?: string | null;
   user?: User;
 }
 
@@ -167,6 +168,8 @@ export interface RunComment {
   content: string;
   created_at: string;
   updated_at: string;
+  removed_at?: string | null;
+  removed_by?: string | null;
   user?: User;
 }
 

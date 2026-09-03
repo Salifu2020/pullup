@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import { supabase } from '../services/supabase';
 import { createPaymentIntent, confirmPaymentAndJoin } from '../services/runPayments';
 import { isRateLimited, getResetTime } from '../services/rateLimit';
 import { successHaptic } from '../utils/haptics';
+import Constants from 'expo-constants';
 
 interface PayToJoinModalProps {
   visible: boolean;
@@ -25,7 +26,48 @@ interface PayToJoinModalProps {
   onSuccess: () => void;
 }
 
-export function PayToJoinModal({
+export function PayToJoinModal(props: PayToJoinModalProps) {
+  if (Constants.appOwnership === 'expo') {
+    return <PayToJoinExpoGoNotice {...props} />;
+  }
+  return <PayToJoinStripeSheet {...props} />;
+}
+
+function PayToJoinExpoGoNotice({
+  visible,
+  onClose,
+  priceCents,
+  facilityName,
+}: PayToJoinModalProps) {
+  const priceDisplay = `$${(priceCents / 100).toFixed(2)}`;
+  return (
+    <Modal visible={visible} transparent animationType="slide">
+      <BlurView style={styles.overlay} intensity={40} tint="dark">
+        <View style={styles.sheet}>
+          <View style={styles.header}>
+            <Text style={styles.title}>Payment Required</Text>
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+              <Ionicons name="close" size={24} color="#999" />
+            </TouchableOpacity>
+          </View>
+          {facilityName ? <Text style={styles.subtitle}>{facilityName}</Text> : null}
+          <View style={styles.priceRow}>
+            <Text style={styles.priceLabel}>Entry fee</Text>
+            <Text style={styles.priceAmount}>{priceDisplay}</Text>
+          </View>
+          <Text style={styles.errorText}>
+            Card checkout needs a development or store build. Expo Go does not include Stripe.
+          </Text>
+          <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
+            <Text style={styles.cancelText}>Close</Text>
+          </TouchableOpacity>
+        </View>
+      </BlurView>
+    </Modal>
+  );
+}
+
+function PayToJoinStripeSheet({
   visible,
   onClose,
   runId,

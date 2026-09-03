@@ -11,6 +11,7 @@ import {
   Platform,
   Modal,
   TextInput,
+  ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
@@ -19,6 +20,9 @@ import {
   fetchReportsForAdmin,
   updateReportStatusAdmin,
   resolveContentReportTargetForAdmin,
+  adminRemoveReportedContent,
+  adminSetAccountStatus,
+  reportHasRemovableContent,
   AdminReportOpenInstruction,
   ContentReportRow,
   ContentReportStatus,
@@ -138,6 +142,43 @@ export default function AdminReportsScreen() {
     navigateResolvedTarget(res.instruction);
   };
 
+  const applyStatus = async (
+    report: ContentReportRow,
+    status: ContentReportStatus,
+    adminNotes?: string
+  ) => {
+    setUpdatingId(report.id);
+    const res = await updateReportStatusAdmin({
+      reportId: report.id,
+      status,
+      adminNotes,
+    });
+    setUpdatingId(null);
+    if (!res.ok) {
+      Alert.alert('Error', res.error);
+      return false;
+    }
+    successHaptic();
+    await load();
+    if (selected?.id === report.id) {
+      setSelected((prev) =>
+        prev
+          ? {
+              ...prev,
+              status,
+              admin_notes:
+                adminNotes !== undefined ? adminNotes.trim() || null : prev.admin_notes,
+              resolved_at:
+                status === 'resolved' || status === 'dismissed'
+                  ? new Date().toISOString()
+                  : null,
+            }
+          : prev
+      );
+    }
+    return true;
+  };
+
   const setStatus = (
     report: ContentReportRow,
     status: ContentReportStatus,
@@ -156,38 +197,8 @@ export default function AdminReportsScreen() {
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Update',
-          onPress: async () => {
-            setUpdatingId(report.id);
-            const res = await updateReportStatusAdmin({
-              reportId: report.id,
-              status,
-              adminNotes,
-            });
-            setUpdatingId(null);
-            if (!res.ok) {
-              Alert.alert('Error', res.error);
-              return;
-            }
-            successHaptic();
-            await load();
-            if (selected?.id === report.id) {
-              setSelected((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      status,
-                      admin_notes:
-                        adminNotes !== undefined
-                          ? adminNotes.trim() || null
-                          : prev.admin_notes,
-                      resolved_at:
-                        status === 'resolved' || status === 'dismissed'
-                          ? new Date().toISOString()
-                          : null,
-                    }
-                  : prev
-              );
-            }
+          onPress: () => {
+            void applyStatus(report, status, adminNotes);
           },
         },
       ]
@@ -216,6 +227,103 @@ export default function AdminReportsScreen() {
     successHaptic();
     await load();
     setSelected((prev) => (prev ? { ...prev, admin_notes: adminNotesDraft.trim() || null } : prev));
+  };
+
+  const subjectUserId = (r: ContentReportRow) =>
+    r.target_type === 'user' ? r.target_id : r.subject_user_id;
+
+  const removeContent = (report: ContentReportRow) => {
+    Alert.alert(
+      'Remove content',
+      'This hides the reported comment or chat message, or deletes the DM for both people. Continue?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            setUpdatingId(report.id);
+            const res = await adminRemoveReportedContent(report.target_type, report.target_id);
+            setUpdatingId(null);
+            if (!res.ok) {
+              Alert.alert('Could not remove', res.error);
+              return;
+            }
+            successHaptic();
+            await applyStatus(report, 'resolved', adminNotesDraft || 'Content removed.');
+          },
+        },
+      ]
+    );
+  };
+
+  const suspendSubject = (report: ContentReportRow, days: number | null) => {
+    const uid = subjectUserId(report);
+    if (!uid) {
+      Alert.alert('No account', 'This report has no subject user to suspend. Open the target first.');
+      return;
+    }
+    const until =
+      days == null ? null : new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+    const label = days == null ? 'indefinitely' : `for ${days} days`;
+    Alert.alert(
+      'Suspend account',
+      `Suspend this player ${label}? They will be signed out and cannot post or join runs.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Suspend',
+          style: 'destructive',
+          onPress: async () => {
+            setUpdatingId(report.id);
+            const res = await adminSetAccountStatus({
+              userId: uid,
+              status: 'suspended',
+              until,
+              reason: adminNotesDraft.trim() || `Suspended from moderation queue (${report.category}).`,
+            });
+            setUpdatingId(null);
+            if (!res.ok) {
+              Alert.alert('Could not suspend', res.error);
+              return;
+            }
+            successHaptic();
+            await applyStatus(
+              report,
+              'resolved',
+              adminNotesDraft || `Account suspended ${label}.`
+            );
+          },
+        },
+      ]
+    );
+  };
+
+  const restoreSubject = (report: ContentReportRow) => {
+    const uid = subjectUserId(report);
+    if (!uid) {
+      Alert.alert('No account', 'This report has no subject user.');
+      return;
+    }
+    Alert.alert('Restore account', 'Lift the suspension for this player?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Restore',
+        onPress: async () => {
+          setUpdatingId(report.id);
+          const res = await adminSetAccountStatus({
+            userId: uid,
+            status: 'active',
+          });
+          setUpdatingId(null);
+          if (!res.ok) {
+            Alert.alert('Could not restore', res.error);
+            return;
+          }
+          successHaptic();
+        },
+      },
+    ]);
   };
 
   if (adminLoading || !isAdmin || loading) {
@@ -325,7 +433,7 @@ export default function AdminReportsScreen() {
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             {selected ? (
-              <>
+              <ScrollView keyboardShouldPersistTaps="handled">
                 <View style={styles.modalHeader}>
                   <Text style={styles.modalTitle}>Staff report detail</Text>
                   <TouchableOpacity onPress={() => setSelected(null)}>
@@ -337,6 +445,9 @@ export default function AdminReportsScreen() {
                 </Text>
                 <Text style={styles.modalMeta}>Reporter: {selected.reporter_id}</Text>
                 <Text style={styles.modalMeta}>Target: {selected.target_id}</Text>
+                {selected.subject_user_id ? (
+                  <Text style={styles.modalMeta}>Subject: {selected.subject_user_id}</Text>
+                ) : null}
                 {selected.details ? (
                   <Text style={styles.modalDetails}>{selected.details}</Text>
                 ) : null}
@@ -374,6 +485,39 @@ export default function AdminReportsScreen() {
                     )}
                   </TouchableOpacity>
                 </View>
+                {reportHasRemovableContent(selected.target_type) ? (
+                  <View style={styles.modalActionsRow}>
+                    <TouchableOpacity
+                      style={[styles.modalBtn, styles.modalBtnDanger]}
+                      onPress={() => removeContent(selected)}
+                      disabled={updatingId === selected.id}
+                    >
+                      <Text style={styles.modalBtnText}>Remove content</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
+                {subjectUserId(selected) ? (
+                  <View style={styles.modalActionsRow}>
+                    <TouchableOpacity
+                      style={[styles.modalBtn, styles.modalBtnWarn]}
+                      onPress={() => suspendSubject(selected, 7)}
+                    >
+                      <Text style={styles.modalBtnText}>Suspend 7d</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.modalBtn, styles.modalBtnDanger]}
+                      onPress={() => suspendSubject(selected, null)}
+                    >
+                      <Text style={styles.modalBtnText}>Suspend</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.modalBtn, styles.modalBtnSuccess]}
+                      onPress={() => restoreSubject(selected)}
+                    >
+                      <Text style={styles.modalBtnText}>Restore</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
                 <View style={styles.modalActionsRow}>
                   <TouchableOpacity
                     style={[styles.modalBtn, styles.modalBtnInfo]}
@@ -388,13 +532,13 @@ export default function AdminReportsScreen() {
                     <Text style={styles.modalBtnText}>Resolve</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.modalBtn, styles.modalBtnDanger]}
+                    style={[styles.modalBtn, styles.modalBtnMuted]}
                     onPress={() => setStatus(selected, 'dismissed', adminNotesDraft)}
                   >
                     <Text style={styles.modalBtnText}>Dismiss</Text>
                   </TouchableOpacity>
                 </View>
-              </>
+              </ScrollView>
             ) : null}
           </View>
         </View>
@@ -546,6 +690,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: AdminColors.border,
     padding: 14,
+    maxHeight: '88%',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -590,5 +735,7 @@ const styles = StyleSheet.create({
   modalBtnInfo: { backgroundColor: '#5ac8fa' },
   modalBtnSuccess: { backgroundColor: '#34C759' },
   modalBtnDanger: { backgroundColor: '#FF3B30' },
+  modalBtnWarn: { backgroundColor: '#FF9500' },
+  modalBtnMuted: { backgroundColor: 'rgba(255,255,255,0.16)' },
   modalBtnText: { color: '#fff', fontSize: 12, fontWeight: '700' },
 });

@@ -263,3 +263,65 @@ export async function resolveContentReportTargetForAdmin(
 
   return { ok: true, instruction };
 }
+
+export function reportHasRemovableContent(targetType: ContentReportTargetType): boolean {
+  return (
+    targetType === 'run_comment' ||
+    targetType === 'run_message' ||
+    targetType === 'direct_message'
+  );
+}
+
+export async function adminRemoveReportedContent(
+  targetType: ContentReportTargetType,
+  targetId: string
+): Promise<{ ok: true; action?: string } | { ok: false; error: string }> {
+  const { data, error } = await supabase.rpc('admin_remove_reported_content', {
+    p_target_type: targetType,
+    p_target_id: targetId,
+  });
+
+  if (error) {
+    console.error('adminRemoveReportedContent', error);
+    return { ok: false, error: error.message || 'Could not remove content.' };
+  }
+
+  const raw = data as { ok?: boolean; error?: string; action?: string } | null;
+  if (!raw?.ok) {
+    return { ok: false, error: raw?.error || 'Could not remove content.' };
+  }
+  return { ok: true, action: raw.action };
+}
+
+export async function adminSetAccountStatus(params: {
+  userId: string;
+  status: 'active' | 'suspended';
+  until?: string | null;
+  reason?: string | null;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { data, error } = await supabase.rpc('admin_set_account_status', {
+    p_user_id: params.userId,
+    p_status: params.status,
+    p_until: params.until ?? null,
+    p_reason: params.reason ?? null,
+  });
+
+  if (error) {
+    console.error('adminSetAccountStatus', error);
+    return { ok: false, error: error.message || 'Could not update account.' };
+  }
+
+  const raw = data as { ok?: boolean; error?: string } | null;
+  if (!raw?.ok) {
+    const human: Record<string, string> = {
+      not_authenticated: 'You must be signed in.',
+      forbidden: 'Admin access required.',
+      cannot_moderate_self: 'You cannot suspend your own account.',
+      cannot_suspend_admin: 'Admin accounts cannot be suspended here.',
+      user_not_found: 'User not found.',
+      invalid_status: 'Invalid account status.',
+    };
+    return { ok: false, error: human[raw?.error || ''] || raw?.error || 'Update failed.' };
+  }
+  return { ok: true };
+}

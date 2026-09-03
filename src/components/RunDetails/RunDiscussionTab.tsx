@@ -102,6 +102,7 @@ export function RunDiscussionTab({
 
   const renderComment = (comment: RunCommentWithMeta, repliesByParent: Map<string, RunCommentWithMeta[]>, isReply = false): React.ReactNode => {
     const isMine = comment.user_id === user?.id;
+    const removed = Boolean(comment.removed_at);
     return (
       <View key={comment.id} style={[styles.commentCard, isReply && styles.replyCard]}>
         <View style={styles.commentTopRow}>
@@ -119,6 +120,7 @@ export function RunDiscussionTab({
             )}
             <Text style={styles.commentAuthor}>{comment.user?.name || 'Anonymous'}</Text>
           </View>
+          {!removed ? (
           <View style={styles.commentActionsRow}>
             <TouchableOpacity
               onPress={() => onToggleLike(comment)}
@@ -155,8 +157,11 @@ export function RunDiscussionTab({
               </TouchableOpacity>
             )}
           </View>
+          ) : null}
         </View>
-        <Text style={styles.commentContent}>{comment.content}</Text>
+        <Text style={[styles.commentContent, removed && styles.commentRemoved]}>
+          {removed ? '[Removed by PullUp]' : comment.content}
+        </Text>
         {!isReply
           ? (repliesByParent.get(comment.id) || []).map((r) =>
               renderComment(r, repliesByParent, true)
@@ -374,6 +379,7 @@ const styles = StyleSheet.create({
   },
   commentActionText: { fontSize: 12, color: '#667' },
   commentContent: { fontSize: 13, color: Colors.textGreenMuted, lineHeight: 18 },
+  commentRemoved: { fontStyle: 'italic', color: 'rgba(255,255,255,0.38)' },
   ratingsList: { marginTop: 8, gap: 12 },
   ratingCard: {
     backgroundColor: 'rgba(255,255,255,0.05)',

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StripeProvider } from '@stripe/stripe-react-native';
+import Constants from 'expo-constants';
 import { AuthProvider, useAuth } from '../src/contexts/AuthContext';
 import { NotificationProvider } from '../src/contexts/NotificationContext';
 import { NotificationCenterProvider } from '../src/contexts/NotificationCenterContext';
@@ -108,13 +109,9 @@ export default function RootLayout() {
   if (!fontsLoaded) return null;
 
   const publishableKey = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? 'pk_test_placeholder';
+  const stripeInExpoGo = Constants.appOwnership === 'expo';
 
-  const inner = (
-    <View style={{ flex: 1, backgroundColor: CHAT_PITCH_BASE }}>
-      <ChatPitchBackground />
-      <View style={{ flex: 1 }}>
-        <ErrorBoundary>
-          <StripeProvider publishableKey={publishableKey}>
+  const tree = (
             <AuthProvider>
               <NotificationProvider>
                 <NotificationCenterProvider>
@@ -133,7 +130,18 @@ export default function RootLayout() {
                 </NotificationCenterProvider>
               </NotificationProvider>
             </AuthProvider>
-          </StripeProvider>
+  );
+
+  const inner = (
+    <View style={{ flex: 1, backgroundColor: CHAT_PITCH_BASE }}>
+      <ChatPitchBackground />
+      <View style={{ flex: 1 }}>
+        <ErrorBoundary>
+          {stripeInExpoGo ? (
+            tree
+          ) : (
+            <StripeProvider publishableKey={publishableKey}>{tree}</StripeProvider>
+          )}
         </ErrorBoundary>
       </View>
     </View>

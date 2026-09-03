@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 import { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase } from '../services/supabase';
 import { authAudit } from '../services/securityAudit';
@@ -24,6 +25,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminLoading, setAdminLoading] = useState(true);
+  const suspendNoticeShown = useRef(false);
+
+  useEffect(() => {
+    if (!user) {
+      suspendNoticeShown.current = false;
+      return;
+    }
+
+    let cancelled = false;
+    supabase
+      .from('users')
+      .select('account_status, suspended_until, suspend_reason')
+      .eq('id', user.id)
+      .maybeSingle()
+      .then(async ({ data, error }) => {
+        if (cancelled || error || !data) return;
+        const until = data.suspended_until ? new Date(data.suspended_until).getTime() : null;
+        const activeSuspend =
+          data.account_status === 'suspended' && (until == null || until > Date.now());
+        if (!activeSuspend) return;
+        if (!suspendNoticeShown.current) {
+          suspendNoticeShown.current = true;
+          Alert.alert(
+            'Account suspended',
+            data.suspend_reason ||
+              'This account is suspended. You can still browse after signing out, but you cannot post or join runs.'
+          );
+        }
+        await supabase.auth.signOut();
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   // Check admin status whenever user changes
   useEffect(() => {
