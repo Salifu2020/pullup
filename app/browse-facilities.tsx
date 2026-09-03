@@ -342,16 +342,16 @@ function BrowseFacilitiesContent() {
           <EmptyState
             icon="search-outline"
             iconColor="rgba(52,199,89,0.5)"
-            title={hasActiveFilters ? 'No facilities match' : 'No facilities yet'}
+            title={hasActiveFilters ? 'No facilities match' : 'Nobody’s pulled up nearby'}
             subtitle={
               hasActiveFilters
                 ? 'Try adjusting your search or filters.'
-                : 'Facilities are where you\'ll find upcoming runs.'
+                : 'Host a run and give the map something to show.'
             }
             action={
               hasActiveFilters
-                ? { label: 'Clear Filters', icon: 'close-circle', onPress: clearFilters }
-                : { label: 'View Map', icon: 'map-outline', onPress: () => router.push('/map-browse') }
+                ? { label: 'Clear filters', icon: 'close-circle', onPress: clearFilters }
+                : { label: 'Host a run', icon: 'add', onPress: () => router.push('/create-run') }
             }
           />
         }

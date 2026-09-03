@@ -566,14 +566,23 @@ function HomeScreenContent() {
                 <Ionicons name="search-outline" size={48} color="rgba(52,199,89,0.5)" />
               </View>
               <Text style={styles.emptyText}>
-                {hasActiveFilters ? 'No facilities match your filters.' : 'No facilities yet.'}
+                {hasActiveFilters ? 'No facilities match your filters.' : 'Nobody’s pulled up nearby'}
               </Text>
               <Text style={styles.emptySubtext}>
-                {hasActiveFilters ? 'Try adjusting your search or filters.' : 'Facilities are where you\'ll find upcoming runs. Check back soon!'}
+                {hasActiveFilters
+                  ? 'Try adjusting your search or filters.'
+                  : 'Host a run and give the map something to show.'}
               </Text>
-              {hasActiveFilters && (
+              {hasActiveFilters ? (
                 <TouchableOpacity onPress={clearFilters} style={styles.emptyButton}>
-                  <Text style={styles.emptyButtonText}>Clear Filters</Text>
+                  <Text style={styles.emptyButtonText}>Clear filters</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  onPress={() => router.push('/create-run')}
+                  style={styles.emptyButton}
+                >
+                  <Text style={styles.emptyButtonText}>Host a run</Text>
                 </TouchableOpacity>
               )}
             </View>

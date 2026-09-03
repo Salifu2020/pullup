@@ -28,7 +28,7 @@ import { isFacilityFavorited, toggleFavorite } from '../../src/services/facility
 import { getFacilityReviews, getUserReview, upsertReview } from '../../src/services/facilityReviews';
 import { successHaptic, mediumHaptic } from '../../src/utils/haptics';
 import { FacilityReview } from '../../src/types';
-import { getFriendsGoingToRun, getFriends } from '../../src/services/userConnections';
+import { getFriends } from '../../src/services/userConnections';
 import {
   generateDateFilters,
   filterRunsByDateTime,
@@ -70,14 +70,12 @@ export default function FacilityScreen() {
   const runsListRef = useRef<SectionList<any> | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [aboutExpanded, setAboutExpanded] = useState(false);
 
   useEffect(() => {
     if (!facilityId) return;
     fetchAll();
     checkAdmin();
-    if (user) {
-      fetchFriends();
-    }
 
     const runsSub = supabase
       .channel(`facility_${facilityId}_runs`)
@@ -106,6 +104,21 @@ export default function FacilityScreen() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [facilityId]);
+
+  // Refresh user-scoped data after late login / account switch
+  useEffect(() => {
+    if (!facilityId) return;
+    if (user) {
+      fetchFavoriteStatus();
+      fetchFriends();
+      fetchReviews();
+    } else {
+      setIsFavorited(false);
+      setFriends([]);
+      setUserReview(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, facilityId]);
 
   const checkAdmin = async () => {
     try {
@@ -153,7 +166,7 @@ export default function FacilityScreen() {
 
   const handleToggleFavorite = async () => {
     if (!user || !facilityId) {
-      Alert.alert('Sign in required', 'Please sign in to favorite facilities.');
+      Alert.alert('Sign in to stay in the loop', 'We’ll ping you when someone hosts a run here.');
       return;
     }
     // Optimistic update
@@ -169,6 +182,23 @@ export default function FacilityScreen() {
       console.error('Error toggling favorite:', error);
       Alert.alert('Error', 'Failed to update favorite status.');
     }
+  };
+
+  const openHostRun = () => {
+    if (!facilityId) return;
+    mediumHaptic();
+    router.push({ pathname: '/create-run', params: { facilityId } });
+  };
+
+  const openReviewModal = () => {
+    if (userReview) {
+      setReviewRating(userReview.rating);
+      setReviewComment(userReview.comment || '');
+    } else {
+      setReviewRating(5);
+      setReviewComment('');
+    }
+    setShowReviewModal(true);
   };
 
   const openDirections = () => {
@@ -351,39 +381,10 @@ export default function FacilityScreen() {
 
   const header = useMemo(() => {
     if (!facility) return null;
-    
-    const amenityIcons: { [key: string]: string } = {
-      parking: 'car-outline',
-      restrooms: 'business-outline',
-      restroom: 'business-outline',
-      equipment: 'basketball-outline',
-      water: 'water-outline',
-      lighting: 'bulb-outline',
-      seating: 'people-outline',
-    };
-
-    const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-    const dayLabels: { [key: string]: string } = {
-      monday: 'Mon',
-      tuesday: 'Tue',
-      wednesday: 'Wed',
-      thursday: 'Thu',
-      friday: 'Fri',
-      saturday: 'Sat',
-      sunday: 'Sun',
-    };
-
-    const todayName = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date().getDay()];
-    const now = new Date();
-    const todayRunsCount = allRuns.filter((r) => isSameDay(new Date(r.start_time), now)).length;
-    const nextRun = allRuns[0];
-    const nextRunLabel = nextRun
-      ? new Date(nextRun.start_time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-      : null;
 
     return (
       <View>
-        {/* ── Photo Gallery / Carousel ──────────────────── */}
+        {/* ── Photo Gallery ─────────────────────────────── */}
         <View style={styles.galleryContainer}>
           <ScrollView
             ref={galleryScrollRef}
@@ -433,16 +434,11 @@ export default function FacilityScreen() {
                     colors={['transparent', 'rgba(10,26,16,0.85)']}
                     style={styles.galleryGradient}
                   />
-                  <TouchableOpacity style={styles.galleryDirectionsBtn} onPress={openDirections}>
-                    <Ionicons name="navigate" size={16} color="#fff" />
-                    <Text style={styles.galleryDirectionsBtnText}>Directions</Text>
-                  </TouchableOpacity>
                 </View>
               )
             )}
           </ScrollView>
 
-          {/* Page dots */}
           {gallerySlides.length > 1 && (
             <View style={styles.dotsRow}>
               {gallerySlides.map((_, i) => (
@@ -451,18 +447,6 @@ export default function FacilityScreen() {
             </View>
           )}
 
-          {/* Favorite button overlay */}
-          {user && (
-            <TouchableOpacity style={styles.galleryFavBtn} onPress={handleToggleFavorite}>
-              <Ionicons
-                name={isFavorited ? 'heart' : 'heart-outline'}
-                size={22}
-                color={isFavorited ? '#FF3B30' : '#fff'}
-              />
-            </TouchableOpacity>
-          )}
-
-          {/* Slide label (Photo / Map) */}
           <View style={styles.slideLabelContainer}>
             <Ionicons
               name={gallerySlides[galleryIndex]?.type === 'map' ? 'map' : 'image'}
@@ -470,34 +454,17 @@ export default function FacilityScreen() {
               color="#fff"
             />
             <Text style={styles.slideLabelText}>
-              {gallerySlides[galleryIndex]?.type === 'map' ? 'Map' : `${galleryIndex + 1}/${gallerySlides.filter(s => s.type === 'image').length}`}
+              {gallerySlides[galleryIndex]?.type === 'map'
+                ? 'Map'
+                : `${galleryIndex + 1}/${gallerySlides.filter((s) => s.type === 'image').length}`}
             </Text>
           </View>
         </View>
 
-        {/* ── Facility Info ─────────────────────────────── */}
+        {/* ── Identity ──────────────────────────────────── */}
         <View style={styles.facilityHeader}>
-          <View style={styles.heroStatsRow}>
-            <View style={styles.heroStatCard}>
-              <Ionicons name="flash" size={15} color="#34C759" />
-              <Text style={styles.heroStatValue}>{allRuns.length}</Text>
-              <Text style={styles.heroStatLabel}>Upcoming</Text>
-            </View>
-            <View style={styles.heroStatCard}>
-              <Ionicons name="calendar-outline" size={15} color="#5ac8fa" />
-              <Text style={styles.heroStatValue}>{todayRunsCount}</Text>
-              <Text style={styles.heroStatLabel}>Today</Text>
-            </View>
-            <View style={styles.heroStatCard}>
-              <Ionicons name="time-outline" size={15} color="#F59E0B" />
-              <Text style={styles.heroStatValue}>{nextRunLabel || '—'}</Text>
-              <Text style={styles.heroStatLabel}>Next run</Text>
-            </View>
-          </View>
-
           <Text style={styles.name}>{facility.name}</Text>
 
-          {/* Rating + Sport badge row */}
           <View style={styles.infoMetaRow}>
             <View style={styles.sportBadge}>
               <Ionicons name="basketball-outline" size={14} color="#34C759" />
@@ -516,113 +483,71 @@ export default function FacilityScreen() {
                 <Text style={styles.noRatingText}>No ratings yet</Text>
               )}
             </View>
-            <View style={styles.runsCountBadge}>
-              <Ionicons name="flash-outline" size={14} color="#5ac8fa" />
-              <Text style={styles.runsCountText}>{allRuns.length} upcoming</Text>
-            </View>
+            {openCloseStatus &&
+              facility.operating_hours &&
+              Object.keys(facility.operating_hours).length > 0 && (
+                <View
+                  style={[
+                    styles.openCloseBadge,
+                    openCloseStatus.status === 'open'
+                      ? styles.openCloseBadgeOpen
+                      : styles.openCloseBadgeClosed,
+                  ]}
+                >
+                  <Ionicons
+                    name={openCloseStatus.status === 'open' ? 'checkmark-circle' : 'time-outline'}
+                    size={14}
+                    color={openCloseStatus.status === 'open' ? '#34C759' : '#8e8e93'}
+                  />
+                  <Text
+                    style={[
+                      styles.openCloseBadgeText,
+                      openCloseStatus.status === 'open'
+                        ? styles.openCloseBadgeTextOpen
+                        : styles.openCloseBadgeTextClosed,
+                    ]}
+                  >
+                    {openCloseStatus.label}
+                  </Text>
+                </View>
+              )}
           </View>
 
-          {/* Address */}
-          {facility.address && (
+          {facility.address ? (
             <View style={styles.addressRow}>
               <Ionicons name="location-outline" size={14} color="rgba(255,255,255,0.5)" />
               <Text style={styles.addressText}>{facility.address}</Text>
             </View>
-          )}
+          ) : null}
 
-          {/* Open/Close Status */}
-          {openCloseStatus && facility.operating_hours && Object.keys(facility.operating_hours).length > 0 && (
-            <View style={[styles.openCloseBadge, openCloseStatus.status === 'open' ? styles.openCloseBadgeOpen : styles.openCloseBadgeClosed]}>
-              <Ionicons name={openCloseStatus.status === 'open' ? 'checkmark-circle' : 'time-outline'} size={14} color={openCloseStatus.status === 'open' ? '#34C759' : '#8e8e93'} />
-              <Text style={[styles.openCloseBadgeText, openCloseStatus.status === 'open' ? styles.openCloseBadgeTextOpen : styles.openCloseBadgeTextClosed]}>{openCloseStatus.label}</Text>
-            </View>
-          )}
-
-          {/* Get Directions CTA */}
-          <TouchableOpacity style={styles.directionsCta} activeOpacity={0.85} onPress={openDirections}>
-            <Ionicons name="navigate" size={18} color="#fff" />
-            <Text style={styles.directionsCtaText}>Get Directions</Text>
-          </TouchableOpacity>
-
-          {/* Description */}
-          {facility.description && facility.description.trim().length > 0 && (
-            <View style={styles.infoCard}>
-              <Text style={styles.descriptionText}>{facility.description}</Text>
-            </View>
-          )}
-
-          {/* Contact: Phone & Website */}
-          {(facility.phone || facility.website) && (
-            <View style={[styles.contactRow, styles.infoCard]}>
-              {facility.phone && (
-                <TouchableOpacity
-                  style={styles.contactChip}
-                  onPress={() => Linking.openURL(`tel:${facility.phone!.replace(/\D/g, '')}`)}
-                >
-                  <Ionicons name="call-outline" size={14} color="#34C759" />
-                  <Text style={styles.contactChipText}>{facility.phone}</Text>
-                </TouchableOpacity>
-              )}
-              {facility.website && (
-                <TouchableOpacity
-                  style={styles.contactChip}
-                  onPress={() => Linking.openURL(facility.website!.startsWith('http') ? facility.website! : `https://${facility.website}`)}
-                >
-                  <Ionicons name="globe-outline" size={14} color="#34C759" />
-                  <Text style={styles.contactChipText} numberOfLines={1}>
-                    {facility.website!.replace(/^https?:\/\//, '')}
-                  </Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
-          
-          {/* ── Amenities ───────────────────────────────── */}
-          {facility.amenities && facility.amenities.length > 0 && (
-            <View style={styles.amenitiesContainer}>
-              <Text style={styles.sectionTitle}>
-                <Ionicons name="checkmark-circle" size={16} color="#34C759" /> Amenities
-              </Text>
-              <View style={styles.amenitiesList}>
-                {facility.amenities.map((amenity, index) => (
-                  <View key={index} style={styles.amenityItem}>
-                    <Ionicons
-                      name={(amenityIcons[amenity.toLowerCase()] || 'checkmark-circle-outline') as any}
-                      size={14}
-                      color="#34C759"
-                    />
-                    <Text style={styles.amenityText}>
-                      {`${amenity.charAt(0).toUpperCase()}${amenity.slice(1)}`}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-          )}
-
-          {/* ── Operating Hours ──────────────────────────── */}
-          {facility.operating_hours && Object.keys(facility.operating_hours).length > 0 && (
-            <View style={styles.operatingHoursContainer}>
-              <Text style={styles.sectionTitle}>
-                <Ionicons name="time" size={16} color="#5ac8fa" /> Hours
-              </Text>
-              {days.map((day) => {
-                const hours = facility.operating_hours?.[day];
-                if (!hours) return null;
-                const isToday = day === todayName;
-                return (
-                  <View key={day} style={[styles.hoursRow, isToday && styles.hoursRowToday]}>
-                    <Text style={[styles.hoursDay, isToday && styles.hoursDayToday]}>{dayLabels[day]}</Text>
-                    {isToday && <View style={styles.todayDot} />}
-                    <Text style={[styles.hoursTime, isToday && styles.hoursTimeToday]}>{hours}</Text>
-                  </View>
-                );
-              })}
-            </View>
-          )}
+          {/* ── Actions ─────────────────────────────────── */}
+          <View style={styles.actionRow}>
+            <TouchableOpacity style={styles.actionPrimary} activeOpacity={0.85} onPress={openDirections}>
+              <Ionicons name="navigate" size={16} color="#fff" />
+              <Text style={styles.actionPrimaryText}>Directions</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.actionSecondary, isFavorited && styles.actionSecondaryActive]}
+              onPress={handleToggleFavorite}
+              accessibilityLabel={isFavorited ? 'Remove favorite' : 'Add favorite'}
+            >
+              <Ionicons
+                name={isFavorited ? 'heart' : 'heart-outline'}
+                size={18}
+                color={isFavorited ? '#FF3B30' : '#fff'}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.actionSecondary}
+              onPress={handleShareFacility}
+              accessibilityLabel="Share facility"
+            >
+              <Ionicons name="share-outline" size={18} color="#fff" />
+            </TouchableOpacity>
+          </View>
         </View>
 
-        {/* ── Upcoming Runs Header ──────────────────────── */}
+        {/* ── Upcoming Runs ─────────────────────────────── */}
         <View style={styles.runsHeaderRow}>
           <Ionicons name="flash" size={18} color="#34C759" />
           <Text style={styles.runsHeaderTitle}>Upcoming Runs</Text>
@@ -632,11 +557,19 @@ export default function FacilityScreen() {
         </View>
       </View>
     );
-  }, [facility, isFavorited, reviews, user, gallerySlides, galleryIndex, allRuns.length, filteredRuns.length, openCloseStatus]);
+  }, [
+    facility,
+    isFavorited,
+    user,
+    gallerySlides,
+    galleryIndex,
+    filteredRuns.length,
+    openCloseStatus,
+  ]);
 
   type RunListItem =
     | { kind: 'run'; run: Run }
-    | { kind: 'empty'; key: string; message: string };
+    | { kind: 'empty'; key: string; message: string; discovery?: boolean };
 
   const runSections = useMemo(() => {
     const now = new Date();
@@ -645,17 +578,38 @@ export default function FacilityScreen() {
     const endOfWeek = new Date(now);
     endOfWeek.setDate(now.getDate() + 7);
 
-    const makeEmpty = (key: string, message: string): RunListItem => ({ kind: 'empty', key, message });
+    const makeEmpty = (key: string, message: string, discovery = false): RunListItem => ({
+      kind: 'empty',
+      key,
+      message,
+      discovery,
+    });
     const wrap = (run: Run): RunListItem => ({ kind: 'run', run });
 
     // If user selected a specific day, show a single section for that day.
     if (selectedDate) {
       const title = selectedDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
-      const data = filteredRuns.length > 0 ? filteredRuns.map(wrap) : [makeEmpty('empty-selected', 'No runs for this day.')];
+      const data =
+        filteredRuns.length > 0
+          ? filteredRuns.map(wrap)
+          : [makeEmpty('empty-selected', 'Nobody’s on the schedule. Be the one who pulls up first.', true)];
       return [{ title, data }];
     }
 
-    // Otherwise, group by day buckets (always show Today/Tomorrow/This Week headers).
+    // Thin / empty supply: one clear CTA instead of three dead-end rows
+    if (filteredRuns.length === 0) {
+      const message =
+        allRuns.length === 0
+          ? 'Quiet court. Host a run, or tap Notify me so you don’t miss the next one.'
+          : 'Nothing matches. Host one anyway, or clear filters and see what’s live.';
+      return [
+        {
+          title: 'Pull up',
+          data: [makeEmpty('empty-discovery', message, true)],
+        },
+      ];
+    }
+
     const todayRuns = filteredRuns.filter((r) => isSameDay(new Date(r.start_time), now));
     const tomorrowRuns = filteredRuns.filter((r) => isSameDay(new Date(r.start_time), tomorrow));
     const thisWeekRuns = filteredRuns.filter((r) => {
@@ -686,7 +640,7 @@ export default function FacilityScreen() {
     }
 
     return sections;
-  }, [filteredRuns, selectedDate]);
+  }, [filteredRuns, selectedDate, allRuns.length]);
 
   const primaryRun = filteredRuns[0] || null;
   const primaryRunTimeLabel = primaryRun
@@ -695,6 +649,33 @@ export default function FacilityScreen() {
 
   const renderRunItem = ({ item, index, section }: { item: RunListItem; index: number; section: { data: RunListItem[] } }) => {
     if (item.kind === 'empty') {
+      if (item.discovery) {
+        return (
+          <View style={styles.discoveryEmptyCard}>
+            <Text style={styles.discoveryEmptyTitle}>Be the first to pull up</Text>
+            <Text style={styles.discoveryEmptyText}>{item.message}</Text>
+            <TouchableOpacity style={styles.discoveryPrimaryBtn} onPress={openHostRun} activeOpacity={0.85}>
+              <Ionicons name="add" size={18} color="#fff" />
+              <Text style={styles.discoveryPrimaryBtnText}>Host a run</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.discoveryNotifyBtn}
+              onPress={handleToggleFavorite}
+              activeOpacity={0.7}
+              accessibilityLabel={isFavorited ? 'Stop notifications' : 'Get notified about new runs'}
+            >
+              <Ionicons
+                name={isFavorited ? 'notifications' : 'notifications-outline'}
+                size={15}
+                color={isFavorited ? '#34C759' : 'rgba(255,255,255,0.65)'}
+              />
+              <Text style={[styles.discoveryNotifyText, isFavorited && styles.discoveryNotifyTextActive]}>
+                {isFavorited ? 'You’re locked in' : 'Notify me'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        );
+      }
       return (
         <View style={styles.sectionEmptyRow}>
           <Text style={styles.sectionEmptyText}>{item.message}</Text>
@@ -720,94 +701,242 @@ export default function FacilityScreen() {
     const avgRating = facility?.average_rating ?? 0;
     const totalReviews = reviews.length;
 
+    const amenityIcons: { [key: string]: string } = {
+      parking: 'car-outline',
+      restrooms: 'business-outline',
+      restroom: 'business-outline',
+      equipment: 'basketball-outline',
+      water: 'water-outline',
+      lighting: 'bulb-outline',
+      seating: 'people-outline',
+    };
+
+    const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+    const dayLabels: { [key: string]: string } = {
+      monday: 'Mon',
+      tuesday: 'Tue',
+      wednesday: 'Wed',
+      thursday: 'Thu',
+      friday: 'Fri',
+      saturday: 'Sat',
+      sunday: 'Sun',
+    };
+    const todayName = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][
+      new Date().getDay()
+    ];
+
+    const hasAbout =
+      !!facility &&
+      (!!facility.description?.trim() ||
+        !!facility.phone ||
+        !!facility.website ||
+        (facility.amenities && facility.amenities.length > 0) ||
+        (facility.operating_hours && Object.keys(facility.operating_hours).length > 0));
+
     return (
-      <View style={styles.reviewsSection}>
-        {/* ── Section Header ────────────────────── */}
-        <View style={styles.reviewsHeaderRow}>
-          <Ionicons name="star" size={18} color="#FFD700" />
-          <Text style={styles.reviewsSectionTitle}>Reviews</Text>
-          {totalReviews > 0 && (
-            <View style={styles.reviewsBadge}>
-              <Text style={styles.reviewsBadgeText}>{totalReviews}</Text>
-            </View>
-          )}
-        </View>
-
-        {totalReviews > 0 ? (
-          <>
-            {/* ── Star Breakdown Card ────────────────── */}
-            <View style={styles.breakdownCard}>
-              <View style={styles.breakdownLeft}>
-                <Text style={styles.breakdownBigNum}>{avgRating > 0 ? avgRating.toFixed(1) : '—'}</Text>
-                <View style={styles.breakdownStarsRow}>
-                  {[1, 2, 3, 4, 5].map((s) => (
-                    <Ionicons
-                      key={s}
-                      name={s <= Math.round(avgRating) ? 'star' : 'star-outline'}
-                      size={14}
-                      color="#FFD700"
-                    />
-                  ))}
-                </View>
-                <Text style={styles.breakdownTotal}>{totalReviews} review{totalReviews !== 1 ? 's' : ''}</Text>
+      <View style={styles.footerWrap}>
+        {hasAbout ? (
+          <View style={styles.aboutSection}>
+            <TouchableOpacity
+              style={styles.aboutToggle}
+              onPress={() => {
+                mediumHaptic();
+                setAboutExpanded((v) => !v);
+              }}
+              activeOpacity={0.85}
+            >
+              <View style={styles.aboutToggleLeft}>
+                <Ionicons name="information-circle-outline" size={18} color="#34C759" />
+                <Text style={styles.aboutToggleTitle}>About this place</Text>
               </View>
-              <View style={styles.breakdownBars}>
-                {[...starBreakdown].reverse().map((row) => (
-                  <View key={row.stars} style={styles.barRow}>
-                    <Text style={styles.barLabel}>{row.stars}</Text>
-                    <View style={styles.barTrack}>
-                      <View style={[styles.barFill, { width: `${Math.max(row.pct * 100, 2)}%` }]} />
-                    </View>
-                    <Text style={styles.barCount}>{row.count}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
+              <Ionicons
+                name={aboutExpanded ? 'chevron-up' : 'chevron-down'}
+                size={18}
+                color="rgba(255,255,255,0.5)"
+              />
+            </TouchableOpacity>
 
-            {/* ── Individual Review Cards ────────────── */}
-            {reviews.map((review) => (
-              <View key={review.id} style={styles.reviewCard}>
-                <View style={styles.reviewHeader}>
-                  <View style={styles.reviewAuthorRow}>
-                    <View style={styles.reviewAvatarCircle}>
-                      <Text style={styles.reviewAvatarLetter}>
-                        {(review.user?.name || 'A').charAt(0).toUpperCase()}
-                      </Text>
-                    </View>
-                    <View>
-                      <Text style={styles.reviewAuthor}>{review.user?.name || 'Anonymous'}</Text>
-                      <Text style={styles.reviewDate}>{new Date(review.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</Text>
+            {aboutExpanded && facility ? (
+              <View style={styles.aboutBody}>
+                {facility.description && facility.description.trim().length > 0 ? (
+                  <Text style={styles.descriptionText}>{facility.description}</Text>
+                ) : null}
+
+                {(facility.phone || facility.website) && (
+                  <View style={styles.contactRow}>
+                    {facility.phone ? (
+                      <TouchableOpacity
+                        style={styles.contactChip}
+                        onPress={() => Linking.openURL(`tel:${facility.phone!.replace(/\D/g, '')}`)}
+                      >
+                        <Ionicons name="call-outline" size={14} color="#34C759" />
+                        <Text style={styles.contactChipText}>{facility.phone}</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    {facility.website ? (
+                      <TouchableOpacity
+                        style={styles.contactChip}
+                        onPress={() =>
+                          Linking.openURL(
+                            facility.website!.startsWith('http')
+                              ? facility.website!
+                              : `https://${facility.website}`
+                          )
+                        }
+                      >
+                        <Ionicons name="globe-outline" size={14} color="#34C759" />
+                        <Text style={styles.contactChipText} numberOfLines={1}>
+                          {facility.website!.replace(/^https?:\/\//, '')}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                )}
+
+                {facility.amenities && facility.amenities.length > 0 ? (
+                  <View style={styles.amenitiesContainer}>
+                    <Text style={styles.sectionTitle}>Amenities</Text>
+                    <View style={styles.amenitiesList}>
+                      {facility.amenities.map((amenity, index) => (
+                        <View key={index} style={styles.amenityItem}>
+                          <Ionicons
+                            name={(amenityIcons[amenity.toLowerCase()] || 'checkmark-circle-outline') as any}
+                            size={14}
+                            color="#34C759"
+                          />
+                          <Text style={styles.amenityText}>
+                            {`${amenity.charAt(0).toUpperCase()}${amenity.slice(1)}`}
+                          </Text>
+                        </View>
+                      ))}
                     </View>
                   </View>
-                  <View style={styles.reviewRating}>
-                    {[1, 2, 3, 4, 5].map((star) => (
+                ) : null}
+
+                {facility.operating_hours && Object.keys(facility.operating_hours).length > 0 ? (
+                  <View style={styles.operatingHoursContainer}>
+                    <Text style={styles.sectionTitle}>Hours</Text>
+                    {days.map((day) => {
+                      const hours = facility.operating_hours?.[day];
+                      if (!hours) return null;
+                      const isToday = day === todayName;
+                      return (
+                        <View key={day} style={[styles.hoursRow, isToday && styles.hoursRowToday]}>
+                          <Text style={[styles.hoursDay, isToday && styles.hoursDayToday]}>
+                            {dayLabels[day]}
+                          </Text>
+                          {isToday ? <View style={styles.todayDot} /> : null}
+                          <Text style={[styles.hoursTime, isToday && styles.hoursTimeToday]}>
+                            {hours}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        <View style={styles.reviewsSection}>
+          <View style={styles.reviewsHeaderRow}>
+            <Ionicons name="star" size={18} color="#FFD700" />
+            <Text style={styles.reviewsSectionTitle}>Reviews</Text>
+            {totalReviews > 0 && (
+              <View style={styles.reviewsBadge}>
+                <Text style={styles.reviewsBadgeText}>{totalReviews}</Text>
+              </View>
+            )}
+          </View>
+
+          {totalReviews > 0 ? (
+            <>
+              <View style={styles.breakdownCard}>
+                <View style={styles.breakdownLeft}>
+                  <Text style={styles.breakdownBigNum}>
+                    {avgRating > 0 ? avgRating.toFixed(1) : '—'}
+                  </Text>
+                  <View style={styles.breakdownStarsRow}>
+                    {[1, 2, 3, 4, 5].map((s) => (
                       <Ionicons
-                        key={star}
-                        name={star <= review.rating ? 'star' : 'star-outline'}
-                        size={12}
+                        key={s}
+                        name={s <= Math.round(avgRating) ? 'star' : 'star-outline'}
+                        size={14}
                         color="#FFD700"
                       />
                     ))}
                   </View>
+                  <Text style={styles.breakdownTotal}>
+                    {totalReviews} review{totalReviews !== 1 ? 's' : ''}
+                  </Text>
                 </View>
-                {review.comment ? <Text style={styles.reviewComment}>{review.comment}</Text> : null}
+                <View style={styles.breakdownBars}>
+                  {[...starBreakdown].reverse().map((row) => (
+                    <View key={row.stars} style={styles.barRow}>
+                      <Text style={styles.barLabel}>{row.stars}</Text>
+                      <View style={styles.barTrack}>
+                        <View style={[styles.barFill, { width: `${Math.max(row.pct * 100, 2)}%` }]} />
+                      </View>
+                      <Text style={styles.barCount}>{row.count}</Text>
+                    </View>
+                  ))}
+                </View>
               </View>
-            ))}
-          </>
-        ) : (
-          <View style={styles.noReviewsCard}>
-            <Ionicons name="chatbubble-outline" size={32} color="rgba(255,255,255,0.2)" />
-            <Text style={styles.noReviewsText}>No reviews yet</Text>
-            <Text style={styles.noReviewsSub}>Be the first to share your experience!</Text>
-            {user && (
-              <TouchableOpacity style={styles.writeReviewBtn} onPress={() => setShowReviewModal(true)}>
-                <Ionicons name="create-outline" size={16} color="#fff" />
-                <Text style={styles.writeReviewBtnText}>Write a Review</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
-        <View style={{ height: 120 }} />
+
+              {reviews.map((review) => (
+                <View key={review.id} style={styles.reviewCard}>
+                  <View style={styles.reviewHeader}>
+                    <View style={styles.reviewAuthorRow}>
+                      <View style={styles.reviewAvatarCircle}>
+                        <Text style={styles.reviewAvatarLetter}>
+                          {(review.user?.name || 'A').charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                      <View>
+                        <Text style={styles.reviewAuthor}>{review.user?.name || 'Anonymous'}</Text>
+                        <Text style={styles.reviewDate}>
+                          {new Date(review.created_at).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                          })}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.reviewRating}>
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Ionicons
+                          key={star}
+                          name={star <= review.rating ? 'star' : 'star-outline'}
+                          size={12}
+                          color="#FFD700"
+                        />
+                      ))}
+                    </View>
+                  </View>
+                  {review.comment ? <Text style={styles.reviewComment}>{review.comment}</Text> : null}
+                </View>
+              ))}
+            </>
+          ) : (
+            <View style={styles.noReviewsCard}>
+              <Ionicons name="chatbubble-outline" size={32} color="rgba(255,255,255,0.2)" />
+              <Text style={styles.noReviewsText}>No reviews yet</Text>
+              <Text style={styles.noReviewsSub}>Be the first to share your experience!</Text>
+              {user && (
+                <TouchableOpacity
+                  style={styles.writeReviewBtn}
+                  onPress={openReviewModal}
+                >
+                  <Ionicons name="create-outline" size={16} color="#fff" />
+                  <Text style={styles.writeReviewBtnText}>Write a Review</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+          <View style={{ height: 120 }} />
+        </View>
       </View>
     );
   };
@@ -830,12 +959,9 @@ export default function FacilityScreen() {
         </TouchableOpacity>
         <Text style={styles.topTitle}>Facility</Text>
         <View style={styles.topBarRight}>
-          <TouchableOpacity onPress={handleShareFacility} style={styles.reviewButton}>
-            <Ionicons name="share-outline" size={20} color="#fff" />
-          </TouchableOpacity>
           {user && (
             <TouchableOpacity
-              onPress={() => setShowReviewModal(true)}
+              onPress={openReviewModal}
               style={styles.reviewButton}
             >
               <Ionicons name="star-outline" size={20} color="#fff" />
@@ -850,11 +976,18 @@ export default function FacilityScreen() {
                 })
               }
               style={styles.adminBtn}
+              accessibilityLabel="Add run as admin"
             >
               <Ionicons name="add" size={18} color="#0a1a10" />
             </TouchableOpacity>
           ) : (
-            <View style={{ width: 40 }} />
+            <TouchableOpacity
+              onPress={openHostRun}
+              style={styles.adminBtn}
+              accessibilityLabel="Host a run"
+            >
+              <Ionicons name="add" size={18} color="#0a1a10" />
+            </TouchableOpacity>
           )}
         </View>
       </View>
@@ -916,14 +1049,6 @@ export default function FacilityScreen() {
             </TouchableOpacity>
           ) : null}
         </View>
-        {primaryRun && (
-          <View style={styles.nextRunHint}>
-            <Ionicons name="flash-outline" size={14} color="#34C759" />
-            <Text style={styles.nextRunHintText}>
-              Next run: {primaryRun.format} at {primaryRunTimeLabel}
-            </Text>
-          </View>
-        )}
       </View>
 
       <SectionList
@@ -975,7 +1100,7 @@ export default function FacilityScreen() {
             animated: true,
           })
         }
-        style={{ bottom: 210 }}
+        style={{ bottom: 100 }}
       />
 
       <ScrollToTopButton
@@ -994,27 +1119,28 @@ export default function FacilityScreen() {
             animated: true,
           });
         }}
-        style={{ bottom: 150 }}
+        style={{ bottom: 160 }}
       />
 
       {/* Sticky action rail */}
       <View style={styles.actionRail}>
         <TouchableOpacity
-          style={[styles.railButton, !primaryRun && styles.railButtonDisabled]}
-          onPress={() =>
-            primaryRun &&
-            router.push({ pathname: '/run-details', params: { runId: primaryRun.id } })
-          }
-          disabled={!primaryRun}
+          style={styles.railButton}
+          onPress={() => {
+            if (primaryRun) {
+              router.push({ pathname: '/run-details', params: { runId: primaryRun.id } });
+            } else {
+              openHostRun();
+            }
+          }}
+          activeOpacity={0.85}
         >
-          <Ionicons name="flash" size={16} color="#fff" />
-          <Text style={styles.railButtonText}>{primaryRun ? 'Join Next Run' : 'No Runs Yet'}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.railIconButton} onPress={openDirections}>
-          <Ionicons name="navigate-outline" size={18} color="#34C759" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.railIconButton} onPress={handleShareFacility}>
-          <Ionicons name="share-social-outline" size={18} color="#34C759" />
+          <Ionicons name={primaryRun ? 'flash' : 'add'} size={16} color="#fff" />
+          <Text style={styles.railButtonText}>
+            {primaryRun
+              ? `Pull up · ${primaryRun.format}${primaryRunTimeLabel ? ` · ${primaryRunTimeLabel}` : ''}`
+              : 'Host the first run'}
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -1023,7 +1149,7 @@ export default function FacilityScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Write a Review</Text>
+              <Text style={styles.modalTitle}>{userReview ? 'Edit Your Review' : 'Write a Review'}</Text>
               <TouchableOpacity
                 onPress={() => {
                   setShowReviewModal(false);
@@ -1097,9 +1223,6 @@ const styles = StyleSheet.create({
   gallerySlide: { width: SCREEN_WIDTH, height: GALLERY_HEIGHT, position: 'relative' },
   galleryImage: { width: '100%', height: '100%', backgroundColor: 'rgba(255,255,255,0.06)' },
   galleryGradient: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 100 },
-  galleryDirectionsBtn: { position: 'absolute', bottom: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#34C759', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20 },
-  galleryDirectionsBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
-  galleryFavBtn: { position: 'absolute', top: 14, right: 14, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   dotsRow: { position: 'absolute', bottom: 14, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.35)' },
   dotActive: { width: 20, borderRadius: 3, backgroundColor: '#fff' },
@@ -1107,92 +1230,81 @@ const styles = StyleSheet.create({
   slideLabelText: { color: '#fff', fontSize: 11, fontWeight: '600' },
 
   // ── Facility Info Header ───────────────────────
-  facilityHeader: { padding: 16 },
-  heroStatsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 14,
-  },
-  heroStatCard: {
-    flex: 1,
-    backgroundColor: Colors.surfaceCard,
-    borderWidth: 1,
-    borderColor: Colors.surfaceCardBorder,
-    borderRadius: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-  },
-  heroStatValue: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  heroStatLabel: {
-    color: 'rgba(255,255,255,0.5)',
-    fontSize: 10,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
+  facilityHeader: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
   name: { color: '#fff', fontSize: 24, fontWeight: '800', marginBottom: 10 },
-  infoMetaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 },
+  infoMetaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
   sportBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(52,199,89,0.12)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
   sportBadgeText: { color: '#34C759', fontSize: 12, fontWeight: '700' },
   ratingContainer: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   ratingText: { color: '#fff', fontSize: 13, fontWeight: '700' },
   reviewCount: { color: 'rgba(255,255,255,0.5)', fontSize: 12 },
   noRatingText: { color: 'rgba(255,255,255,0.4)', fontSize: 12, fontStyle: 'italic' },
-  runsCountBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(90,200,250,0.12)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
-  runsCountText: { color: '#5ac8fa', fontSize: 12, fontWeight: '700' },
   addressRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 14 },
   addressText: { color: 'rgba(255,255,255,0.55)', fontSize: 13, flex: 1 },
-  openCloseBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, marginBottom: 12 },
+  openCloseBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
   openCloseBadgeOpen: { backgroundColor: 'rgba(52,199,89,0.15)' },
   openCloseBadgeClosed: { backgroundColor: 'rgba(142,142,147,0.15)' },
-  openCloseBadgeText: { fontSize: 13, fontWeight: '700' },
+  openCloseBadgeText: { fontSize: 12, fontWeight: '700' },
   openCloseBadgeTextOpen: { color: '#34C759' },
   openCloseBadgeTextClosed: { color: '#8e8e93' },
-  directionsCta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#34C759', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 16, marginBottom: 16 },
-  directionsCtaText: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  descriptionContainer: { marginBottom: 16 },
-  infoCard: {
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 4,
+  },
+  actionPrimary: {
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#34C759',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  actionPrimaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  actionSecondary: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     backgroundColor: Colors.surfaceCard,
     borderWidth: 1,
     borderColor: Colors.surfaceCardBorder,
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  descriptionText: { color: 'rgba(255,255,255,0.8)', fontSize: 14, lineHeight: 22 },
-  contactRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 },
+  actionSecondaryActive: {
+    borderColor: 'rgba(255,59,48,0.35)',
+    backgroundColor: 'rgba(255,59,48,0.12)',
+  },
+  descriptionText: { color: 'rgba(255,255,255,0.8)', fontSize: 14, lineHeight: 22, marginBottom: 12 },
+  contactRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
   contactChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(52,199,89,0.12)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, maxWidth: '100%' },
-  contactChipText: { color: '#34C759', fontSize: 13, fontWeight: '600', flex: 1 },
+  contactChipText: { color: '#34C759', fontSize: 13, fontWeight: '600', flexShrink: 1 },
 
   // ── Amenities ──────────────────────────────────
   amenitiesContainer: {
-    marginBottom: 16,
-    backgroundColor: Colors.surfaceCard,
+    marginBottom: 12,
+    backgroundColor: 'rgba(255,255,255,0.03)',
     borderWidth: 1,
     borderColor: Colors.surfaceCardBorder,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 14,
+    padding: 12,
   },
-  sectionTitle: { color: '#fff', fontSize: 15, fontWeight: '700', marginBottom: 10 },
+  sectionTitle: { color: '#fff', fontSize: 14, fontWeight: '700', marginBottom: 10 },
   amenitiesList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   amenityItem: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(52,199,89,0.1)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
   amenityText: { color: '#34C759', fontSize: 12, fontWeight: '600' },
 
   // ── Operating Hours ────────────────────────────
   operatingHoursContainer: {
-    marginBottom: 8,
-    backgroundColor: Colors.surfaceCard,
+    marginBottom: 4,
+    backgroundColor: 'rgba(255,255,255,0.03)',
     borderWidth: 1,
     borderColor: Colors.surfaceCardBorder,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 14,
+    padding: 12,
   },
   hoursRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' },
   hoursRowToday: { backgroundColor: 'rgba(52,199,89,0.06)', marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 8 },
@@ -1202,43 +1314,95 @@ const styles = StyleSheet.create({
   hoursTime: { color: 'rgba(255,255,255,0.5)', fontSize: 13 },
   hoursTimeToday: { color: 'rgba(255,255,255,0.85)', fontWeight: '600' },
 
+  // ── About ──────────────────────────────────────
+  footerWrap: { marginTop: 8 },
+  aboutSection: {
+    marginHorizontal: 16,
+    marginTop: 16,
+    marginBottom: 8,
+    backgroundColor: Colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
+  aboutToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+  },
+  aboutToggleLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  aboutToggleTitle: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  aboutBody: { paddingHorizontal: 14, paddingBottom: 14, borderTopWidth: 1, borderTopColor: Colors.surfaceCardBorder },
+
   // ── Upcoming Runs Header ───────────────────────
-  runsHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
+  runsHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
   runsHeaderTitle: { color: '#fff', fontSize: 18, fontWeight: '800', flex: 1 },
   runsHeaderBadge: { backgroundColor: 'rgba(52,199,89,0.15)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
   runsHeaderBadgeText: { color: '#34C759', fontSize: 12, fontWeight: '700' },
 
   // ── Sticky Filters ─────────────────────────────
-  stickyFilters: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)', backgroundColor: 'rgba(8,57,22,0.92)' },
+  stickyFilters: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: Colors.surfaceCardBorder, backgroundColor: Colors.surfaceCard },
   dateFiltersContainer: { flexDirection: 'row', gap: 8, paddingVertical: 8 },
   dateChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
   dateChipSelected: { backgroundColor: '#fff', borderColor: '#fff' },
   dateChipText: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '600' },
   dateChipTextSelected: { color: '#0a1a10', fontWeight: '700' },
-  timeFiltersContainer: { flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' },
+  timeFiltersContainer: { flexDirection: 'row', gap: 8, marginTop: 4, flexWrap: 'wrap' },
   timeChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
   timeChipSelected: { backgroundColor: '#34C759', borderColor: '#34C759' },
   timeChipText: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '600' },
   timeChipTextSelected: { color: '#fff', fontWeight: '700' },
-  nextRunHint: {
-    marginTop: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(52,199,89,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(52,199,89,0.24)',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-  },
-  nextRunHintText: { color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '700' },
 
   // ── Section Headers ────────────────────────────
   sectionHeader: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 10, backgroundColor: 'transparent' },
   sectionHeaderText: { color: 'rgba(255,255,255,0.9)', fontSize: 14, fontWeight: '800', letterSpacing: 0.2 },
   sectionEmptyRow: { marginLeft: 40, marginRight: 16, marginBottom: 12, padding: 14, borderRadius: 14, backgroundColor: Colors.surfaceCard, borderWidth: 1, borderColor: Colors.surfaceCardBorder },
   sectionEmptyText: { color: 'rgba(255,255,255,0.5)', fontSize: 13, fontWeight: '600' },
+  discoveryEmptyCard: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    paddingVertical: 22,
+    paddingHorizontal: 18,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+  },
+  discoveryEmptyTitle: { color: '#fff', fontSize: 17, fontWeight: '800', marginBottom: 6, letterSpacing: -0.2 },
+  discoveryEmptyText: {
+    color: 'rgba(255,255,255,0.5)',
+    fontSize: 13,
+    fontWeight: '500',
+    textAlign: 'center',
+    lineHeight: 19,
+    marginBottom: 18,
+    maxWidth: 280,
+  },
+  discoveryPrimaryBtn: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#34C759',
+    paddingVertical: 13,
+    borderRadius: 12,
+  },
+  discoveryPrimaryBtnText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  discoveryNotifyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 14,
+    paddingVertical: 4,
+  },
+  discoveryNotifyText: { color: 'rgba(255,255,255,0.55)', fontSize: 13, fontWeight: '600' },
+  discoveryNotifyTextActive: { color: '#34C759' },
 
   // ── Timeline ───────────────────────────────────
   timelineRow: { flexDirection: 'row', paddingLeft: 16 },
@@ -1248,7 +1412,7 @@ const styles = StyleSheet.create({
   timelineCardWrap: { flex: 1 },
 
   // ── Reviews Section ────────────────────────────
-  reviewsSection: { marginTop: 24, paddingHorizontal: 16 },
+  reviewsSection: { marginTop: 16, paddingHorizontal: 16 },
   reviewsHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
   reviewsSectionTitle: { color: '#fff', fontSize: 18, fontWeight: '800', flex: 1 },
   reviewsBadge: { backgroundColor: 'rgba(255,215,0,0.15)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
@@ -1326,16 +1490,6 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
     fontWeight: '800',
-  },
-  railIconButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });
 

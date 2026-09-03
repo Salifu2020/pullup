@@ -286,7 +286,7 @@ export function FacilityCard({
               <Text style={[styles.runsPillText, hasUpcomingRuns ? styles.runsPillTextActive : styles.runsPillTextEmpty]}>
                 {hasUpcomingRuns
                   ? `${upcomingRunsCount} run${upcomingRunsCount !== 1 ? 's' : ''}`
-                  : 'No upcoming runs'}
+                  : 'Open to pull up'}
               </Text>
             </View>
             <View style={styles.viewCta}>
