@@ -45,7 +45,7 @@ import { cacheFacilities, getCachedFacilities } from '../../src/services/offline
 import { parseFacilities } from '../../src/utils/validation';
 import { T, Colors, FontSize, FontWeight } from '../../src/styles/typography';
 import { NotificationBell } from '../../src/components/NotificationBell';
-import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { useBottomTabBarHeight } from 'expo-router/js-tabs';
 
 type SortOption = 'name' | 'distance';
 
