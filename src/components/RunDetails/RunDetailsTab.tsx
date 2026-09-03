@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -13,7 +13,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Run } from '../../types';
 import { User } from '../../types';
-import { WaitlistParticipant, RunTagSuggestion } from '../../types';
+import { WaitlistParticipant, RunTagSuggestion, RunTagCategory } from '../../types';
 import { RunPlaylist } from '../../services/musicIntegration';
 import { WeatherAlert, WeatherAtTime } from '../../services/weather';
 import { MusicPlaylistCard } from '../MusicPlaylistCard';
@@ -25,6 +25,9 @@ import { showAppError } from '../../utils/appAlert';
 import { REMINDER_MINUTE_OPTIONS } from '../../constants/reminders';
 import { CHECK_IN_DISTANCE_NEAR_THRESHOLD_MILES } from '../../constants/checkIn';
 import { Colors } from '../../styles/typography';
+import { getCategoryDisplayName } from '../../services/runTags';
+import { formatNextWeekLabel } from '../../utils/nextWeekRun';
+import { mediumHaptic } from '../../utils/haptics';
 
 interface StatusInfo {
   label: string;
@@ -132,6 +135,38 @@ export function RunDetailsTab({
   formatTime,
 }: RunDetailsTabProps) {
   const router = useRouter();
+  const isHost = !!user && run.created_by === user.id;
+  const showHostNextWeek =
+    isHost && run.status !== 'cancelled' && run.status !== 'completed' && !!run.id;
+  const nextWeekLabel = formatNextWeekLabel(run.start_time);
+  const tagsByCategory = useMemo(() => {
+    const order: RunTagCategory[] = ['intensity', 'skill', 'social', 'equipment', 'special'];
+    return order
+      .map((category) => ({
+        category,
+        tags: tagDetails.filter((t) => t.category === category),
+      }))
+      .filter((g) => g.tags.length > 0);
+  }, [tagDetails]);
+  const durationLabel = (() => {
+    if (!run.duration_minutes) return null;
+    const m = run.duration_minutes;
+    const core =
+      m >= 60
+        ? `${Math.floor(m / 60)}h${m % 60 > 0 ? ` ${m % 60}m` : ''}`
+        : `${m}m`;
+    const ends = new Date(new Date(run.start_time).getTime() + m * 60000).toLocaleTimeString(
+      'en-US',
+      { hour: 'numeric', minute: '2-digit', hour12: true }
+    );
+    return `${core} · ends ~${ends}`;
+  })();
+
+  const openSameTimeNextWeek = () => {
+    if (!run.id) return;
+    mediumHaptic();
+    router.push({ pathname: '/create-run', params: { rematchRunId: run.id } });
+  };
 
   return (
     <>
@@ -155,34 +190,155 @@ export function RunDetailsTab({
                 onPress={() => onSetActiveTab('discussion')}
               >
                 <Ionicons name="star" size={16} color="#fff" />
-                <Text style={styles.postRunBtnText}>Rate Players</Text>
+                <Text style={styles.postRunBtnText}>Rate players</Text>
               </TouchableOpacity>
-              {run.id && (
-                <>
-                  <TouchableOpacity
-                    style={styles.postRunBtn}
-                    onPress={() =>
-                      router.push({ pathname: '/create-run', params: { rematchRunId: run.id } })
-                    }
-                  >
-                    <Ionicons name="refresh" size={16} color="#fff" />
-                    <Text style={styles.postRunBtnText}>Quick Rematch</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.postRunBtnSecondary}
-                    onPress={() =>
-                      router.push({ pathname: '/run-recap', params: { runId: run.id } })
-                    }
-                  >
-                    <Ionicons name="stats-chart" size={16} color="#34C759" />
-                    <Text style={styles.postRunBtnSecondaryText}>View Recap</Text>
-                  </TouchableOpacity>
-                </>
-              )}
+              {run.id ? (
+                <TouchableOpacity
+                  style={styles.postRunBtnSecondary}
+                  onPress={() =>
+                    router.push({ pathname: '/run-recap', params: { runId: run.id } })
+                  }
+                >
+                  <Ionicons name="stats-chart" size={16} color="#34C759" />
+                  <Text style={styles.postRunBtnSecondaryText}>Recap</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
+            {run.id ? (
+              <TouchableOpacity onPress={openSameTimeNextWeek} activeOpacity={0.7} style={styles.postRunNextWeekWrap}>
+                <Text style={styles.postRunNextWeekLink}>Post this game again</Text>
+                <Text style={styles.postRunNextWeekSub}>{nextWeekLabel} · same court and format</Text>
+              </TouchableOpacity>
+            ) : null}
           </LinearGradient>
         </View>
       )}
+
+      {/* This game */}
+      <View style={styles.summaryCard}>
+        <View style={styles.cardTitleRow}>
+          <View style={styles.cardTitleAccent} />
+          <Text style={styles.cardTitle}>This game</Text>
+        </View>
+
+        {spotsLeftMessage ? (
+          <View style={styles.alertRow}>
+            <Ionicons name="warning" size={15} color="#FF9500" />
+            <Text style={styles.alertText}>{spotsLeftMessage}</Text>
+          </View>
+        ) : null}
+
+        {status === 'full' && waitlistList.length > 0 ? (
+          <View style={styles.alertRow}>
+            <Ionicons name="people-outline" size={15} color="#FF9500" />
+            <Text style={styles.alertText}>
+              {waitlistList.length === 1
+                ? '1 person on waitlist'
+                : `${waitlistList.length} people on waitlist`}
+              {waitlistStatus ? ` · you're #${waitlistStatus.position}` : ''}
+            </Text>
+          </View>
+        ) : null}
+
+        <View style={styles.factList}>
+          <View style={styles.factRow}>
+            <Text style={styles.factLabel}>When</Text>
+            <Text style={styles.factValue}>{`${formatDate(run.start_time)}\n${formatTime(run.start_time)}`}</Text>
+          </View>
+          <View style={styles.factRow}>
+            <Text style={styles.factLabel}>Format</Text>
+            <Text style={styles.factValue}>{run.format}</Text>
+          </View>
+          <View style={styles.factRow}>
+            <Text style={styles.factLabel}>Players</Text>
+            <Text style={styles.factValue}>{`${playerCount} / ${run.max_players}`}</Text>
+          </View>
+          {durationLabel ? (
+            <View style={styles.factRow}>
+              <Text style={styles.factLabel}>Length</Text>
+              <Text style={styles.factValue}>{durationLabel}</Text>
+            </View>
+          ) : null}
+          <View style={styles.factRow}>
+            <Text style={styles.factLabel}>Fee</Text>
+            <Text style={styles.factValue}>
+              {(run.price_cents ?? 0) > 0
+                ? `$${((run.price_cents ?? 0) / 100).toFixed(2)}`
+                : 'Free'}
+            </Text>
+          </View>
+        </View>
+
+        {tagsByCategory.length > 0 ? (
+          <View style={styles.tagsBlock}>
+            {tagsByCategory.map((group) => (
+              <View key={group.category} style={styles.tagGroup}>
+                <Text style={styles.tagGroupLabel}>{getCategoryDisplayName(group.category)}</Text>
+                <View style={styles.tagsContainer}>
+                  {group.tags.map((tag) => (
+                    <View
+                      key={tag.tag_name}
+                      style={[styles.tagBadge, { backgroundColor: tag.color + '22' }]}
+                    >
+                      {tag.icon ? <Ionicons name={tag.icon as any} size={12} color={tag.color} /> : null}
+                      <Text style={[styles.tagBadgeText, { color: tag.color }]}>{tag.display_name}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        <View style={{ marginTop: 12 }}>
+          <FillProbabilityBadge runId={run.id} variant="compact" />
+        </View>
+
+        {distance !== null ? (
+          <TouchableOpacity
+            style={styles.directionsRow}
+            activeOpacity={0.8}
+            onPress={async () => {
+              if (!run.facility) return;
+              const ok = await openDirections({
+                latitude: run.facility.latitude,
+                longitude: run.facility.longitude,
+                address: run.facility.address,
+                label: run.facility.name,
+              });
+              if (!ok) showAppError(undefined, 'Could not open directions');
+            }}
+          >
+            <Ionicons name="navigate-outline" size={16} color="#34C759" />
+            <Text style={styles.directionsRowText}>
+              {distance < CHECK_IN_DISTANCE_NEAR_THRESHOLD_MILES
+                ? `${Math.round(distance * 5280)} ft away`
+                : `${distance.toFixed(2)} mi away`}
+            </Text>
+            <Text style={styles.directionsLinkText}>Open maps</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {isJoined && !checkedIn ? (
+          <Text style={styles.checkInHint}>
+            {canCheckIn ? 'Close enough to check in.' : 'Check-in unlocks within 100m of the court.'}
+          </Text>
+        ) : null}
+      </View>
+
+      {showHostNextWeek ? (
+        <View style={styles.hostNextCard}>
+          <Text style={styles.cardEyebrow}>Host</Text>
+          <Text style={styles.hostNextTitle}>Post next week’s game</Text>
+          <Text style={styles.hostNextBody}>
+            Creates a new run at this court on {nextWeekLabel} — same format, roster size, and fee. You can edit before you publish.
+          </Text>
+          <TouchableOpacity style={styles.hostNextBtn} onPress={openSameTimeNextWeek} activeOpacity={0.85}>
+            <Text style={styles.hostNextBtnText}>Continue</Text>
+            <Ionicons name="arrow-forward" size={16} color="#fff" />
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {/* Friends Going Callout */}
       {friendsGoing.length > 0 ? (
@@ -244,172 +400,6 @@ export function RunDetailsTab({
           <Ionicons name="share-outline" size={18} color="#34C759" />
         </TouchableOpacity>
       ) : null}
-
-      {/* Summary Card */}
-      <View style={styles.summaryCard}>
-        <View style={styles.summaryTopRow}>
-          <View style={[styles.statusBadge, { backgroundColor: statusInfo.color + '20' }]}>
-            <Ionicons name={statusInfo.icon as any} size={16} color={statusInfo.color} />
-            <Text style={[styles.statusText, { color: statusInfo.color }]}>
-              {statusInfo.label}
-            </Text>
-          </View>
-          <View style={styles.summaryTopRight}>
-            {run.template_id ? (
-              <View style={styles.templateBadge}>
-                <Ionicons name="repeat" size={14} color="#AF52DE" />
-                <Text style={styles.templateBadgeText}>Recurring</Text>
-              </View>
-            ) : null}
-            {isJoined ? (
-              <View style={styles.joinedPill}>
-                <Ionicons name="checkmark-circle" size={14} color="#34C759" />
-                <Text style={styles.joinedPillText}>
-                  {checkedIn ? 'Checked in' : 'In Game'}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        </View>
-
-        {(status === 'upcoming' || status === 'confirmed') &&
-          countdown &&
-          timeUntil &&
-          timeUntil.totalSeconds > 0 ? (
-          <View style={styles.summaryLineRow}>
-            <Ionicons name="time-outline" size={16} color="#5ac8fa" />
-            <Text style={styles.summaryLineText}>{`Starts in ${countdown}`}</Text>
-          </View>
-        ) : null}
-
-        {spotsLeftMessage ? (
-          <View style={styles.summaryLineRow}>
-            <Ionicons name="warning" size={16} color="#FF9500" />
-            <Text style={styles.summaryLineText}>{spotsLeftMessage}</Text>
-          </View>
-        ) : null}
-
-        {status === 'full' && waitlistList.length > 0 && (
-          <View style={styles.summaryLineRow}>
-            <Ionicons name="people-outline" size={16} color="#FF9500" />
-            <Text style={styles.summaryLineText}>
-              {waitlistList.length === 1
-                ? '1 person on waitlist'
-                : `${waitlistList.length} people on waitlist`}
-              {waitlistStatus ? ` • You're #${waitlistStatus.position}` : ''}
-            </Text>
-          </View>
-        )}
-
-        {(run.price_cents ?? 500) > 0 && (
-          <View style={styles.entryFeeBanner}>
-            <Ionicons name="card" size={22} color="#34C759" />
-            <View style={styles.entryFeeContent}>
-              <Text style={styles.entryFeeLabel}>Entry fee</Text>
-              <Text style={styles.entryFeeAmount}>
-                ${((run.price_cents ?? 500) / 100).toFixed(2)}
-              </Text>
-            </View>
-          </View>
-        )}
-
-        <View style={styles.summaryGrid}>
-          <View style={styles.summaryCell}>
-            <Text style={styles.summaryKicker}>When</Text>
-            <Text style={styles.summaryValue}>
-              {`${formatDate(run.start_time)} • ${formatTime(run.start_time)}`}
-            </Text>
-          </View>
-          <View style={styles.summaryCell}>
-            <Text style={styles.summaryKicker}>Game</Text>
-            <Text style={styles.summaryValue}>
-              {`${run.format} • ${playerCount}/${run.max_players}`}
-            </Text>
-          </View>
-        </View>
-
-        <FillProbabilityBadge runId={run.id} variant="full" />
-
-        {run.duration_minutes ? (
-          <View style={styles.summaryLineRow}>
-            <Ionicons name="hourglass-outline" size={16} color="#5ac8fa" />
-            <Text style={styles.summaryLineText}>
-              {`${
-                run.duration_minutes >= 60
-                  ? `${Math.floor(run.duration_minutes / 60)}h${
-                      run.duration_minutes % 60 > 0 ? ` ${run.duration_minutes % 60}m` : ''
-                    }`
-                  : `${run.duration_minutes}m`
-              } • Ends ~${new Date(
-                new Date(run.start_time).getTime() + run.duration_minutes * 60000
-              ).toLocaleTimeString('en-US', {
-                hour: 'numeric',
-                minute: '2-digit',
-                hour12: true,
-              })}`}
-            </Text>
-          </View>
-        ) : null}
-
-        {tagDetails.length > 0 && (
-          <View style={styles.tagsContainer}>
-            {tagDetails.map((tag) => (
-              <View
-                key={tag.tag_name}
-                style={[styles.tagBadge, { backgroundColor: tag.color + '20', borderColor: tag.color }]}
-              >
-                {tag.icon && (
-                  <Ionicons name={tag.icon as any} size={12} color={tag.color} />
-                )}
-                <Text style={[styles.tagBadgeText, { color: tag.color }]}>
-                  {tag.display_name}
-                </Text>
-              </View>
-            ))}
-          </View>
-        )}
-
-        {distance !== null ? (
-          <TouchableOpacity
-            style={styles.summaryLineRow}
-            activeOpacity={0.8}
-            onPress={async () => {
-              if (!run.facility) return;
-              const ok = await openDirections({
-                latitude: run.facility.latitude,
-                longitude: run.facility.longitude,
-                address: run.facility.address,
-                label: run.facility.name,
-              });
-              if (!ok) showAppError(undefined, 'Could not open directions');
-            }}
-          >
-            <Ionicons name="location-outline" size={16} color="#666" />
-            <Text style={styles.summaryLineText}>
-              {distance < CHECK_IN_DISTANCE_NEAR_THRESHOLD_MILES
-                ? `${Math.round(distance * 5280)} ft away`
-                : `${distance.toFixed(2)} mi away`}
-              {'  '}•{'  '}
-              <Text style={styles.directionsLinkText}>Get directions</Text>
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-
-        {isJoined && !checkedIn ? (
-          <View style={styles.summaryHintRow}>
-            <Ionicons
-              name={canCheckIn ? 'checkmark-circle' : 'information-circle-outline'}
-              size={16}
-              color={canCheckIn ? '#34C759' : '#999'}
-            />
-            <Text style={styles.summaryHintText}>
-              {canCheckIn
-                ? "You're close enough to check in. Use Leave below if you can't make it."
-                : "Check-in unlocks within 0.06 mi (100m). Use Leave below if you can't make it."}
-            </Text>
-          </View>
-        ) : null}
-      </View>
 
       {/* Weather Alert (Rain Check) */}
       {weatherAlert && !weatherAlertDismissed && (status === 'upcoming' || status === 'confirmed') && (
@@ -600,6 +590,29 @@ export function RunDetailsTab({
 const styles = StyleSheet.create({
   section: { marginBottom: 24 },
   label: { fontSize: 14, fontWeight: '700', color: '#667', marginBottom: 4 },
+  nextWeekRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.08)',
+  },
+  nextWeekRowText: { flex: 1, color: '#34C759', fontSize: 13, fontWeight: '700' },
+  postRunNextWeekWrap: { marginTop: 14, alignItems: 'center', gap: 2 },
+  postRunNextWeekLink: {
+    color: '#34C759',
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  postRunNextWeekSub: {
+    color: 'rgba(255,255,255,0.45)',
+    fontSize: 12,
+    fontWeight: '500',
+    textAlign: 'center',
+  },
   postRunCard: {
     marginBottom: 16,
     borderRadius: 16,
@@ -706,12 +719,99 @@ const styles = StyleSheet.create({
   inviteFriendsEmptySubtitle: { fontSize: 12, fontWeight: '600', color: '#667', marginTop: 2 },
   summaryCard: {
     borderRadius: 16,
-    padding: 14,
+    padding: 16,
     backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
-    marginBottom: 16,
+    marginBottom: 12,
   },
+  cardTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 14,
+  },
+  cardTitleAccent: {
+    width: 3,
+    height: 18,
+    borderRadius: 2,
+    backgroundColor: '#34C759',
+  },
+  cardTitle: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+  },
+  cardEyebrow: {
+    color: 'rgba(255,255,255,0.4)',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginBottom: 12,
+  },
+  alertRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.06)',
+  },
+  alertText: { flex: 1, fontSize: 13, fontWeight: '600', color: '#FF9500' },
+  factList: { gap: 0 },
+  factRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.06)',
+  },
+  factLabel: { width: 72, fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.4)', paddingTop: 1 },
+  factValue: { flex: 1, fontSize: 15, fontWeight: '700', color: '#fff', textAlign: 'right', lineHeight: 20 },
+  directionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  directionsRowText: { flex: 1, fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.65)' },
+  checkInHint: {
+    marginTop: 10,
+    fontSize: 12,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.4)',
+  },
+  hostNextCard: {
+    borderRadius: 16,
+    padding: 16,
+    backgroundColor: 'rgba(52,199,89,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.18)',
+    marginBottom: 12,
+  },
+  hostNextTitle: { color: '#fff', fontSize: 17, fontWeight: '800', letterSpacing: -0.3, marginBottom: 6 },
+  hostNextBody: {
+    color: 'rgba(255,255,255,0.55)',
+    fontSize: 13,
+    fontWeight: '500',
+    lineHeight: 19,
+    marginBottom: 14,
+  },
+  hostNextBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#34C759',
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  hostNextBtnText: { color: '#fff', fontSize: 15, fontWeight: '800' },
   summaryTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -761,17 +861,30 @@ const styles = StyleSheet.create({
   summaryHintRow: { marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 8 },
   summaryHintText: { flex: 1, fontSize: 12, fontWeight: '700', color: '#667' },
   directionsLinkText: { color: '#34C759', fontWeight: '800' },
-  tagsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4, marginBottom: 8 },
+  tagsBlock: {
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.06)',
+    gap: 12,
+  },
+  tagGroup: { gap: 6 },
+  tagGroupLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.38)',
+    letterSpacing: 0.3,
+  },
+  tagsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tagBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
   },
-  tagBadgeText: { fontSize: 11, fontWeight: '700' },
+  tagBadgeText: { fontSize: 12, fontWeight: '700' },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',

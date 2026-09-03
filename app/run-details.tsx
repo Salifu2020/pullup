@@ -686,38 +686,6 @@ function RunDetailsScreenContent() {
         })}
       </View>
 
-      {/* Quick Actions – Share & Directions stay visible while scrolling */}
-      <View style={styles.quickActionsStrip}>
-        <TouchableOpacity
-          style={styles.quickActionBtn}
-          onPress={handleInviteFriends}
-          accessibilityRole="button"
-          accessibilityLabel="Invite friends to this run"
-        >
-          <Ionicons name="share-outline" size={18} color="#34C759" />
-          <Text style={styles.quickActionLabel}>Invite friends</Text>
-        </TouchableOpacity>
-        {run.facility ? (
-          <TouchableOpacity
-            style={styles.quickActionBtn}
-            onPress={async () => {
-              const ok = await openDirections({
-                latitude: run.facility!.latitude,
-                longitude: run.facility!.longitude,
-                address: run.facility!.address,
-                label: run.facility!.name,
-              });
-              if (!ok) showError(undefined, 'Could not open directions');
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Get directions"
-          >
-            <Ionicons name="navigate-outline" size={18} color="#34C759" />
-            <Text style={styles.quickActionLabel}>Directions</Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
-
       <ScrollView
         key={activeTab}
         ref={scrollRef as any}

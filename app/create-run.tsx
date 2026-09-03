@@ -24,6 +24,7 @@ import { supabase } from '../src/services/supabase';
 import { getFavoriteFacilities } from '../src/services/facilityFavorites';
 import { getTagSuggestionsByCategory, getCategoryDisplayName, DEFAULT_TAG_SUGGESTIONS } from '../src/services/runTags';
 import { isRematchRunShape, isFacility } from '../src/utils/validation';
+import { nextWeekStartFrom, findRunNearFacilityTime } from '../src/utils/nextWeekRun';
 import { Colors, FontSize, FontWeight } from '../src/styles/typography';
 import { mediumHaptic, successHaptic } from '../src/utils/haptics';
 import { calculateDistance } from '../src/utils/distance';
@@ -81,6 +82,7 @@ function CreateRunScreenContent() {
   const [searchFocused, setSearchFocused] = useState(false);
   const [favoriteFacilities, setFavoriteFacilities] = useState<Facility[]>([]);
   const [recentFacilityIds, setRecentFacilityIds] = useState<string[]>([]);
+  const [existingNextRunId, setExistingNextRunId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchFacilities();
@@ -91,7 +93,7 @@ function CreateRunScreenContent() {
     }
   }, [user]);
 
-  // Quick Rematch: pre-fill from previous run (same time next week)
+  // Same time next week: pre-fill from previous run
   useEffect(() => {
     if (!rematchRunId) return;
     let isMounted = true;
@@ -125,18 +127,14 @@ function CreateRunScreenContent() {
         setSelectedPriceCents(run.price_cents ?? 0);
         setSelectedTags(Array.isArray(run.tags) ? run.tags : []);
 
-        // Same day + time, next week
-        const originalStart = new Date(run.start_time);
-        const nextWeek = new Date(originalStart);
-        nextWeek.setDate(nextWeek.getDate() + 7);
-        if (nextWeek > new Date()) {
-          setSelectedDate(nextWeek);
-        } else {
-          // If next week is in the past, use tomorrow at same time
-          const tomorrow = new Date();
-          tomorrow.setDate(tomorrow.getDate() + 1);
-          tomorrow.setHours(originalStart.getHours(), originalStart.getMinutes(), 0, 0);
-          setSelectedDate(tomorrow);
+        const nextStart = nextWeekStartFrom(run.start_time);
+        setSelectedDate(nextStart);
+
+        if (run.facility_id) {
+          const existingId = await findRunNearFacilityTime(run.facility_id, nextStart);
+          if (isMounted && existingId && existingId !== rematchRunId) {
+            setExistingNextRunId(existingId);
+          }
         }
       } catch (e) {
         console.error('Error loading rematch run:', e);
@@ -264,6 +262,24 @@ function CreateRunScreenContent() {
     if (startTime < new Date()) {
       Alert.alert('Error', 'Start time must be in the future');
       return;
+    }
+
+    if (selectedFacility) {
+      const clashId = await findRunNearFacilityTime(selectedFacility.id, startTime);
+      if (clashId) {
+        Alert.alert(
+          'Already on the board',
+          'Someone already posted a run at this spot around that time.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'View run',
+              onPress: () => router.replace({ pathname: '/run-details', params: { runId: clashId } }),
+            },
+          ]
+        );
+        return;
+      }
     }
 
     const mp = isPickupFormat(selectedFormat)
@@ -401,7 +417,24 @@ function CreateRunScreenContent() {
     <View style={styles.container}>
       <ChatPitchBackground />
       {/* Header */}
-      <ScreenHeader title={rematchRunId ? 'Quick Rematch' : 'Create Run'} />
+      <ScreenHeader title={rematchRunId ? 'Same time next week' : 'Create Run'} />
+      {rematchRunId ? (
+        <Text style={styles.rematchHint}>
+          This copies the court, format, and fee into a new run. Date is set to next week — change anything before you post.
+        </Text>
+      ) : null}
+      {existingNextRunId ? (
+        <TouchableOpacity
+          style={styles.existingNextBanner}
+          onPress={() =>
+            router.replace({ pathname: '/run-details', params: { runId: existingNextRunId } })
+          }
+          activeOpacity={0.85}
+        >
+          <Ionicons name="checkmark-circle" size={18} color="#34C759" />
+          <Text style={styles.existingNextBannerText}>This slot is already posted. View that run.</Text>
+        </TouchableOpacity>
+      ) : null}
       <View style={styles.progressContainer}>
         {progressSteps.map((step, index) => (
           <View key={step.key} style={styles.progressStep}>
@@ -1013,6 +1046,35 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: CHAT_PITCH_BASE,
+  },
+  rematchHint: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 4,
+    color: 'rgba(255,255,255,0.5)',
+    fontSize: 13,
+    fontWeight: '500',
+    lineHeight: 18,
+  },
+  existingNextBanner: {
+    marginHorizontal: 16,
+    marginTop: 8,
+    marginBottom: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: 'rgba(52,199,89,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.28)',
+  },
+  existingNextBannerText: {
+    flex: 1,
+    color: '#34C759',
+    fontSize: 13,
+    fontWeight: '700',
   },
 
 

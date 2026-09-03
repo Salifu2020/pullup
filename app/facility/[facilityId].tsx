@@ -71,6 +71,7 @@ export default function FacilityScreen() {
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [aboutExpanded, setAboutExpanded] = useState(false);
+  const [reviewsExpanded, setReviewsExpanded] = useState(false);
 
   useEffect(() => {
     if (!facilityId) return;
@@ -839,17 +840,37 @@ export default function FacilityScreen() {
           </View>
         ) : null}
 
-        <View style={styles.reviewsSection}>
-          <View style={styles.reviewsHeaderRow}>
-            <Ionicons name="star" size={18} color="#FFD700" />
-            <Text style={styles.reviewsSectionTitle}>Reviews</Text>
-            {totalReviews > 0 && (
-              <View style={styles.reviewsBadge}>
-                <Text style={styles.reviewsBadgeText}>{totalReviews}</Text>
-              </View>
-            )}
-          </View>
+        <View style={styles.reviewsFold}>
+          <TouchableOpacity
+            style={styles.aboutToggle}
+            onPress={() => {
+              mediumHaptic();
+              setReviewsExpanded((v) => !v);
+            }}
+            activeOpacity={0.85}
+          >
+            <View style={styles.aboutToggleLeft}>
+              <Ionicons name="star-outline" size={18} color="#FFD700" />
+              <Text style={styles.aboutToggleTitle}>Reviews</Text>
+            </View>
+            <View style={styles.reviewsToggleMeta}>
+              {totalReviews > 0 ? (
+                <Text style={styles.reviewsToggleHint}>
+                  {avgRating > 0 ? avgRating.toFixed(1) : '—'} · {totalReviews}
+                </Text>
+              ) : (
+                <Text style={styles.reviewsToggleHint}>None yet</Text>
+              )}
+              <Ionicons
+                name={reviewsExpanded ? 'chevron-up' : 'chevron-down'}
+                size={18}
+                color="rgba(255,255,255,0.5)"
+              />
+            </View>
+          </TouchableOpacity>
 
+          {reviewsExpanded ? (
+            <View style={styles.aboutBody}>
           {totalReviews > 0 ? (
             <>
               <View style={styles.breakdownCard}>
@@ -935,8 +956,10 @@ export default function FacilityScreen() {
               )}
             </View>
           )}
-          <View style={{ height: 120 }} />
+            </View>
+          ) : null}
         </View>
+        <View style={{ height: 120 }} />
       </View>
     );
   };
@@ -1326,6 +1349,18 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     overflow: 'hidden',
   },
+  reviewsFold: {
+    marginHorizontal: 16,
+    marginTop: 8,
+    marginBottom: 8,
+    backgroundColor: Colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: Colors.surfaceCardBorder,
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
+  reviewsToggleMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  reviewsToggleHint: { color: 'rgba(255,255,255,0.45)', fontSize: 13, fontWeight: '600' },
   aboutToggle: {
     flexDirection: 'row',
     alignItems: 'center',

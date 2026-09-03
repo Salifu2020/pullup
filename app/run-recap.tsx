@@ -280,7 +280,7 @@ export default function RunRecapScreen() {
         <View style={styles.actionsSection}>
           <TouchableOpacity style={styles.playAgainButton} onPress={handleQuickRematch}>
             <Ionicons name="refresh" size={20} color="#fff" />
-            <Text style={styles.playAgainText}>Quick Rematch — Same time next week?</Text>
+            <Text style={styles.playAgainText}>Post this game again next week</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
