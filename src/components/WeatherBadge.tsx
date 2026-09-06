@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { getWeatherAtTime, type WeatherAtTime } from '../services/weather';
+import { getWeatherAtTime, isBenignWeatherError, type WeatherAtTime } from '../services/weather';
 
 type Size = 'sm' | 'md';
 
@@ -41,7 +41,10 @@ export function WeatherBadge({
         if (mounted) setData(w);
       })
       .catch((e) => {
-        console.error('WeatherBadge error:', e);
+        // Rate limits / canceled navigations are expected; hide the badge quietly
+        if (__DEV__ && !isBenignWeatherError(e)) {
+          console.warn('WeatherBadge error:', e);
+        }
         if (mounted) setData(null);
       })
       .finally(() => {
@@ -99,4 +102,3 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 });
-

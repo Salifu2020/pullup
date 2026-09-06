@@ -24,7 +24,6 @@ Ordered by product leverage for the wedge: **fill calendars → help people pull
 ## Worth doing soon
 
 ### Product UX
-- **Run details People tab** — carpool / team balancer feel secondary; consider collapsing under More.
 - **Create Run** — trim format grid to common options up front (`5v5` / `7v7` / `Pickup` + More).
 
 ### Native / payments
@@ -56,7 +55,6 @@ Ordered by product leverage for the wedge: **fill calendars → help people pull
 - Confirm `waitlist-push` rejects unauthenticated calls in production logs.
 
 ### Design craft
-- Keep first viewports sparse; put coolness in motion, type, and place imagery — not more chips.
 - Facility hero: optional light map peek without restoring the old promo action row.
 - Discover Filters sheet: remember last sport preference locally.
 
@@ -76,6 +74,8 @@ Ordered by product leverage for the wedge: **fill calendars → help people pull
 - Icon / splash assets squared + sized (1024 app/adaptive/splash, 48 favicon, 96 notification)  
 - Profile simplify: me + next run (stats/achievements dashboard tucked)  
 - DM composer calm: text-first; photo / voice / share-run behind “+”  
+- Run details People: roster first; carpool / team balancer under More  
+- Sparse first viewports: place/type first; demote chip chrome (Facility, Run, Create, Activity)  
 
 
 ---

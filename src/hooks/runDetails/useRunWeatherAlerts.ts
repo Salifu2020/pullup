@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Run } from '../../types';
-import { checkRunWeather, WeatherAlert, WeatherAtTime } from '../../services/weather';
+import { checkRunWeather, WeatherAlert, WeatherAtTime, isBenignWeatherError } from '../../services/weather';
 
 export function useRunWeatherAlerts(run: Run | null) {
   const [weatherAlert, setWeatherAlert] = useState<WeatherAlert | null>(null);
@@ -27,7 +27,9 @@ export function useRunWeatherAlerts(run: Run | null) {
         setWeatherAlert(alert);
       })
       .catch((err) => {
-        console.error('Error checking run weather:', err);
+        if (__DEV__ && !isBenignWeatherError(err)) {
+          console.warn('Error checking run weather:', err);
+        }
       });
   }, [run?.id, run?.facility?.latitude, run?.facility?.longitude, run?.start_time, run?.status]);
 

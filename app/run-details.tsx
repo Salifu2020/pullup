@@ -561,30 +561,22 @@ function RunDetailsScreenContent() {
             </View>
           </View>
           <View style={styles.heroBottom}>
-            <View style={styles.heroBadgeRow}>
-              <View style={[styles.heroStatusPill, { backgroundColor: statusInfo.color + '30' }]}>
-                <Ionicons name={statusInfo.icon as any} size={13} color={statusInfo.color} />
-                <Text style={[styles.heroStatusText, { color: statusInfo.color }]}>{statusInfo.label}</Text>
-              </View>
-              <View style={styles.heroFormatPill}>
-                <Text style={styles.heroFormatText}>{run.format}</Text>
-              </View>
-              {isJoined ? (
-                <View style={styles.heroJoinedPill}>
-                  <Ionicons name="checkmark-circle" size={13} color="#34C759" />
-                  <Text style={styles.heroJoinedText}>{checkedIn ? 'Checked In' : 'In Game'}</Text>
-                </View>
-              ) : null}
-            </View>
-            <Text style={styles.heroFacilityName}>{run.facility?.name || 'Unknown Facility'}</Text>
-            <Text style={styles.heroAddress}>{run.facility?.address || ''}</Text>
-            <Text style={styles.heroSpotsLine}>
-              {playerCount}/{run.max_players} players
-              {(run.price_cents ?? 0) > 0
-                ? ` · $${((run.price_cents ?? 0) / 100).toFixed(2)}`
-                : ' · Free'}
+            <Text style={styles.heroMetaLine} numberOfLines={1}>
+              {[
+                statusInfo.label,
+                run.format,
+                isJoined ? (checkedIn ? 'Checked in' : 'Joined') : null,
+              ]
+                .filter(Boolean)
+                .join('  ·  ')}
             </Text>
-            {/* Countdown circle for imminent runs */}
+            <Text style={styles.heroFacilityName}>{run.facility?.name || 'Unknown Facility'}</Text>
+            {run.facility?.address ? (
+              <Text style={styles.heroAddress} numberOfLines={1}>
+                {run.facility.address}
+              </Text>
+            ) : null}
+            {/* Countdown for imminent runs */}
             {countdownDisplay ? (
               <View style={styles.countdownCircleRow}>
                 <View style={styles.countdownCircle}>
@@ -613,14 +605,6 @@ function RunDetailsScreenContent() {
         {(['details', 'people', 'discussion'] as const).map((t) => {
           const selected = activeTab === t;
           const label = t === 'details' ? 'Details' : t === 'people' ? 'People' : 'Discussion';
-          const icon =
-            t === 'details' ? 'information-circle-outline' : t === 'people' ? 'people-outline' : 'chatbubble-ellipses-outline';
-          const count =
-            t === 'people'
-              ? (run.participants?.length || 0) + waitlistList.length
-              : t === 'discussion'
-                ? (comments?.length || 0)
-                : 0;
           return (
             <TouchableOpacity
               key={t}
@@ -632,15 +616,7 @@ function RunDetailsScreenContent() {
                 setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), 0);
               }}
             >
-              <Ionicons name={icon as any} size={16} color={selected ? '#34C759' : '#667'} />
               <Text style={[styles.tabText, selected && styles.tabTextActive]}>{label}</Text>
-              {t !== 'details' && count > 0 ? (
-                <View style={[styles.tabCountBadge, selected && styles.tabCountBadgeActive]}>
-                  <Text style={[styles.tabCountText, selected && styles.tabCountTextActive]}>
-                    {count > 99 ? '99+' : count.toString()}
-                  </Text>
-                </View>
-              ) : null}
             </TouchableOpacity>
           );
         })}
@@ -823,79 +799,22 @@ const styles = StyleSheet.create({
   heroBottom: {
     gap: 6,
   },
-  heroBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 4,
-  },
-  heroStatusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-  },
-  heroStatusText: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  heroFormatPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-    backgroundColor: 'rgba(52,199,89,0.25)',
-  },
-  heroFormatText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#34C759',
-  },
-  heroRecurringPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-    backgroundColor: 'rgba(175,82,222,0.2)',
-  },
-  heroRecurringText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#AF52DE',
-  },
-  heroJoinedPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-    backgroundColor: 'rgba(52,199,89,0.2)',
-  },
-  heroJoinedText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#34C759',
+  heroMetaLine: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.7)',
+    letterSpacing: 0.2,
   },
   heroFacilityName: {
-    fontSize: 22,
-    fontWeight: '900',
+    fontSize: 24,
+    fontWeight: '800',
+    letterSpacing: -0.4,
     color: '#fff',
   },
   heroAddress: {
     fontSize: 13,
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.65)',
-  },
-  heroSpotsLine: {
-    marginTop: 6,
-    fontSize: 13,
-    fontWeight: '700',
-    color: 'rgba(255,255,255,0.8)',
+    fontWeight: '500',
+    color: 'rgba(255,255,255,0.55)',
   },
   // Countdown circle
   countdownCircleRow: {
@@ -1031,54 +950,33 @@ const styles = StyleSheet.create({
   // Tab Bar
   tabBar: {
     flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingBottom: 10,
-    paddingTop: 8,
+    gap: 0,
+    paddingHorizontal: 8,
+    paddingBottom: 0,
+    paddingTop: 4,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(52,199,89,0.1)',
+    borderBottomColor: 'rgba(255,255,255,0.08)',
     backgroundColor: 'transparent',
   },
   tabButton: {
     flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    paddingVertical: 12,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
   },
   tabButtonActive: {
-    backgroundColor: 'rgba(52,199,89,0.12)',
+    borderBottomColor: Colors.accent,
   },
   tabText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#667',
+    fontSize: 14,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.4)',
   },
   tabTextActive: {
-    color: '#34C759',
-  },
-  tabCountBadge: {
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
-    paddingHorizontal: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-  },
-  tabCountBadgeActive: {
-    backgroundColor: 'rgba(52,199,89,0.2)',
-  },
-  tabCountText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#667',
-  },
-  tabCountTextActive: {
-    color: '#34C759',
+    color: '#fff',
+    fontWeight: '700',
   },
   // Post-Run Card
   postRunCard: {

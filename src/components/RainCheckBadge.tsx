@@ -5,6 +5,7 @@ import {
   checkRunWeather, 
   WeatherAlert,
   WeatherAtTime,
+  isBenignWeatherError,
 } from '../services/weather';
 import { getSeverityColor, getAlertTypeIcon } from '../services/rainCheck';
 
@@ -41,7 +42,9 @@ export function RainCheckBadge({
         }
       })
       .catch((err) => {
-        console.error('RainCheckBadge error:', err);
+        if (__DEV__ && !isBenignWeatherError(err)) {
+          console.warn('RainCheckBadge error:', err);
+        }
         if (mounted) {
           setAlert(null);
           setWeather(null);

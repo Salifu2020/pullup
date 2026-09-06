@@ -388,14 +388,6 @@ function HomeScreenContent() {
 
           <View style={styles.headerRight}>
             <TouchableOpacity
-              onPress={() => router.push('/browse-facilities')}
-              style={styles.headerIconBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Browse facilities list"
-            >
-              <Ionicons name="list" size={18} color="rgba(255,255,255,0.75)" />
-            </TouchableOpacity>
-            <TouchableOpacity
               onPress={() => router.push('/map-browse')}
               style={styles.mapBtn}
               accessibilityRole="button"

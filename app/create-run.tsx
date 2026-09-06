@@ -12,6 +12,7 @@ import {
   Modal,
   Pressable,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenHeader } from '../src/components/ScreenHeader';
@@ -419,13 +420,6 @@ function CreateRunScreenContent() {
     if (startTime < new Date()) return 'Pick a future date and time.';
     return null;
   }, [selectedFacility, startTime]);
-  const progressSteps = useMemo(() => {
-    return [
-      { key: 'facility', label: 'Court', done: !!selectedFacility },
-      { key: 'when', label: 'When', done: startTime >= new Date() },
-      { key: 'review', label: 'Post', done: !!selectedFacility && startTime >= new Date() },
-    ];
-  }, [selectedFacility, startTime]);
   const isPickup = isPickupFormat(selectedFormat);
   const maxPlayersPreview = (() => {
     if (isPickup) return PICKUP_UNLIMITED_MAX_PLAYERS;
@@ -456,17 +450,6 @@ function CreateRunScreenContent() {
           <Text style={styles.existingNextBannerText}>This slot is already posted. View that run.</Text>
         </TouchableOpacity>
       ) : null}
-      <View style={styles.progressContainer}>
-        {progressSteps.map((step, index) => (
-          <View key={step.key} style={styles.progressStep}>
-            <View style={[styles.progressDot, step.done && styles.progressDotDone]}>
-              <Text style={[styles.progressDotText, step.done && styles.progressDotTextDone]}>{index + 1}</Text>
-            </View>
-            <Text style={[styles.progressLabel, step.done && styles.progressLabelDone]}>{step.label}</Text>
-          </View>
-        ))}
-      </View>
-
       <ScrollView
         style={styles.content}
         contentContainerStyle={styles.contentContainer}
@@ -475,10 +458,7 @@ function CreateRunScreenContent() {
         {/* Court */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
-            <View style={styles.sectionHeaderPill}>
-              <Ionicons name="location-outline" size={14} color={Colors.accent} />
-              <Text style={styles.sectionHeaderPillText}>Court</Text>
-            </View>
+            <Text style={styles.sectionTitleText}>Court</Text>
             <Text style={styles.sectionHeaderSubtitle}>Where you’re playing</Text>
           </View>
 
@@ -555,13 +535,22 @@ function CreateRunScreenContent() {
                           activeOpacity={0.7}
                         >
                           <View style={styles.facilityItemLeft}>
-                            <View style={[styles.facilityIcon, isSelected && styles.facilityIconSelected]}>
-                              <Ionicons
-                                name="location"
-                                size={16}
-                                color={isSelected ? '#fff' : Colors.accent}
+                            {facility.image_url ? (
+                              <Image
+                                source={{ uri: facility.image_url }}
+                                style={styles.facilityThumb}
+                                contentFit="cover"
+                                transition={150}
                               />
-                            </View>
+                            ) : (
+                              <View style={[styles.facilityIcon, isSelected && styles.facilityIconSelected]}>
+                                <Ionicons
+                                  name="location"
+                                  size={16}
+                                  color={isSelected ? '#fff' : Colors.accent}
+                                />
+                              </View>
+                            )}
                             <View style={{ flex: 1 }}>
                               <Text style={[styles.facilityName, isSelected && styles.facilityNameSelected]}>
                                 {facility.name}
@@ -591,14 +580,10 @@ function CreateRunScreenContent() {
         {/* When */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
-            <View style={styles.sectionHeaderPill}>
-              <Ionicons name="time-outline" size={14} color="#5ac8fa" />
-              <Text style={styles.sectionHeaderPillText}>When</Text>
-            </View>
+            <Text style={styles.sectionTitleText}>When</Text>
             <Text style={styles.sectionHeaderSubtitle}>Pick a time and post</Text>
           </View>
 
-          <Text style={styles.labelSmall}>Quick picks</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -607,8 +592,10 @@ function CreateRunScreenContent() {
             {[
               { key: 'tonight', label: 'Tonight', offsetDays: 0, hour: 19, minute: 30 },
               { key: 'tomorrow', label: 'Tomorrow', offsetDays: 1, hour: 19, minute: 30 },
-              { key: 'weekend', label: 'This Saturday', offsetToSaturday: true, hour: 11, minute: 0 },
-            ].map((preset) => (
+              { key: 'weekend', label: 'Saturday', offsetToSaturday: true, hour: 11, minute: 0 },
+              { key: '7pm', label: '7:00 PM', hourOnly: 19, minute: 0 },
+              { key: '8pm', label: '8:00 PM', hourOnly: 20, minute: 0 },
+            ].map((preset: any) => (
               <TouchableOpacity
                 key={preset.key}
                 style={styles.chip}
@@ -616,21 +603,26 @@ function CreateRunScreenContent() {
                 onPress={() => {
                   mediumHaptic();
                   const now = new Date();
-                  let next = new Date(now);
+                  const next = new Date(selectedDate);
 
+                  if (preset.hourOnly != null) {
+                    next.setHours(preset.hourOnly, preset.minute ?? 0, 0, 0);
+                    if (next < now) next.setDate(next.getDate() + 1);
+                    setSelectedDate(next);
+                    return;
+                  }
+
+                  let day = new Date(now);
                   if (preset.offsetToSaturday) {
-                    const day = next.getDay();
-                    const diff = (6 - day + 7) % 7 || 7; // 6 = Saturday, ensure future
-                    next.setDate(next.getDate() + diff);
+                    const dow = day.getDay();
+                    const diff = (6 - dow + 7) % 7 || 7;
+                    day.setDate(day.getDate() + diff);
                   } else {
-                    next.setDate(next.getDate() + preset.offsetDays);
+                    day.setDate(day.getDate() + (preset.offsetDays ?? 0));
                   }
-
-                  next.setHours(preset.hour, preset.minute, 0, 0);
-                  if (next < now) {
-                    next.setDate(next.getDate() + 1);
-                  }
-                  setSelectedDate(next);
+                  day.setHours(preset.hour, preset.minute, 0, 0);
+                  if (day < now) day.setDate(day.getDate() + 1);
+                  setSelectedDate(day);
                 }}
               >
                 <Text style={styles.chipText}>{preset.label}</Text>
@@ -659,68 +651,6 @@ function CreateRunScreenContent() {
             </View>
             <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
           </TouchableOpacity>
-
-          <Text style={styles.helperText}>
-            You can adjust this any time before players join.
-          </Text>
-
-          <Text style={styles.labelSmall}>Quick times</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.chipScroll}
-          >
-            {[18, 19, 19.5, 20, 20.5].map((slot) => {
-              const hours = Math.floor(slot);
-              const minutes = slot % 1 === 0.5 ? 30 : 0;
-              const labelDate = new Date(selectedDate);
-              labelDate.setHours(hours, minutes, 0, 0);
-              const label = labelDate.toLocaleTimeString('en-US', {
-                hour: 'numeric',
-                minute: '2-digit',
-                hour12: true,
-              });
-              return (
-                <TouchableOpacity
-                  key={slot}
-                  style={styles.chip}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    mediumHaptic();
-                    const next = new Date(selectedDate);
-                    next.setHours(hours, minutes, 0, 0);
-                    setSelectedDate(next);
-                  }}
-                >
-                  <Text style={styles.chipText}>{label}</Text>
-                </TouchableOpacity>
-              );
-            })}
-            <TouchableOpacity
-              style={styles.chip}
-              activeOpacity={0.7}
-              onPress={() => {
-                mediumHaptic();
-                setShowDatePicker(true);
-              }}
-            >
-              <Text style={styles.chipText}>Custom…</Text>
-            </TouchableOpacity>
-          </ScrollView>
-
-          <Text style={styles.scheduleSummary}>
-            You’re scheduling:{' '}
-            {selectedDate.toLocaleDateString('en-US', {
-              weekday: 'short',
-              month: 'short',
-              day: 'numeric',
-            })}{' · '}
-            {selectedDate.toLocaleTimeString('en-US', {
-              hour: 'numeric',
-              minute: '2-digit',
-              hour12: true,
-            })}
-          </Text>
         </View>
 
         <Modal
@@ -1255,6 +1185,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  facilityThumb: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
   facilityIconSelected: {
     backgroundColor: Colors.accent,
   },
@@ -1610,21 +1546,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 10,
   },
-  sectionHeaderPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: 'rgba(52,199,89,0.15)',
-    gap: 6,
-  },
-  sectionHeaderPillText: {
-    fontSize: FontSize.caption,
+  sectionTitleText: {
+    fontSize: 17,
     fontWeight: FontWeight.bold,
-    color: Colors.accent,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    color: Colors.textLight,
+    letterSpacing: -0.2,
   },
   sectionHeaderSubtitle: {
     fontSize: FontSize.bodySmall,

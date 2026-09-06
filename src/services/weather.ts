@@ -28,7 +28,11 @@ interface OpenMeteoHourly {
 }
 
 const cache = new Map<string, CacheEntry>();
-const TTL_MS = 15 * 60 * 1000;
+/** Share one network request across many WeatherBadge mounts for the same venue. */
+const inflight = new Map<string, Promise<OpenMeteoHourly>>();
+const TTL_MS = 30 * 60 * 1000;
+/** After Open-Meteo 429, pause new fetches (shared) so lists don't keep hammering. */
+let rateLimitedUntil = 0;
 
 function cacheKey(lat: number, lon: number) {
   return `${lat.toFixed(3)}:${lon.toFixed(3)}`;
@@ -36,6 +40,20 @@ function cacheKey(lat: number, lon: number) {
 
 function cToF(c: number) {
   return (c * 9) / 5 + 32;
+}
+
+export function isBenignWeatherError(error: unknown): boolean {
+  const msg = String((error as any)?.message || error || '');
+  const name = String((error as any)?.name || '');
+  return (
+    name === 'AbortError' ||
+    msg.includes('429') ||
+    msg.includes('timed out') ||
+    msg.includes('canceled') ||
+    msg.includes('cancelled') ||
+    msg.includes('FetchRequestCanceled') ||
+    msg.includes('rate limit')
+  );
 }
 
 // Open-Meteo weather codes: https://open-meteo.com/en/docs
@@ -58,31 +76,42 @@ export function weatherCodeToLabel(code: number): string {
   return 'Weather';
 }
 
-const FETCH_TIMEOUT_MS = 10000; // 10 second timeout
+const FETCH_TIMEOUT_MS = 10000;
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 1000;
+const RATE_LIMIT_COOLDOWN_MS = 5 * 60 * 1000;
 
 async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  
+
   try {
-    const res = await fetch(url, { signal: controller.signal });
-    return res;
+    return await fetch(url, { signal: controller.signal });
   } finally {
     clearTimeout(timeoutId);
   }
 }
 
 async function sleep(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms));
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function fetchHourlyForecast(lat: number, lon: number): Promise<OpenMeteoHourly> {
-  const key = cacheKey(lat, lon);
+function isAbortLike(error: any): boolean {
+  const msg = String(error?.message || '');
+  return (
+    error?.name === 'AbortError' ||
+    msg.includes('AbortError') ||
+    msg.includes('FetchRequestCanceled') ||
+    msg.includes('canceled') ||
+    msg.includes('cancelled')
+  );
+}
+
+async function fetchHourlyForecastNetwork(lat: number, lon: number): Promise<OpenMeteoHourly> {
   const now = Date.now();
-  const existing = cache.get(key);
-  if (existing && existing.expiresAt > now) return existing.hourly;
+  if (now < rateLimitedUntil) {
+    throw new Error('Weather request failed (429)');
+  }
 
   const url =
     `https://api.open-meteo.com/v1/forecast` +
@@ -92,52 +121,87 @@ export async function fetchHourlyForecast(lat: number, lon: number): Promise<Ope
     `&timezone=auto`;
 
   let lastError: Error | null = null;
-  
+
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
       if (attempt > 0) {
-        // Exponential backoff: 1s, 2s, 4s...
-        await sleep(RETRY_DELAY_MS * Math.pow(2, attempt - 1));
+        const base = RETRY_DELAY_MS * Math.pow(2, attempt - 1);
+        // 429s need a longer pause; short retries just make the limit worse
+        const delay =
+          lastError?.message?.includes('429') ? Math.max(base, 5000) * attempt : base;
+        await sleep(delay);
       }
-      
+
+      if (Date.now() < rateLimitedUntil) {
+        throw new Error('Weather request failed (429)');
+      }
+
       const res = await fetchWithTimeout(url, FETCH_TIMEOUT_MS);
-      
+
       if (!res.ok) {
-        // Retry on 5xx server errors or 429 rate limit
-        if (res.status >= 500 || res.status === 429) {
+        if (res.status === 429) {
+          rateLimitedUntil = Date.now() + RATE_LIMIT_COOLDOWN_MS;
+          lastError = new Error('Weather request failed (429)');
+          // One longer retry max; further loops will hit cooldown
+          continue;
+        }
+        if (res.status >= 500) {
           lastError = new Error(`Weather request failed (${res.status})`);
           continue;
         }
         throw new Error(`Weather request failed (${res.status})`);
       }
-      
+
       const json = await res.json();
       const hourly: OpenMeteoHourly | undefined = json?.hourly;
       if (!hourly?.time?.length || !hourly?.temperature_2m?.length || !hourly?.weathercode?.length) {
         throw new Error('Weather response missing hourly data');
       }
 
-      cache.set(key, { expiresAt: now + TTL_MS, hourly });
+      cache.set(cacheKey(lat, lon), { expiresAt: Date.now() + TTL_MS, hourly });
       return hourly;
     } catch (error: any) {
-      // Retry on network errors or timeouts
-      if (error.name === 'AbortError') {
+      if (isAbortLike(error)) {
         lastError = new Error('Weather request timed out');
+      } else if (error?.message?.includes('429')) {
+        lastError = error instanceof Error ? error : new Error(String(error));
       } else {
-        lastError = error;
+        lastError = error instanceof Error ? error : new Error(String(error));
       }
-      
-      // Don't retry on non-retryable errors
-      if (error.message && !error.message.includes('500') && !error.message.includes('502') && 
-          !error.message.includes('503') && !error.message.includes('504') && 
-          !error.message.includes('429') && error.name !== 'AbortError' &&
-          !error.message.includes('network') && !error.message.includes('fetch')) {
-        throw error;
-      }
+
+      const msg = String(lastError.message || '');
+      const retryable =
+        isAbortLike(error) ||
+        msg.includes('429') ||
+        msg.includes('500') ||
+        msg.includes('502') ||
+        msg.includes('503') ||
+        msg.includes('504') ||
+        msg.includes('network') ||
+        msg.includes('fetch') ||
+        msg.includes('timed out');
+
+      if (!retryable) throw lastError;
     }
   }
-  
+
   throw lastError || new Error('Weather request failed after retries');
+}
+
+export async function fetchHourlyForecast(lat: number, lon: number): Promise<OpenMeteoHourly> {
+  const key = cacheKey(lat, lon);
+  const now = Date.now();
+  const existing = cache.get(key);
+  if (existing && existing.expiresAt > now) return existing.hourly;
+
+  const pending = inflight.get(key);
+  if (pending) return pending;
+
+  const request = fetchHourlyForecastNetwork(lat, lon).finally(() => {
+    inflight.delete(key);
+  });
+  inflight.set(key, request);
+  return request;
 }
 
 function findClosestHourIndex(times: string[], target: Date): number {

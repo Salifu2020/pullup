@@ -43,7 +43,7 @@ import { FacilityRunCard } from '../../src/components/FacilityRunCard';
 import { ChatPitchBackground, CHAT_PITCH_BASE } from '../../src/components/ChatPitchBackground';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const GALLERY_HEIGHT = 200;
+const GALLERY_HEIGHT = 240;
 
 export default function FacilityScreen() {
   const { facilityId } = useLocalSearchParams<{ facilityId: string }>();
@@ -473,54 +473,6 @@ export default function FacilityScreen() {
         <View style={styles.facilityHeader}>
           <Text style={styles.name}>{facility.name}</Text>
 
-          <View style={styles.infoMetaRow}>
-            <View style={styles.sportBadge}>
-              <Ionicons name="basketball-outline" size={14} color="#34C759" />
-              <Text style={styles.sportBadgeText}>{facility.sport_type}</Text>
-            </View>
-            <View style={styles.ratingContainer}>
-              {facility.average_rating && facility.average_rating > 0 ? (
-                <>
-                  <Ionicons name="star" size={14} color="#FFD700" />
-                  <Text style={styles.ratingText}>{facility.average_rating.toFixed(1)}</Text>
-                  {facility.total_reviews != null && facility.total_reviews > 0 && (
-                    <Text style={styles.reviewCount}>({facility.total_reviews})</Text>
-                  )}
-                </>
-              ) : (
-                <Text style={styles.noRatingText}>No ratings yet</Text>
-              )}
-            </View>
-            {openCloseStatus &&
-              facility.operating_hours &&
-              Object.keys(facility.operating_hours).length > 0 && (
-                <View
-                  style={[
-                    styles.openCloseBadge,
-                    openCloseStatus.status === 'open'
-                      ? styles.openCloseBadgeOpen
-                      : styles.openCloseBadgeClosed,
-                  ]}
-                >
-                  <Ionicons
-                    name={openCloseStatus.status === 'open' ? 'checkmark-circle' : 'time-outline'}
-                    size={14}
-                    color={openCloseStatus.status === 'open' ? '#34C759' : '#8e8e93'}
-                  />
-                  <Text
-                    style={[
-                      styles.openCloseBadgeText,
-                      openCloseStatus.status === 'open'
-                        ? styles.openCloseBadgeTextOpen
-                        : styles.openCloseBadgeTextClosed,
-                    ]}
-                  >
-                    {openCloseStatus.label}
-                  </Text>
-                </View>
-              )}
-          </View>
-
           {facility.address ? (
             <TouchableOpacity style={styles.addressRow} onPress={openDirections} activeOpacity={0.75}>
               <Ionicons name="navigate-outline" size={14} color="#34C759" />
@@ -533,6 +485,110 @@ export default function FacilityScreen() {
               <Text style={styles.directionsLink}>Open directions</Text>
             </TouchableOpacity>
           )}
+
+          <View style={styles.infoMetaRow}>
+            <Text style={styles.metaLine} numberOfLines={1}>
+              {[
+                facility.sport_type,
+                facility.average_rating && facility.average_rating > 0
+                  ? `${facility.average_rating.toFixed(1)}★${
+                      facility.total_reviews != null && facility.total_reviews > 0
+                        ? ` (${facility.total_reviews})`
+                        : ''
+                    }`
+                  : null,
+                openCloseStatus &&
+                facility.operating_hours &&
+                Object.keys(facility.operating_hours).length > 0
+                  ? openCloseStatus.label
+                  : null,
+              ]
+                .filter(Boolean)
+                .join('  ·  ')}
+            </Text>
+          </View>
+        </View>
+
+        {/* Date / time filters sit after place identity — not above the hero */}
+        <View style={styles.inFlowFilters}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.dateFiltersContainer}
+          >
+            {dateFiltersWithAll.map((filter) => {
+              const isSelected =
+                filter.date === null
+                  ? selectedDate === null
+                  : !!(selectedDate && isSameDay(filter.date, selectedDate));
+              return (
+                <TouchableOpacity
+                  key={filter.label}
+                  style={[styles.dateChip, isSelected && styles.dateChipSelected]}
+                  onPress={() => setSelectedDate(filter.date)}
+                >
+                  <Text style={[styles.dateChipText, isSelected && styles.dateChipTextSelected]}>
+                    {filter.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+            <TouchableOpacity
+              style={[styles.dateChip, moreFilterCount > 0 && styles.dateChipSelected]}
+              onPress={() => {
+                mediumHaptic();
+                setMoreFiltersOpen((v) => !v);
+              }}
+            >
+              <Ionicons
+                name="options-outline"
+                size={14}
+                color={moreFilterCount > 0 ? Colors.accent : Colors.textIconMuted}
+                style={{ marginRight: 4 }}
+              />
+              <Text style={[styles.dateChipText, moreFilterCount > 0 && styles.dateChipTextSelected]}>
+                More{moreFilterCount > 0 ? ` · ${moreFilterCount}` : ''}
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
+
+          {moreFiltersOpen ? (
+            <View style={styles.timeFiltersContainer}>
+              {(['all', 'morning', 'afternoon', 'evening'] as TimeFilterOption[]).map((filter) => {
+                const isSelected = timeFilter === filter;
+                return (
+                  <TouchableOpacity
+                    key={filter}
+                    style={[styles.timeChip, isSelected && styles.timeChipSelected]}
+                    onPress={() => setTimeFilter(filter)}
+                  >
+                    <Text style={[styles.timeChipText, isSelected && styles.timeChipTextSelected]}>
+                      {filter === 'all' ? 'All day' : `${filter.charAt(0).toUpperCase()}${filter.slice(1)}`}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+              {friends.length > 0 ? (
+                <TouchableOpacity
+                  style={[styles.timeChip, friendsFilter && styles.timeChipSelected]}
+                  onPress={() => {
+                    mediumHaptic();
+                    setFriendsFilter(!friendsFilter);
+                  }}
+                >
+                  <Ionicons
+                    name={friendsFilter ? 'people' : 'people-outline'}
+                    size={14}
+                    color={friendsFilter ? Colors.accent : Colors.textIconMuted}
+                    style={{ marginRight: 4 }}
+                  />
+                  <Text style={[styles.timeChipText, friendsFilter && styles.timeChipTextSelected]}>
+                    Friends
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          ) : null}
         </View>
 
         {/* ── Upcoming Runs ─────────────────────────────── */}
@@ -552,6 +608,13 @@ export default function FacilityScreen() {
     galleryExpanded,
     filteredRuns.length,
     openCloseStatus,
+    dateFiltersWithAll,
+    selectedDate,
+    moreFilterCount,
+    moreFiltersOpen,
+    timeFilter,
+    friends.length,
+    friendsFilter,
   ]);
 
   type RunListItem =
@@ -1011,84 +1074,6 @@ export default function FacilityScreen() {
         </View>
       </View>
 
-      {/* Sticky Filters — date row + More */}
-      <View style={styles.stickyFilters}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.dateFiltersContainer}
-        >
-          {dateFiltersWithAll.map((filter) => {
-            const isSelected =
-              filter.date === null ? selectedDate === null : !!(selectedDate && isSameDay(filter.date, selectedDate));
-            return (
-              <TouchableOpacity
-                key={filter.label}
-                style={[styles.dateChip, isSelected && styles.dateChipSelected]}
-                onPress={() => setSelectedDate(filter.date)}
-              >
-                <Text style={[styles.dateChipText, isSelected && styles.dateChipTextSelected]}>
-                  {filter.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-          <TouchableOpacity
-            style={[styles.dateChip, moreFilterCount > 0 && styles.dateChipSelected]}
-            onPress={() => {
-              mediumHaptic();
-              setMoreFiltersOpen((v) => !v);
-            }}
-          >
-            <Ionicons
-              name="options-outline"
-              size={14}
-              color={moreFilterCount > 0 ? Colors.accent : Colors.textIconMuted}
-              style={{ marginRight: 4 }}
-            />
-            <Text style={[styles.dateChipText, moreFilterCount > 0 && styles.dateChipTextSelected]}>
-              More{moreFilterCount > 0 ? ` · ${moreFilterCount}` : ''}
-            </Text>
-          </TouchableOpacity>
-        </ScrollView>
-
-        {moreFiltersOpen ? (
-          <View style={styles.timeFiltersContainer}>
-            {(['all', 'morning', 'afternoon', 'evening'] as TimeFilterOption[]).map((filter) => {
-              const isSelected = timeFilter === filter;
-              return (
-                <TouchableOpacity
-                  key={filter}
-                  style={[styles.timeChip, isSelected && styles.timeChipSelected]}
-                  onPress={() => setTimeFilter(filter)}
-                >
-                  <Text style={[styles.timeChipText, isSelected && styles.timeChipTextSelected]}>
-                    {filter === 'all' ? 'All day' : `${filter.charAt(0).toUpperCase()}${filter.slice(1)}`}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-            {friends.length > 0 ? (
-              <TouchableOpacity
-                style={[styles.timeChip, friendsFilter && styles.timeChipSelected]}
-                onPress={() => {
-                  mediumHaptic();
-                  setFriendsFilter(!friendsFilter);
-                }}
-              >
-                <Ionicons
-                  name={friendsFilter ? 'people' : 'people-outline'}
-                  size={14}
-                  color={friendsFilter ? Colors.accent : Colors.textIconMuted}
-                  style={{ marginRight: 4 }}
-                />
-                <Text style={[styles.timeChipText, friendsFilter && styles.timeChipTextSelected]}>Friends</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        ) : null}
-      </View>
-
       <SectionList
         ref={runsListRef as any}
         sections={runSections}
@@ -1248,23 +1233,12 @@ const styles = StyleSheet.create({
 
   // ── Facility Info Header ───────────────────────
   facilityHeader: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
-  name: { color: '#fff', fontSize: 24, fontWeight: '800', marginBottom: 10 },
-  infoMetaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
-  sportBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(52,199,89,0.12)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
-  sportBadgeText: { color: '#34C759', fontSize: 12, fontWeight: '700' },
-  ratingContainer: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  ratingText: { color: '#fff', fontSize: 13, fontWeight: '700' },
-  reviewCount: { color: 'rgba(255,255,255,0.5)', fontSize: 12 },
-  noRatingText: { color: 'rgba(255,255,255,0.4)', fontSize: 12, fontStyle: 'italic' },
-  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 14 },
+  name: { color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: -0.4, marginBottom: 8 },
+  infoMetaRow: { marginTop: 2, marginBottom: 4 },
+  metaLine: { color: 'rgba(255,255,255,0.55)', fontSize: 13, fontWeight: '500' },
+  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
   addressText: { color: 'rgba(255,255,255,0.55)', fontSize: 13, flex: 1 },
   directionsLink: { color: '#34C759', fontSize: 13, fontWeight: '700' },
-  openCloseBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
-  openCloseBadgeOpen: { backgroundColor: 'rgba(52,199,89,0.15)' },
-  openCloseBadgeClosed: { backgroundColor: 'rgba(142,142,147,0.15)' },
-  openCloseBadgeText: { fontSize: 12, fontWeight: '700' },
-  openCloseBadgeTextOpen: { color: '#34C759' },
-  openCloseBadgeTextClosed: { color: '#8e8e93' },
   descriptionText: { color: 'rgba(255,255,255,0.8)', fontSize: 14, lineHeight: 22, marginBottom: 12 },
   contactRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
   contactChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(52,199,89,0.12)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, maxWidth: '100%' },
@@ -1342,8 +1316,8 @@ const styles = StyleSheet.create({
   runsHeaderBadge: { backgroundColor: 'rgba(52,199,89,0.15)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
   runsHeaderBadgeText: { color: '#34C759', fontSize: 12, fontWeight: '700' },
 
-  // ── Sticky Filters ─────────────────────────────
-  stickyFilters: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: Colors.surfaceCardBorder, backgroundColor: Colors.surfaceCard },
+  // ── In-flow filters (after hero / identity) ─────
+  inFlowFilters: { paddingHorizontal: 16, paddingBottom: 8 },
   dateFiltersContainer: { flexDirection: 'row', gap: 8, paddingVertical: 8 },
   dateChip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
   dateChipSelected: { backgroundColor: '#fff', borderColor: '#fff' },

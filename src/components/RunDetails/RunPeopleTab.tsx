@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,8 @@ import { Image } from 'expo-image';
 import { Run, User, WaitlistParticipant } from '../../types';
 import { CarpoolSection } from '../CarpoolSection';
 import { getSkillLevelColor, getSkillLevelIcon, getSkillLevelLabel } from '../../services/skillLevel';
-import { Colors } from '../../styles/typography';
+import { Colors, FontWeight } from '../../styles/typography';
+import { mediumHaptic } from '../../utils/haptics';
 
 export interface RunPeopleTabProps {
   run: Run;
@@ -29,18 +30,22 @@ export function RunPeopleTab({
   user,
   friendsGoing,
   waitlistList,
-  waitlistStatus,
   isJoined,
-  onShareRun,
   onUpdate,
 }: RunPeopleTabProps) {
   const router = useRouter();
+  const [showMore, setShowMore] = useState(false);
+
+  const participantCount = run.participants?.length ?? 0;
+  const canShowCarpool = participantCount > 0;
+  const canShowTeamBalancer = participantCount >= 2;
+  const hasMoreTools = canShowCarpool || canShowTeamBalancer;
 
   return (
     <>
       {friendsGoing.length > 0 ? (
         <View style={styles.section}>
-          <Text style={styles.label}>Friends Going</Text>
+          <Text style={styles.label}>Friends going</Text>
           <View style={styles.friendsList}>
             {friendsGoing.map((friend) => (
               <TouchableOpacity
@@ -152,34 +157,6 @@ export function RunPeopleTab({
         </View>
       )}
 
-      {/* Carpool / Ride Share */}
-      {run.participants && run.participants.length > 0 && (
-        <CarpoolSection
-          runId={run.id}
-          participants={run.participants}
-          currentUserId={user?.id}
-          isJoined={isJoined}
-          onUpdate={onUpdate}
-        />
-      )}
-
-      {/* Team Balancer */}
-      {run.participants && run.participants.length >= 2 && (
-        <View style={styles.section}>
-          <TouchableOpacity
-            style={styles.teamBalancerButton}
-            onPress={() =>
-              router.push({ pathname: '/team-balancer', params: { runId: run.id } })
-            }
-          >
-            <Ionicons name="git-branch-outline" size={20} color="#fff" />
-            <Text style={styles.teamBalancerButtonText}>Balance Teams</Text>
-            <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.5)" />
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* Waitlist */}
       {waitlistList.length > 0 && (
         <View style={styles.section}>
           <View style={styles.waitlistHeader}>
@@ -247,6 +224,58 @@ export function RunPeopleTab({
           </View>
         </View>
       )}
+
+      {hasMoreTools ? (
+        <View style={styles.section}>
+          <TouchableOpacity
+            style={styles.moreToggle}
+            onPress={() => {
+              mediumHaptic();
+              setShowMore((v) => !v);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={showMore ? 'Hide more tools' : 'Show more tools'}
+          >
+            <Text style={styles.moreToggleText}>{showMore ? 'Less' : 'More'}</Text>
+            <Ionicons
+              name={showMore ? 'chevron-up' : 'chevron-down'}
+              size={14}
+              color="rgba(255,255,255,0.45)"
+            />
+          </TouchableOpacity>
+
+          {showMore ? (
+            <View style={styles.moreBody}>
+              {canShowCarpool ? (
+                <CarpoolSection
+                  runId={run.id}
+                  participants={run.participants || []}
+                  currentUserId={user?.id}
+                  isJoined={isJoined}
+                  onUpdate={onUpdate}
+                />
+              ) : null}
+
+              {canShowTeamBalancer ? (
+                <TouchableOpacity
+                  style={styles.moreToolRow}
+                  onPress={() =>
+                    router.push({ pathname: '/team-balancer', params: { runId: run.id } })
+                  }
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="git-branch-outline" size={18} color="rgba(255,255,255,0.55)" />
+                  <View style={styles.moreToolCopy}>
+                    <Text style={styles.moreToolTitle}>Balance teams</Text>
+                    <Text style={styles.moreToolHint}>Split players into fair sides</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.25)" />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
     </>
   );
 }
@@ -316,16 +345,33 @@ const styles = StyleSheet.create({
   skillBadgeText: { fontSize: 10, fontWeight: '700' },
   checkedInBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   checkedInText: { fontSize: 12, color: '#34C759', fontWeight: '600' },
-  teamBalancerButton: {
+  moreToggle: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#34C759',
-    borderRadius: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    gap: 10,
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 10,
   },
-  teamBalancerButtonText: { color: '#fff', fontSize: 15, fontWeight: '700', flex: 1 },
+  moreToggleText: {
+    color: 'rgba(255,255,255,0.45)',
+    fontSize: 13,
+    fontWeight: FontWeight.semiBold,
+  },
+  moreBody: { gap: 12, marginTop: 4 },
+  moreToolRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+  },
+  moreToolCopy: { flex: 1 },
+  moreToolTitle: { color: '#fff', fontSize: 15, fontWeight: FontWeight.semiBold },
+  moreToolHint: { color: 'rgba(255,255,255,0.45)', fontSize: 12, marginTop: 2 },
   waitlistHeader: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocation } from '../../src/contexts/LocationContext';
-import { fetchHourlyForecast, weatherCodeToLabel, WeatherAtTime } from '../services/weather';
+import { fetchHourlyForecast, weatherCodeToLabel, WeatherAtTime, isBenignWeatherError } from '../services/weather';
 import { T, Colors, FontSize, FontWeight } from '../styles/typography';
 
 interface WeatherSuggestion {
@@ -149,7 +149,9 @@ export function WeatherSuggestions() {
           setSuggestion(sug);
         }
       } catch (error) {
-        console.warn('WeatherSuggestions error:', error);
+        if (__DEV__ && !isBenignWeatherError(error)) {
+          console.warn('WeatherSuggestions error:', error);
+        }
       } finally {
         if (isMounted) setLoading(false);
       }

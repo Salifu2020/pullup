@@ -458,40 +458,30 @@ export default function FeedScreen() {
       <ChatPitchBackground />
       {/* Header */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.headerTitle}>Activity</Text>
-          <Text style={styles.headerSubtitle}>Live updates from your courts and friends</Text>
-        </View>
+        <Text style={styles.headerTitle}>Activity</Text>
         <NotificationBell />
       </View>
 
-      <View style={styles.controlsPanel}>
-        <View style={styles.filterRow}>
-          {([
-            { key: 'all' as FilterTab, label: 'All', icon: 'pulse-outline' },
-            { key: 'friends' as FilterTab, label: 'Friends', icon: 'people-outline' },
-            { key: 'my' as FilterTab, label: 'For You', icon: 'star-outline' },
-          ]).map((tab) => {
-            const active = filter === tab.key;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                style={[styles.filterTab, active && styles.filterTabActive]}
-                onPress={() => setFilter(tab.key)}
-                activeOpacity={0.8}
-              >
-                <Ionicons
-                  name={tab.icon as any}
-                  size={14}
-                  color={active ? Colors.accent : Colors.textIconMuted}
-                />
-                <Text style={[styles.filterTabText, active && styles.filterTabTextActive]}>
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+      <View style={styles.filterRow}>
+        {([
+          { key: 'all' as FilterTab, label: 'All' },
+          { key: 'friends' as FilterTab, label: 'Friends' },
+          { key: 'my' as FilterTab, label: 'For You' },
+        ]).map((tab) => {
+          const active = filter === tab.key;
+          return (
+            <TouchableOpacity
+              key={tab.key}
+              style={[styles.filterTab, active && styles.filterTabActive]}
+              onPress={() => setFilter(tab.key)}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.filterTabText, active && styles.filterTabTextActive]}>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {/* Feed list */}
@@ -553,49 +543,33 @@ const styles = StyleSheet.create({
   headerTitle: {
     ...T.screenTitle,
   },
-  headerSubtitle: {
-    ...T.bodySmall,
-    color: Colors.textTertiary,
-    marginTop: 2,
-  },
-  controlsPanel: {
-    marginHorizontal: 16,
-    marginBottom: 8,
-    backgroundColor: Colors.surfaceCard,
-    borderWidth: 1,
-    borderColor: Colors.surfaceCardBorder,
-    borderRadius: 16,
-    padding: 8,
-  },
   // Filter tabs
   filterRow: {
     flexDirection: 'row',
-    gap: 6,
+    marginHorizontal: 8,
+    marginBottom: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.08)',
   },
   filterTab: {
     flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    backgroundColor: 'transparent',
+    paddingVertical: 12,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
   },
   filterTabActive: {
-    backgroundColor: 'rgba(52,199,89,0.16)',
-    borderColor: Colors.accentBorder,
+    borderBottomColor: Colors.accent,
   },
   filterTabText: {
-    fontSize: FontSize.bodySmall,
-    fontWeight: FontWeight.bold,
-    color: Colors.textIconMuted,
+    fontSize: 14,
+    fontWeight: FontWeight.semiBold,
+    color: 'rgba(255,255,255,0.4)',
   },
   filterTabTextActive: {
-    color: Colors.accent,
+    color: '#fff',
+    fontWeight: FontWeight.bold,
   },
   // List
   listContent: {
