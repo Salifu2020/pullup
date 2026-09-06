@@ -36,6 +36,7 @@ import {
 } from '../../src/utils/dateFilters';
 import { Colors } from '../../src/styles/typography';
 import { ScrollToTopButton } from '../../src/components/ScrollToTopButton';
+import { FacilityMapPeek } from '../../src/components/FacilityMapPeek';
 import { getOpenCloseStatus } from '../../src/services/facilities';
 import { generateFacilityShareContent } from '../../src/services/socialShare';
 import { Share } from 'react-native';
@@ -201,22 +202,21 @@ export default function FacilityScreen() {
     setShowReviewModal(true);
   };
 
-  const openDirections = () => {
+  const openDirections = useCallback(() => {
     if (!facility) return;
     const { latitude, longitude } = facility;
     const url = Platform.select({
       ios: `maps://maps.apple.com/?daddr=${latitude},${longitude}`,
       android: `google.navigation:q=${latitude},${longitude}`,
     });
-    
+
     if (url) {
       Linking.openURL(url).catch(() => {
-        // Fallback to web maps
         const webUrl = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`;
         Linking.openURL(webUrl);
       });
     }
-  };
+  }, [facility]);
 
   const handleShareFacility = async () => {
     if (!facility) return;
@@ -507,6 +507,13 @@ export default function FacilityScreen() {
                 .join('  ·  ')}
             </Text>
           </View>
+
+          <FacilityMapPeek
+            latitude={facility.latitude}
+            longitude={facility.longitude}
+            label={facility.name}
+            onPress={openDirections}
+          />
         </View>
 
         {/* Date / time filters sit after place identity — not above the hero */}
@@ -615,6 +622,7 @@ export default function FacilityScreen() {
     timeFilter,
     friends.length,
     friendsFilter,
+    openDirections,
   ]);
 
   type RunListItem =

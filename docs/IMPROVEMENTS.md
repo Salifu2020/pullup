@@ -55,7 +55,6 @@ Ordered by product leverage for the wedge: **fill calendars → help people pull
 - Confirm `waitlist-push` rejects unauthenticated calls in production logs.
 
 ### Design craft
-- Facility hero: optional light map peek without restoring the old promo action row.
 - Discover Filters sheet: remember last sport preference locally.
 
 ---
@@ -76,6 +75,7 @@ Ordered by product leverage for the wedge: **fill calendars → help people pull
 - DM composer calm: text-first; photo / voice / share-run behind “+”  
 - Run details People: roster first; carpool / team balancer under More  
 - Sparse first viewports: place/type first; demote chip chrome (Facility, Run, Create, Activity)  
+- Facility hero map peek (tap for directions; no promo action row)  
 
 
 ---
