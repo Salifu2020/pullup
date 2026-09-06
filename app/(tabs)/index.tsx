@@ -2,7 +2,6 @@ import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react'
 import {
   View,
   StyleSheet,
-  ActivityIndicator,
   Alert,
   FlatList,
   Text,
@@ -11,19 +10,14 @@ import {
   TextInput,
   Modal,
   Pressable,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  useAnimatedScrollHandler,
-  interpolate,
-  Extrapolation,
-  runOnJS,
-} from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ChatPitchBackground } from '../../src/components/ChatPitchBackground';
 import { BlurView } from 'expo-blur';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { LocationProvider, useLocation } from '../../src/contexts/LocationContext';
 import { Facility, Run } from '../../src/types';
@@ -133,12 +127,11 @@ function QuickJoinCard({ run, router }: { run: QuickJoinRun; router: any }) {
 }
 
 // ── Main Home Screen ───────────────────────────────────────────
-const AnimatedFlatList = Animated.createAnimatedComponent(FlatList) as typeof FlatList;
-
 function HomeScreenContent() {
   const { user } = useAuth();
   const { location } = useLocation();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const bottomTabBarHeight = useBottomTabBarHeight();
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [runCountsByFacilityId, setRunCountsByFacilityId] = useState<Record<string, number>>({});
@@ -156,39 +149,9 @@ function HomeScreenContent() {
   const listRef = useRef<FlatList<FacilityWithDistance> | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
 
-  // ── Animated header scroll values ──
-  const scrollY = useSharedValue(0);
-
-  const updateScrollButtons = (y: number) => {
-    setShowScrollTop(y > 400);
-  };
-
-  const scrollHandler = useAnimatedScrollHandler({
-    onScroll: (event) => {
-      scrollY.value = event.contentOffset.y;
-      runOnJS(updateScrollButtons)(event.contentOffset.y);
-    },
-  });
-
-  const greetingAnimStyle = useAnimatedStyle(() => {
-    const opacity = interpolate(scrollY.value, [0, 40], [1, 0], Extrapolation.CLAMP);
-    const translateY = interpolate(scrollY.value, [0, 40], [0, -20], Extrapolation.CLAMP);
-    return { 
-      opacity, 
-      transform: [{ translateY }],
-    };
-  });
-
-  const stickyHeaderBlurStyle = useAnimatedStyle(() => {
-    const opacity = interpolate(scrollY.value, [20, 60], [0, 1], Extrapolation.CLAMP);
-    return { opacity };
-  });
-
-  const compactTitleStyle = useAnimatedStyle(() => {
-    const opacity = interpolate(scrollY.value, [24, 56], [0, 1], Extrapolation.CLAMP);
-    const translateY = interpolate(scrollY.value, [24, 56], [8, 0], Extrapolation.CLAMP);
-    return { opacity, transform: [{ translateY }] };
-  });
+  const onListScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    setShowScrollTop(event.nativeEvent.contentOffset.y > 400);
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -391,7 +354,7 @@ function HomeScreenContent() {
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
+      <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
         <ChatPitchBackground />
         <View style={styles.header}>
           <View style={styles.headerTopRow}>
@@ -410,26 +373,18 @@ function HomeScreenContent() {
   const showForYou = !hasActiveFilters && (!!quickJoinRun || !!user || !!location);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
       <ChatPitchBackground />
-
-      {/* Compact title appears as greeting collapses */}
-      <Animated.View style={[styles.stickyHeaderBlur, stickyHeaderBlurStyle]} pointerEvents="none">
-        <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
-      </Animated.View>
-      <Animated.View style={[styles.compactTitleBar, compactTitleStyle]} pointerEvents="none">
-        <Text style={styles.compactTitle}>Discover</Text>
-      </Animated.View>
 
       {/* ── Header ───────────────────────────────────── */}
       <View style={styles.header}>
         <View style={styles.headerTopRow}>
-          <Animated.View style={[styles.greetingContainer, greetingAnimStyle]}>
+          <View style={styles.greetingContainer}>
             <Text style={styles.greetingText}>
               {getGreeting()}{firstName ? `, ${firstName}` : ''}
             </Text>
             <Text style={styles.greetingSubtext}>Find your next game</Text>
-          </Animated.View>
+          </View>
 
           <View style={styles.headerRight}>
             <TouchableOpacity
@@ -594,8 +549,8 @@ function HomeScreenContent() {
       {error ? (
         <ErrorView message={error} onRetry={fetchFacilities} />
       ) : (
-        <Animated.FlatList
-          ref={listRef as any}
+        <FlatList
+          ref={listRef}
           data={sorted}
           keyExtractor={(item: FacilityWithDistance) => item?.id || String(Math.random())}
           renderItem={renderItem}
@@ -605,7 +560,7 @@ function HomeScreenContent() {
               : { paddingBottom: bottomTabBarHeight + 24 }
           }
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ffffff" colors={['#ffffff']} progressBackgroundColor="#0a1a10" />}
-          onScroll={scrollHandler}
+          onScroll={onListScroll}
           scrollEventThrottle={16}
           ListHeaderComponent={
             <View>
@@ -682,7 +637,7 @@ function HomeScreenContent() {
 
 // ── Styles ──────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: 'transparent', paddingHorizontal: 12, paddingTop: 54 },
+  container: { flex: 1, backgroundColor: 'transparent', paddingHorizontal: 12 },
   header: { paddingBottom: 4 },
   headerTopRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 },
   greetingContainer: { flex: 1, marginRight: 12 },
@@ -829,41 +784,12 @@ const styles = StyleSheet.create({
   quickJoinBtnText: { ...T.buttonSmall },
 
   // ── Loading / Empty ────
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent', paddingHorizontal: 12, paddingTop: 54 },
   emptyContainer: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 60 },
   emptyIconCircle: { width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(52,199,89,0.08)', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   emptyText: { ...T.emptyTitle },
   emptySubtext: { ...T.emptySubtitle, marginTop: 8, paddingHorizontal: 32 },
   emptyButton: { marginTop: 16, backgroundColor: Colors.accent, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 12 },
   emptyButtonText: { ...T.button },
-
-  stickyHeaderBlur: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 56,
-    zIndex: 10,
-    overflow: 'hidden',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
-  },
-  compactTitleBar: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 54,
-    zIndex: 11,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingBottom: 10,
-  },
-  compactTitle: {
-    ...T.sectionHeader,
-    color: Colors.textPrimary,
-    fontWeight: FontWeight.bold,
-  },
 });
 
 export default function HomeScreen() {
