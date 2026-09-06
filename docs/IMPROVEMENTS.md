@@ -24,7 +24,6 @@ Ordered by product leverage for the wedge: **fill calendars → help people pull
 ## Worth doing soon
 
 ### Product UX
-- **Profile simplify** — “me + my next run” instead of a stats dashboard (earlier #5).
 - **DM composer calm** — text-first; tuck photo/voice/share-run behind one “+” (earlier #6).
 - **Run details People tab** — carpool / team balancer feel secondary; consider collapsing under More.
 - **Create Run** — trim format grid to common options up front (`5v5` / `7v7` / `Pickup` + More).
@@ -76,6 +75,7 @@ Ordered by product leverage for the wedge: **fill calendars → help people pull
 - Comment/message embeds fixed after `removed_by` FK  
 - Facility “next up” on cards (time · format · spots) across Discover / browse / map / favorites  
 - Icon / splash assets squared + sized (1024 app/adaptive/splash, 48 favicon, 96 notification)  
+- Profile simplify: me + next run (stats/achievements dashboard tucked)  
 
 
 ---
