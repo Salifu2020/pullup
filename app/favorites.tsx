@@ -17,7 +17,7 @@ import { getFavoriteFacilities, removeFromFavorites } from '../src/services/faci
 import { supabase } from '../src/services/supabase';
 import { LocationProvider, useLocation } from '../src/contexts/LocationContext';
 import { calculateDistance } from '../src/utils/distance';
-import { isFacilityOpen } from '../src/services/facilities';
+import { isFacilityOpen, getFacilityUpcomingSummary, FacilityNextRun } from '../src/services/facilities';
 import { FacilityCardSkeleton } from '../src/components/SkeletonLoader';
 import { FacilityCard } from '../src/components/FacilityCard';
 import { EmptyState } from '../src/components/EmptyState';
@@ -32,28 +32,19 @@ function FavoritesScreenContent() {
   const router = useRouter();
   const [favorites, setFavorites] = useState<FacilityWithDistance[]>([]);
   const [runCounts, setRunCounts] = useState<Record<string, number>>({});
+  const [nextRunByFacility, setNextRunByFacility] = useState<Record<string, FacilityNextRun>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchRunCounts = async () => {
     try {
-      const now = new Date().toISOString();
-      const { data, error } = await supabase
-        .from('runs')
-        .select('facility_id')
-        .gte('start_time', now)
-        .neq('status', 'cancelled');
-
-      if (error) throw error;
-      const counts: Record<string, number> = {};
-      (data || []).forEach((r: { facility_id?: string }) => {
-        if (r.facility_id) {
-          counts[r.facility_id] = (counts[r.facility_id] || 0) + 1;
-        }
-      });
+      const { counts, nextByFacility } = await getFacilityUpcomingSummary();
       setRunCounts(counts);
+      setNextRunByFacility(nextByFacility);
     } catch (error) {
       console.error('Error fetching run counts:', error);
+      setRunCounts({});
+      setNextRunByFacility({});
     }
   };
 
@@ -160,10 +151,15 @@ function FavoritesScreenContent() {
     const facility = item.facility;
     if (!facility) return null;
 
+    const next = nextRunByFacility[facility.id];
     const enrichedFacility = {
       ...facility,
       distance: item.distance,
       upcoming_runs_count: runCounts[facility.id] ?? 0,
+      next_run_time: next?.start_time,
+      next_run_format: next?.format,
+      next_run_player_count: next?.player_count,
+      next_run_max_players: next?.max_players,
       is_open: isFacilityOpen(facility),
     };
 

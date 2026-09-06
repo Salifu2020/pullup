@@ -16,18 +16,20 @@ import MapView, { Marker, Region, PROVIDER_DEFAULT } from 'react-native-maps';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LocationProvider, useLocation } from '../src/contexts/LocationContext';
-import { useAuth } from '../src/contexts/AuthContext';
 import { Facility } from '../src/types';
-import { supabase } from '../src/services/supabase';
-import { isFacilityOpen } from '../src/services/facilities';
-import { formatDistance } from '../src/utils/formatDistance';
+import {
+  isFacilityOpen,
+  getFacilitiesPaginated,
+  FACILITY_PAGE_SIZE,
+  getFacilityUpcomingSummary,
+  FacilityNextRun,
+} from '../src/services/facilities';
 import { calculateDistance } from '../src/utils/distance';
 import { mediumHaptic } from '../src/utils/haptics';
 import { FacilityCard } from '../src/components/FacilityCard';
 import { Colors } from '../src/styles/typography';
 import { FacilityCardSkeleton } from '../src/components/SkeletonLoader';
 import { MapMarkerPulse } from '../src/components/MapMarkerPulse';
-import { getFacilitiesPaginated, FACILITY_PAGE_SIZE } from '../src/services/facilities';
 import { ChatPitchBackground, CHAT_PITCH_BASE } from '../src/components/ChatPitchBackground';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -45,16 +47,20 @@ interface FacilityWithExtras extends Facility {
   distance?: number;
   is_open?: boolean;
   upcoming_runs_count?: number;
+  next_run_time?: string;
+  next_run_format?: string;
+  next_run_player_count?: number;
+  next_run_max_players?: number;
 }
 
 function MapBrowseContent() {
   const router = useRouter();
-  const { user } = useAuth();
   const { location } = useLocation();
   const mapRef = useRef<MapView>(null);
   
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [runCounts, setRunCounts] = useState<Record<string, number>>({});
+  const [nextRunByFacility, setNextRunByFacility] = useState<Record<string, FacilityNextRun>>({});
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
@@ -125,24 +131,13 @@ function MapBrowseContent() {
 
   const fetchRunCounts = async () => {
     try {
-      const now = new Date().toISOString();
-      const { data, error } = await supabase
-        .from('runs')
-        .select('facility_id')
-        .gte('start_time', now)
-        .neq('status', 'cancelled');
-
-      if (error) throw error;
-
-      const counts: Record<string, number> = {};
-      (data || []).forEach((r: any) => {
-        if (r.facility_id) {
-          counts[r.facility_id] = (counts[r.facility_id] || 0) + 1;
-        }
-      });
+      const { counts, nextByFacility } = await getFacilityUpcomingSummary();
       setRunCounts(counts);
+      setNextRunByFacility(nextByFacility);
     } catch (error) {
       console.error('Error fetching run counts:', error);
+      setRunCounts({});
+      setNextRunByFacility({});
     }
   };
 
@@ -158,14 +153,19 @@ function MapBrowseContent() {
           )
         : undefined;
 
+      const next = nextRunByFacility[f.id];
       return {
         ...f,
         distance,
         is_open: isFacilityOpen(f),
         upcoming_runs_count: runCounts[f.id] || 0,
+        next_run_time: next?.start_time,
+        next_run_format: next?.format,
+        next_run_player_count: next?.player_count,
+        next_run_max_players: next?.max_players,
       };
     });
-  }, [facilities, location, runCounts]);
+  }, [facilities, location, runCounts, nextRunByFacility]);
 
   // Get unique sport types
   const availableSportTypes = useMemo(() => {

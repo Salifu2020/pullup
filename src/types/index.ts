@@ -608,4 +608,7 @@ export interface FacilityWithExtras extends Facility {
   is_open?: boolean;
   upcoming_runs_count?: number;
   next_run_time?: string;
+  next_run_format?: string;
+  next_run_player_count?: number;
+  next_run_max_players?: number;
 }

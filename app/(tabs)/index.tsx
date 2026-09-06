@@ -44,6 +44,7 @@ import { isFacilityOpen } from '../../src/services/facilities';
 import { FacilityCard } from '../../src/components/FacilityCard';
 import { cacheFacilities, getCachedFacilities } from '../../src/services/offlineCache';
 import { parseFacilities } from '../../src/utils/validation';
+import { getFacilityUpcomingSummary, FacilityNextRun } from '../../src/services/facilities';
 import { T, Colors, FontSize, FontWeight } from '../../src/styles/typography';
 import { NotificationBell } from '../../src/components/NotificationBell';
 import { useBottomTabBarHeight } from 'expo-router/js-tabs';
@@ -54,6 +55,9 @@ interface FacilityWithDistance extends Facility {
   distance?: number;
   upcoming_runs_count?: number;
   next_run_time?: string;
+  next_run_format?: string;
+  next_run_player_count?: number;
+  next_run_max_players?: number;
   is_open?: boolean;
 }
 
@@ -138,7 +142,7 @@ function HomeScreenContent() {
   const bottomTabBarHeight = useBottomTabBarHeight();
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [runCountsByFacilityId, setRunCountsByFacilityId] = useState<Record<string, number>>({});
-  const [nextRunByFacilityId, setNextRunByFacilityId] = useState<Record<string, string>>({});
+  const [nextRunByFacilityId, setNextRunByFacilityId] = useState<Record<string, FacilityNextRun>>({});
   const [quickJoinRun, setQuickJoinRun] = useState<QuickJoinRun | null>(null);
   const [userName, setUserName] = useState<string>('');
   const [loading, setLoading] = useState(true);
@@ -266,26 +270,19 @@ function HomeScreenContent() {
 
       try {
         const ids = facilitiesData.map((f) => f.id).filter(Boolean);
-        if (ids.length === 0) { setRunCountsByFacilityId({}); setNextRunByFacilityId({}); }
-        else {
-          const now = new Date().toISOString();
-          const { data: runsData, error: runsError } = await supabase
-            .from('runs').select('facility_id,start_time').in('facility_id', ids).gte('start_time', now).neq('status', 'cancelled');
-          if (runsError) throw runsError;
-          const counts: Record<string, number> = {};
-          const next: Record<string, string> = {};
-          (runsData || []).forEach((r: any) => {
-            const fid = r?.facility_id;
-            const start = r?.start_time;
-            if (typeof fid === 'string') {
-              counts[fid] = (counts[fid] || 0) + 1;
-              if (typeof start === 'string') {
-                if (!next[fid] || new Date(start).getTime() < new Date(next[fid]).getTime()) next[fid] = start;
-              }
-            }
+        if (ids.length === 0) {
+          setRunCountsByFacilityId({});
+          setNextRunByFacilityId({});
+        } else {
+          const { counts, nextByFacility } = await getFacilityUpcomingSummary();
+          const scopedCounts: Record<string, number> = {};
+          const scopedNext: Record<string, FacilityNextRun> = {};
+          ids.forEach((id) => {
+            if (counts[id]) scopedCounts[id] = counts[id];
+            if (nextByFacility[id]) scopedNext[id] = nextByFacility[id];
           });
-          setRunCountsByFacilityId(counts);
-          setNextRunByFacilityId(next);
+          setRunCountsByFacilityId(scopedCounts);
+          setNextRunByFacilityId(scopedNext);
         }
       } catch (e) {
         console.warn('Failed to fetch upcoming run counts:', e);
@@ -326,7 +323,10 @@ function HomeScreenContent() {
         ...f,
         distance: dist,
         upcoming_runs_count: runCountsByFacilityId[f.id] ?? 0,
-        next_run_time: nextRunByFacilityId[f.id],
+        next_run_time: nextRunByFacilityId[f.id]?.start_time,
+        next_run_format: nextRunByFacilityId[f.id]?.format,
+        next_run_player_count: nextRunByFacilityId[f.id]?.player_count,
+        next_run_max_players: nextRunByFacilityId[f.id]?.max_players,
         is_open: isFacilityOpen(f),
       };
     });

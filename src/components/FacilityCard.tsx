@@ -22,6 +22,9 @@ export interface FacilityWithExtras extends Facility {
   distance?: number;
   upcoming_runs_count?: number;
   next_run_time?: string;
+  next_run_format?: string;
+  next_run_player_count?: number;
+  next_run_max_players?: number;
   is_open?: boolean;
 }
 
@@ -66,6 +69,25 @@ function formatNextRun(startTimeISO: string): string {
   return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${time}`;
 }
 
+function formatSpotsLeft(playerCount?: number, maxPlayers?: number): string | null {
+  if (typeof playerCount !== 'number' || typeof maxPlayers !== 'number' || maxPlayers <= 0) {
+    return null;
+  }
+  const left = Math.max(0, maxPlayers - playerCount);
+  if (left <= 0) return 'Full';
+  if (left === 1) return '1 spot left';
+  return `${left} spots left`;
+}
+
+function buildNextUpLine(f: FacilityWithExtras): string | null {
+  if (!f.next_run_time) return null;
+  const parts = [formatNextRun(f.next_run_time)];
+  if (f.next_run_format) parts.push(f.next_run_format);
+  const spots = formatSpotsLeft(f.next_run_player_count, f.next_run_max_players);
+  if (spots) parts.push(spots);
+  return parts.join(' · ');
+}
+
 export function FacilityCard({
   facility,
   variant,
@@ -106,6 +128,7 @@ export function FacilityCard({
   const timingBadge = f.next_run_time ? getTimingBadge(f.next_run_time) : null;
   const hasOperatingHours = f.operating_hours && Object.keys(f.operating_hours).length > 0;
   const imageUrl = f.image_urls?.[0] || f.image_url;
+  const nextUpLine = buildNextUpLine(f);
 
   // ── Compact (admin list) ─────────────────────────────────────
   if (variant === 'compact') {
@@ -154,35 +177,45 @@ export function FacilityCard({
             ) : null}
           </View>
           <Text style={styles.listSport}>{f.sport_type}</Text>
-          <View style={styles.listMeta}>
-            {f.distance !== undefined && (
-              <View style={styles.metaChip}>
-                <Ionicons name="navigate-outline" size={11} color={Colors.accentLink} />
-                <Text style={styles.metaChipTextTeal}>{formatDistance(f.distance)}</Text>
-              </View>
-            )}
-            {f.upcoming_runs_count !== undefined && f.upcoming_runs_count > 0 && (
-              <View style={styles.metaChip}>
-                <Ionicons name="flash-outline" size={11} color={Colors.accent} />
-                <Text style={styles.metaChipTextGreen}>
-                  {f.upcoming_runs_count} run{f.upcoming_runs_count !== 1 ? 's' : ''}
-                </Text>
-              </View>
-            )}
-            {f.average_rating != null && f.average_rating > 0 && (
-              <View style={styles.metaChip}>
-                <Ionicons name="star" size={11} color="#FFD700" />
-                <Text style={styles.metaChipText}>{f.average_rating.toFixed(1)}</Text>
-              </View>
-            )}
-            {hasOperatingHours && f.is_open !== undefined && (
-              <View style={[styles.statusPill, f.is_open ? styles.statusPillOpen : styles.statusPillClosed]}>
-                <Text style={[styles.statusPillText, f.is_open ? styles.statusPillTextOpen : styles.statusPillTextClosed]}>
-                  {f.is_open ? 'Open' : 'Closed'}
-                </Text>
-              </View>
-            )}
-          </View>
+          {nextUpLine ? (
+            <View style={styles.nextUpRow}>
+              <Text style={styles.nextUpLabel}>Next up</Text>
+              <Text style={styles.nextUpValue} numberOfLines={1}>{nextUpLine}</Text>
+            </View>
+          ) : (
+            <View style={styles.listMeta}>
+              {f.distance !== undefined && (
+                <View style={styles.metaChip}>
+                  <Ionicons name="navigate-outline" size={11} color={Colors.accentLink} />
+                  <Text style={styles.metaChipTextTeal}>{formatDistance(f.distance)}</Text>
+                </View>
+              )}
+              {f.upcoming_runs_count !== undefined && f.upcoming_runs_count > 0 && (
+                <View style={styles.metaChip}>
+                  <Ionicons name="flash-outline" size={11} color={Colors.accent} />
+                  <Text style={styles.metaChipTextGreen}>
+                    {f.upcoming_runs_count} run{f.upcoming_runs_count !== 1 ? 's' : ''}
+                  </Text>
+                </View>
+              )}
+              {f.average_rating != null && f.average_rating > 0 && (
+                <View style={styles.metaChip}>
+                  <Ionicons name="star" size={11} color="#FFD700" />
+                  <Text style={styles.metaChipText}>{f.average_rating.toFixed(1)}</Text>
+                </View>
+              )}
+              {hasOperatingHours && f.is_open !== undefined && (
+                <View style={[styles.statusPill, f.is_open ? styles.statusPillOpen : styles.statusPillClosed]}>
+                  <Text style={[styles.statusPillText, f.is_open ? styles.statusPillTextOpen : styles.statusPillTextClosed]}>
+                    {f.is_open ? 'Open' : 'Closed'}
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
+          {nextUpLine && f.distance !== undefined ? (
+            <Text style={styles.listDistanceHint}>{formatDistance(f.distance)}</Text>
+          ) : null}
         </View>
         <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.35)" />
       </TouchableOpacity>
@@ -195,8 +228,7 @@ export function FacilityCard({
 
   const metaParts: string[] = [];
   if (f.distance !== undefined && !isNaN(f.distance)) metaParts.push(formatDistance(f.distance));
-  if (f.next_run_time) metaParts.push(formatNextRun(f.next_run_time));
-  else if (hasUpcomingRuns) metaParts.push(`${upcomingRunsCount} upcoming`);
+  if (!nextUpLine && hasUpcomingRuns) metaParts.push(`${upcomingRunsCount} upcoming`);
   if (f.average_rating != null && f.average_rating > 0) metaParts.push(`${f.average_rating.toFixed(1)}★`);
 
   return (
@@ -276,24 +308,28 @@ export function FacilityCard({
             </Text>
           )}
 
-          <View style={styles.fullFooter}>
-            <View style={[styles.runsPill, hasUpcomingRuns ? styles.runsPillActive : styles.runsPillEmpty]}>
-              <Ionicons
-                name={hasUpcomingRuns ? 'flash' : 'calendar-outline'}
-                size={13}
-                color={hasUpcomingRuns ? Colors.accent : 'rgba(255,255,255,0.45)'}
-              />
-              <Text style={[styles.runsPillText, hasUpcomingRuns ? styles.runsPillTextActive : styles.runsPillTextEmpty]}>
-                {hasUpcomingRuns
-                  ? `${upcomingRunsCount} run${upcomingRunsCount !== 1 ? 's' : ''}`
-                  : 'Open to pull up'}
-              </Text>
+          {nextUpLine ? (
+            <View style={styles.nextUpCard}>
+              <Text style={styles.nextUpEyebrow}>Next up</Text>
+              <Text style={styles.nextUpPrimary} numberOfLines={1}>{nextUpLine}</Text>
+              {upcomingRunsCount > 1 ? (
+                <Text style={styles.nextUpSecondary}>
+                  +{upcomingRunsCount - 1} more run{upcomingRunsCount - 1 !== 1 ? 's' : ''} this week
+                </Text>
+              ) : null}
             </View>
-            <View style={styles.viewCta}>
-              <Text style={styles.viewCtaText}>View</Text>
-              <Ionicons name="chevron-forward" size={14} color={Colors.accent} />
+          ) : (
+            <View style={styles.fullFooter}>
+              <View style={[styles.runsPill, styles.runsPillEmpty]}>
+                <Ionicons name="calendar-outline" size={13} color="rgba(255,255,255,0.45)" />
+                <Text style={[styles.runsPillText, styles.runsPillTextEmpty]}>Open to pull up</Text>
+              </View>
+              <View style={styles.viewCta}>
+                <Text style={styles.viewCtaText}>View</Text>
+                <Ionicons name="chevron-forward" size={14} color={Colors.accent} />
+              </View>
             </View>
-          </View>
+          )}
 
           {capacityBar && (
             <FillBar
@@ -364,6 +400,31 @@ const styles = StyleSheet.create({
   unfavoriteBtn: { padding: 2 },
   listSport: { color: Colors.accent, fontSize: FontSize.caption, fontWeight: FontWeight.semiBold, marginTop: 3, textTransform: 'capitalize' },
   listMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 6 },
+  listDistanceHint: {
+    marginTop: 4,
+    color: Colors.accentLink,
+    fontSize: FontSize.micro,
+    fontWeight: FontWeight.semiBold,
+  },
+  nextUpRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 6,
+  },
+  nextUpLabel: {
+    color: Colors.accent,
+    fontSize: FontSize.nano,
+    fontWeight: FontWeight.bold,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  nextUpValue: {
+    flex: 1,
+    color: Colors.textPrimary,
+    fontSize: FontSize.caption,
+    fontWeight: FontWeight.semiBold,
+  },
   metaChip: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   metaChipText: { color: Colors.textSecondary, fontSize: FontSize.micro, fontWeight: FontWeight.semiBold },
   metaChipTextTeal: { color: Colors.accentLink, fontSize: FontSize.micro, fontWeight: FontWeight.semiBold },
@@ -445,7 +506,35 @@ const styles = StyleSheet.create({
     ...T.caption,
     color: Colors.textTertiary,
     marginTop: 6,
-    marginBottom: 12,
+    marginBottom: 10,
+  },
+  nextUpCard: {
+    marginTop: 2,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: 'rgba(52,199,89,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.22)',
+  },
+  nextUpEyebrow: {
+    color: Colors.accent,
+    fontSize: FontSize.nano,
+    fontWeight: FontWeight.bold,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+  },
+  nextUpPrimary: {
+    color: Colors.textPrimary,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.bold,
+  },
+  nextUpSecondary: {
+    marginTop: 4,
+    color: 'rgba(255,255,255,0.45)',
+    fontSize: FontSize.micro,
+    fontWeight: FontWeight.semiBold,
   },
   fullFooter: {
     flexDirection: 'row',

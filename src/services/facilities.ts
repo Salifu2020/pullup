@@ -358,46 +358,63 @@ export async function getFacilitiesWithOpenStatus(): Promise<(Facility & { is_op
  * Get upcoming run counts for all facilities
  */
 export async function getFacilityRunCounts(): Promise<Record<string, number>> {
-  const now = new Date().toISOString();
-  const { data, error } = await supabase
-    .from('runs')
-    .select('facility_id')
-    .gte('start_time', now)
-    .neq('status', 'cancelled');
-
-  if (error) throw error;
-
-  const counts: Record<string, number> = {};
-  (data || []).forEach((r: any) => {
-    if (r.facility_id) {
-      counts[r.facility_id] = (counts[r.facility_id] || 0) + 1;
-    }
-  });
-
+  const { counts } = await getFacilityUpcomingSummary();
   return counts;
 }
 
+export interface FacilityNextRun {
+  start_time: string;
+  format: string;
+  max_players: number;
+  player_count: number;
+}
+
 /**
- * Get the next run time for each facility
+ * Upcoming counts + earliest next run (format + fill) per facility.
  */
-export async function getNextRunTimes(): Promise<Record<string, string>> {
+export async function getFacilityUpcomingSummary(): Promise<{
+  counts: Record<string, number>;
+  nextByFacility: Record<string, FacilityNextRun>;
+}> {
   const now = new Date().toISOString();
   const { data, error } = await supabase
     .from('runs')
-    .select('facility_id, start_time')
+    .select('facility_id, start_time, format, max_players, participants:run_participants(id)')
     .gte('start_time', now)
     .neq('status', 'cancelled')
     .order('start_time', { ascending: true });
 
   if (error) throw error;
 
-  const nextRuns: Record<string, string> = {};
+  const counts: Record<string, number> = {};
+  const nextByFacility: Record<string, FacilityNextRun> = {};
+
   (data || []).forEach((r: any) => {
-    if (r.facility_id && !nextRuns[r.facility_id]) {
-      nextRuns[r.facility_id] = r.start_time;
-    }
+    const fid = r?.facility_id as string | undefined;
+    if (!fid) return;
+    counts[fid] = (counts[fid] || 0) + 1;
+    if (nextByFacility[fid]) return;
+    const playerCount = Array.isArray(r.participants) ? r.participants.length : 0;
+    nextByFacility[fid] = {
+      start_time: r.start_time,
+      format: typeof r.format === 'string' ? r.format : 'Pickup',
+      max_players: typeof r.max_players === 'number' ? r.max_players : 0,
+      player_count: playerCount,
+    };
   });
 
+  return { counts, nextByFacility };
+}
+
+/**
+ * Get the next run time for each facility
+ */
+export async function getNextRunTimes(): Promise<Record<string, string>> {
+  const { nextByFacility } = await getFacilityUpcomingSummary();
+  const nextRuns: Record<string, string> = {};
+  Object.entries(nextByFacility).forEach(([id, run]) => {
+    nextRuns[id] = run.start_time;
+  });
   return nextRuns;
 }
 

@@ -14,9 +14,13 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LocationProvider, useLocation } from '../src/contexts/LocationContext';
 import { Facility } from '../src/types';
-import { supabase } from '../src/services/supabase';
-import { isFacilityOpen, getFacilitiesPaginated, FACILITY_PAGE_SIZE } from '../src/services/facilities';
-import { formatDistance } from '../src/utils/formatDistance';
+import {
+  isFacilityOpen,
+  getFacilitiesPaginated,
+  FACILITY_PAGE_SIZE,
+  getFacilityUpcomingSummary,
+  FacilityNextRun,
+} from '../src/services/facilities';
 import { calculateDistance } from '../src/utils/distance';
 import { mediumHaptic } from '../src/utils/haptics';
 import { ScreenHeader } from '../src/components/ScreenHeader';
@@ -43,6 +47,7 @@ function BrowseFacilitiesContent() {
   const { location } = useLocation();
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [runCounts, setRunCounts] = useState<Record<string, number>>({});
+  const [nextRunByFacility, setNextRunByFacility] = useState<Record<string, FacilityNextRun>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -81,24 +86,13 @@ function BrowseFacilitiesContent() {
 
   const fetchRunCounts = async () => {
     try {
-      const now = new Date().toISOString();
-      const { data, error } = await supabase
-        .from('runs')
-        .select('facility_id')
-        .gte('start_time', now)
-        .neq('status', 'cancelled');
-
-      if (error) throw error;
-
-      const counts: Record<string, number> = {};
-      (data || []).forEach((r: any) => {
-        if (r.facility_id) {
-          counts[r.facility_id] = (counts[r.facility_id] || 0) + 1;
-        }
-      });
+      const { counts, nextByFacility } = await getFacilityUpcomingSummary();
       setRunCounts(counts);
+      setNextRunByFacility(nextByFacility);
     } catch (error) {
       console.error('Error fetching run counts:', error);
+      setRunCounts({});
+      setNextRunByFacility({});
     }
   };
 
@@ -112,14 +106,19 @@ function BrowseFacilitiesContent() {
             f.longitude
           )
         : undefined;
+      const next = nextRunByFacility[f.id];
       return {
         ...f,
         distance,
         is_open: isFacilityOpen(f),
         upcoming_runs_count: runCounts[f.id] || 0,
+        next_run_time: next?.start_time,
+        next_run_format: next?.format,
+        next_run_player_count: next?.player_count,
+        next_run_max_players: next?.max_players,
       };
     });
-  }, [facilities, location, runCounts]);
+  }, [facilities, location, runCounts, nextRunByFacility]);
 
   const availableSportTypes = useMemo(() => {
     const sports = new Set<string>();

@@ -13,6 +13,7 @@
     "test:coverage": "jest --coverage",
     "lint": "eslint . --ext .ts,.tsx",
     "typecheck": "tsc --noEmit",
+    "generate:icons": "node scripts/generate-app-icons.js",
     "build:android": "eas build --platform android",
     "build:ios": "eas build --platform ios",
     "build:dev-device": "eas build --profile development-device --platform ios",
@@ -72,6 +73,7 @@
     "@types/react": "~19.2.4",
     "jest": "^29.7.0",
     "jest-expo": "~57.0.5",
+    "sharp": "^0.34.5",
     "typescript": "~6.0.3"
   },
   "private": true
