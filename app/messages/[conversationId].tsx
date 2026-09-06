@@ -295,6 +295,7 @@ export default function ConversationScreen() {
   const [showShareRunModal, setShowShareRunModal] = useState(false);
   const [shareRunRuns, setShareRunRuns] = useState<any[]>([]);
   const [shareRunLoading, setShareRunLoading] = useState(false);
+  const [attachOpen, setAttachOpen] = useState(false);
   const [reportMessage, setReportMessage] = useState<DirectMessage | null>(null);
   const [isBlocked, setIsBlocked] = useState(false);
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -742,6 +743,7 @@ export default function ConversationScreen() {
           return [...prev, msg];
         });
         successHaptic();
+        setAttachOpen(false);
       }
     } catch (err: any) {
       console.error('Voice send error:', err);
@@ -912,6 +914,7 @@ export default function ConversationScreen() {
 
   const handlePickImage = () => {
     if (!user || !conversationId) return;
+    setAttachOpen(false);
 
     Alert.alert(
       'Add Media',
@@ -1026,6 +1029,7 @@ export default function ConversationScreen() {
 
   const openShareRunModal = useCallback(() => {
     mediumHaptic();
+    setAttachOpen(false);
     setShowShareRunModal(true);
     fetchShareRuns();
   }, [fetchShareRuns]);
@@ -1681,52 +1685,85 @@ export default function ConversationScreen() {
           </Text>
         </View>
       ) : null}
-      <View style={[styles.inputContainer, isBlocked && styles.inputContainerDisabled]}>
-        <TouchableOpacity
-          style={styles.inputActionBtn}
-          onPress={handlePickImage}
-          disabled={isBlocked || imageUploading || videoUploading}
-        >
-          {(imageUploading || videoUploading) ? (
-            <ActivityIndicator size="small" color="#34C759" />
-          ) : (
-            <Ionicons name="image-outline" size={22} color="#34C759" />
-          )}
-        </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.inputActionBtn}
-          onPress={openShareRunModal}
-          disabled={isBlocked}
-          accessibilityLabel="Share run"
-        >
-          <Ionicons name="basketball-outline" size={22} color="#34C759" />
-        </TouchableOpacity>
-
-        <View style={styles.voiceBtnWrap} collapsable={false}>
+      {!isBlocked && attachOpen ? (
+        <View style={styles.attachTray}>
           <TouchableOpacity
-            style={[styles.inputActionBtn, styles.voiceRecordBtn, audioRecorder?.isRecording && styles.voiceRecording]}
-            onLongPress={handleStartRecording}
-            onPressOut={() => {
-              if (audioRecorder?.isRecording) handleStopRecording();
-            }}
-            disabled={isBlocked || voiceUploading}
-            delayLongPress={300}
-            accessibilityLabel="Hold to record voice message"
+            style={styles.attachChip}
+            onPress={handlePickImage}
+            disabled={imageUploading || videoUploading}
+            accessibilityLabel="Add photo or video"
           >
-            {voiceUploading ? (
+            {(imageUploading || videoUploading) ? (
               <ActivityIndicator size="small" color="#34C759" />
-            ) : audioRecorder?.isRecording ? (
-              <Ionicons name="mic" size={22} color="#FF3B30" />
             ) : (
-              <Ionicons name="mic" size={22} color="#34C759" />
+              <Ionicons name="image-outline" size={20} color="#34C759" />
             )}
+            <Text style={styles.attachChipLabel}>Photo</Text>
+          </TouchableOpacity>
+
+          <View style={styles.attachChip} collapsable={false}>
+            <TouchableOpacity
+              style={[
+                styles.attachMicHit,
+                audioRecorder?.isRecording && styles.attachMicHitRecording,
+              ]}
+              onLongPress={handleStartRecording}
+              onPressOut={() => {
+                if (audioRecorder?.isRecording) handleStopRecording();
+              }}
+              disabled={voiceUploading}
+              delayLongPress={300}
+              accessibilityLabel="Hold to record voice message"
+            >
+              {voiceUploading ? (
+                <ActivityIndicator size="small" color="#34C759" />
+              ) : (
+                <Ionicons
+                  name="mic"
+                  size={20}
+                  color={audioRecorder?.isRecording ? '#FF3B30' : '#34C759'}
+                />
+              )}
+            </TouchableOpacity>
+            <Text style={styles.attachChipLabel}>
+              {audioRecorder?.isRecording ? 'Release' : 'Hold'}
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            style={styles.attachChip}
+            onPress={openShareRunModal}
+            accessibilityLabel="Share run"
+          >
+            <Ionicons name="basketball-outline" size={20} color="#34C759" />
+            <Text style={styles.attachChipLabel}>Run</Text>
           </TouchableOpacity>
         </View>
+      ) : null}
+
+      <View style={[styles.inputContainer, isBlocked && styles.inputContainerDisabled]}>
+        <TouchableOpacity
+          style={[styles.inputActionBtn, attachOpen && styles.inputActionBtnActive]}
+          onPress={() => {
+            if (isBlocked) return;
+            mediumHaptic();
+            setAttachOpen((open) => !open);
+          }}
+          disabled={isBlocked}
+          accessibilityRole="button"
+          accessibilityLabel={attachOpen ? 'Close attachments' : 'Add photo, voice, or run'}
+        >
+          <Ionicons
+            name={attachOpen ? 'close' : 'add'}
+            size={24}
+            color={attachOpen ? '#fff' : '#34C759'}
+          />
+        </TouchableOpacity>
 
         <TextInput
           style={styles.input}
-          placeholder={editingMessage ? 'Edit message...' : 'Type a message...'}
+          placeholder={editingMessage ? 'Edit message...' : 'Message'}
           placeholderTextColor="rgba(255,255,255,0.35)"
           value={inputText}
           onChangeText={handleInputChange}
@@ -1736,6 +1773,9 @@ export default function ConversationScreen() {
           onSubmitEditing={handleSend}
           blurOnSubmit={false}
           editable={!isBlocked}
+          onFocus={() => {
+            if (attachOpen && !audioRecorder?.isRecording) setAttachOpen(false);
+          }}
         />
 
         <TouchableOpacity
@@ -2312,6 +2352,48 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
   },
+  inputActionBtnActive: {
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
+  attachTray: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 4,
+    gap: 8,
+    backgroundColor: Colors.surfaceCard,
+    borderTopWidth: 1,
+    borderTopColor: Colors.surfaceCardBorder,
+  },
+  attachChip: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 8,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  attachChipLabel: {
+    color: 'rgba(255,255,255,0.55)',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  attachMicHit: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(52,199,89,0.12)',
+  },
+  attachMicHitRecording: {
+    backgroundColor: 'rgba(255,59,48,0.2)',
+  },
   input: {
     flex: 1,
     minWidth: 0,
@@ -2334,31 +2416,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-  },
-  micButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(52,199,89,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  voiceStopButton: {
-    backgroundColor: '#FF3B30',
-  },
-  voiceBtnWrap: {
-    width: 40,
-    height: 40,
-    flexShrink: 0,
-  },
-  voiceRecordBtn: {
-    backgroundColor: 'rgba(52,199,89,0.25)',
-    borderWidth: 1,
-    borderColor: 'rgba(52,199,89,0.5)',
-  },
-  voiceRecording: {
-    backgroundColor: 'rgba(255,59,48,0.25)',
-    borderColor: 'rgba(255,59,48,0.5)',
   },
   sendButtonDisabled: {
     opacity: 0.35,
