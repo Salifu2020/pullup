@@ -14,7 +14,7 @@ export async function fetchRunComments(runId: string, currentUserId?: string): P
     .select(
       `
       *,
-      user:users(
+      user:users!run_comments_user_id_fkey(
         id,
         email,
         name,

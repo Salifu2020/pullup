@@ -10,7 +10,7 @@ export async function getRunMessages(runId: string): Promise<RunMessage[]> {
       .from('run_messages')
       .select(`
         *,
-        user:users(id, name, email, avatar_url)
+        user:users!run_messages_user_id_fkey(id, name, email, avatar_url)
       `)
       .eq('run_id', runId)
       .order('created_at', { ascending: true });
@@ -45,7 +45,7 @@ export async function sendRunMessage(
       })
       .select(`
         *,
-        user:users(id, name, email, avatar_url)
+        user:users!run_messages_user_id_fkey(id, name, email, avatar_url)
       `)
       .single();
 

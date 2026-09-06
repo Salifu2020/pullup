@@ -569,12 +569,6 @@ function RunDetailsScreenContent() {
               <View style={styles.heroFormatPill}>
                 <Text style={styles.heroFormatText}>{run.format}</Text>
               </View>
-              {run.template_id ? (
-                <View style={styles.heroRecurringPill}>
-                  <Ionicons name="repeat" size={12} color="#AF52DE" />
-                  <Text style={styles.heroRecurringText}>Recurring</Text>
-                </View>
-              ) : null}
               {isJoined ? (
                 <View style={styles.heroJoinedPill}>
                   <Ionicons name="checkmark-circle" size={13} color="#34C759" />
@@ -584,6 +578,12 @@ function RunDetailsScreenContent() {
             </View>
             <Text style={styles.heroFacilityName}>{run.facility?.name || 'Unknown Facility'}</Text>
             <Text style={styles.heroAddress}>{run.facility?.address || ''}</Text>
+            <Text style={styles.heroSpotsLine}>
+              {playerCount}/{run.max_players} players
+              {(run.price_cents ?? 0) > 0
+                ? ` · $${((run.price_cents ?? 0) / 100).toFixed(2)}`
+                : ' · Free'}
+            </Text>
             {/* Countdown circle for imminent runs */}
             {countdownDisplay ? (
               <View style={styles.countdownCircleRow}>
@@ -608,46 +608,6 @@ function RunDetailsScreenContent() {
           </View>
         </View>
       </View>
-
-      {/* Participant Avatars Preview */}
-      {run.participants && run.participants.length > 0 ? (
-        <View style={styles.avatarPreviewBar}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.avatarPreviewScroll}>
-            {run.participants.slice(0, 12).map((p) => (
-              <TouchableOpacity
-                key={p.id}
-                onPress={() => p.user_id === user?.id ? router.push('/(tabs)/profile') : router.push(`/player/${p.user_id}`)}
-                style={styles.avatarPreviewItem}
-              >
-                {p.user?.avatar_url ? (
-                  <Image source={{ uri: p.user.avatar_url }} style={styles.avatarPreviewImg} contentFit="cover" />
-                ) : (
-                  <View style={styles.avatarPreviewPlaceholder}>
-                    <Text style={styles.avatarPreviewInitial}>
-                      {(p.user?.name || '?')[0].toUpperCase()}
-                    </Text>
-                  </View>
-                )}
-                {p.checked_in ? (
-                  <View style={styles.avatarCheckedInDot} />
-                ) : null}
-              </TouchableOpacity>
-            ))}
-            {run.participants.length > 12 ? (
-              <View style={styles.avatarPreviewMore}>
-                <Text style={styles.avatarPreviewMoreText}>+{run.participants.length - 12}</Text>
-              </View>
-            ) : null}
-          </ScrollView>
-          <Text style={styles.avatarPreviewCount}>
-            {playerCount}/{run.max_players} players
-          </Text>
-        </View>
-      ) : (
-        <View style={styles.avatarPreviewBar}>
-          <Text style={styles.avatarPreviewEmpty}>No players yet — be the first!</Text>
-        </View>
-      )}
 
       <View style={styles.tabBar}>
         {(['details', 'people', 'discussion'] as const).map((t) => {
@@ -930,6 +890,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: 'rgba(255,255,255,0.65)',
+  },
+  heroSpotsLine: {
+    marginTop: 6,
+    fontSize: 13,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.8)',
   },
   // Countdown circle
   countdownCircleRow: {

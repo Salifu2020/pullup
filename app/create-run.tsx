@@ -55,6 +55,14 @@ const DURATIONS = [
   { value: 180, label: '3 hours' },
 ];
 
+function formatWhenPreview(d: Date): string {
+  return d.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
 function CreateRunScreenContent() {
   const router = useRouter();
   const { rematchRunId, facilityId } = useLocalSearchParams<{ rematchRunId?: string; facilityId?: string }>();
@@ -78,6 +86,8 @@ function CreateRunScreenContent() {
     special: [],
   });
   const [loading, setLoading] = useState(false);
+  const [facilityPickerOpen, setFacilityPickerOpen] = useState(true);
+  const [moreDetailsExpanded, setMoreDetailsExpanded] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [favoriteFacilities, setFavoriteFacilities] = useState<Facility[]>([]);
@@ -130,6 +140,15 @@ function CreateRunScreenContent() {
         const nextStart = nextWeekStartFrom(run.start_time);
         setSelectedDate(nextStart);
 
+        const format = run.format && FORMATS.includes(run.format) ? run.format : FORMATS[0];
+        const duration = run.duration_minutes ?? 90;
+        const price = run.price_cents ?? 0;
+        const tags = Array.isArray(run.tags) ? run.tags : [];
+        if (format !== '5v5' || duration !== 90 || price !== 0 || tags.length > 0) {
+          setMoreDetailsExpanded(true);
+        }
+        setFacilityPickerOpen(false);
+
         if (run.facility_id) {
           const existingId = await findRunNearFacilityTime(run.facility_id, nextStart);
           if (isMounted && existingId && existingId !== rematchRunId) {
@@ -148,7 +167,10 @@ function CreateRunScreenContent() {
   useEffect(() => {
     if (facilityId && facilities.length > 0 && !rematchRunId) {
       const f = facilities.find((x) => x.id === facilityId);
-      if (f) setSelectedFacility(f);
+      if (f) {
+        setSelectedFacility(f);
+        setFacilityPickerOpen(false);
+      }
     }
   }, [facilityId, facilities, rematchRunId]);
 
@@ -399,12 +421,11 @@ function CreateRunScreenContent() {
   }, [selectedFacility, startTime]);
   const progressSteps = useMemo(() => {
     return [
-      { key: 'facility', label: 'Facility', done: !!selectedFacility },
-      { key: 'schedule', label: 'Schedule', done: startTime >= new Date() },
-      { key: 'format', label: 'Format', done: !!selectedFormat },
-      { key: 'duration', label: 'Duration', done: !!selectedDuration },
+      { key: 'facility', label: 'Court', done: !!selectedFacility },
+      { key: 'when', label: 'When', done: startTime >= new Date() },
+      { key: 'review', label: 'Post', done: !!selectedFacility && startTime >= new Date() },
     ];
-  }, [selectedFacility, startTime, selectedFormat, selectedDuration]);
+  }, [selectedFacility, startTime]);
   const isPickup = isPickupFormat(selectedFormat);
   const maxPlayersPreview = (() => {
     if (isPickup) return PICKUP_UNLIMITED_MAX_PLAYERS;
@@ -420,7 +441,7 @@ function CreateRunScreenContent() {
       <ScreenHeader title={rematchRunId ? 'Same time next week' : 'Create Run'} />
       {rematchRunId ? (
         <Text style={styles.rematchHint}>
-          This copies the court, format, and fee into a new run. Date is set to next week — change anything before you post.
+          Court, format, and fee are ready for {formatWhenPreview(selectedDate)}. Confirm and post — or open More details to tweak.
         </Text>
       ) : null}
       {existingNextRunId ? (
@@ -451,174 +472,130 @@ function CreateRunScreenContent() {
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
-        {/* Game basics card */}
+        {/* Court */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
             <View style={styles.sectionHeaderPill}>
-              <Ionicons name="information-circle-outline" size={14} color={Colors.accent} />
-              <Text style={styles.sectionHeaderPillText}>Game basics</Text>
+              <Ionicons name="location-outline" size={14} color={Colors.accent} />
+              <Text style={styles.sectionHeaderPillText}>Court</Text>
             </View>
-            <Text style={styles.sectionHeaderSubtitle}>Where, what, how many</Text>
+            <Text style={styles.sectionHeaderSubtitle}>Where you’re playing</Text>
           </View>
 
-          <Text style={styles.label}>Facility</Text>
-          <View style={[styles.inputContainer, searchFocused && styles.inputContainerFocused]}>
-            <Ionicons name="search" size={18} color={Colors.textMuted} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search facilities..."
-              placeholderTextColor={Colors.textMuted}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => setSearchFocused(false)}
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')}>
-                <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
-              </TouchableOpacity>
-            )}
-          </View>
-
-          <ScrollView style={styles.facilityList} nestedScrollEnabled>
-            {groupedFacilities.map((section) => (
-              <View key={section.key} style={styles.sectionGroup}>
-                <View style={styles.sectionHeader}>
-                  <Ionicons
-                    name={
-                      section.key === 'favorites'
-                        ? 'heart'
-                        : section.key === 'recent'
-                          ? 'time'
-                          : section.key === 'nearby'
-                            ? 'navigate'
-                            : 'business'
-                    }
-                    size={14}
-                    color={Colors.textMuted}
-                  />
-                  <Text style={styles.sectionTitle}>{section.title}</Text>
-                </View>
-                {section.data.map((facility) => {
-                  const isSelected = selectedFacility?.id === facility.id;
-                  return (
-                    <TouchableOpacity
-                      key={facility.id}
-                      style={[styles.facilityItem, isSelected && styles.facilityItemSelected]}
-                      onPress={() => { mediumHaptic(); setSelectedFacility(facility); }}
-                      activeOpacity={0.7}
-                    >
-                      <View style={styles.facilityItemLeft}>
-                        <View style={[styles.facilityIcon, isSelected && styles.facilityIconSelected]}>
-                          <Ionicons
-                            name="location"
-                            size={16}
-                            color={isSelected ? '#fff' : Colors.accent}
-                          />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.facilityName, isSelected && styles.facilityNameSelected]}>
-                            {facility.name}
-                          </Text>
-                          <Text style={styles.facilityType}>{facility.sport_type}</Text>
-                        </View>
-                      </View>
-                      {isSelected && (
-                        <Ionicons name="checkmark-circle" size={22} color={Colors.accent} />
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
+          {selectedFacility && !facilityPickerOpen ? (
+            <TouchableOpacity
+              style={styles.selectedFacilityChip}
+              onPress={() => {
+                mediumHaptic();
+                setFacilityPickerOpen(true);
+              }}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.facilityIcon, styles.facilityIconSelected]}>
+                <Ionicons name="location" size={16} color="#fff" />
               </View>
-            ))}
-            {groupedFacilities.length === 0 && (
-              <View style={styles.emptyFacilities}>
-                <Ionicons name="search-outline" size={28} color={Colors.textMuted} />
-                <Text style={styles.emptyFacilitiesText}>No facilities found</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.facilityNameSelected}>{selectedFacility.name}</Text>
+                <Text style={styles.facilityType}>{selectedFacility.sport_type}</Text>
               </View>
-            )}
-          </ScrollView>
+              <Text style={styles.changeFacilityText}>Change</Text>
+            </TouchableOpacity>
+          ) : (
+            <>
+              <Text style={styles.label}>Facility</Text>
+              <View style={[styles.inputContainer, searchFocused && styles.inputContainerFocused]}>
+                <Ionicons name="search" size={18} color={Colors.textMuted} />
+                <TextInput
+                  style={styles.searchInput}
+                  placeholder="Search facilities..."
+                  placeholderTextColor={Colors.textMuted}
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setSearchFocused(false)}
+                />
+                {searchQuery.length > 0 && (
+                  <TouchableOpacity onPress={() => setSearchQuery('')}>
+                    <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
+                  </TouchableOpacity>
+                )}
+              </View>
 
-          <Text style={styles.helperText}>
-            Choose where this game will be played.
-          </Text>
-
-          <View style={styles.sectionDivider} />
-
-          <Text style={styles.label}>Format</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-            {FORMATS.map((format) => {
-              const isSelected = selectedFormat === format;
-              return (
-                <TouchableOpacity
-                  key={format}
-                  style={[styles.chip, isSelected && styles.chipSelected]}
-                  onPress={() => {
-                    mediumHaptic();
-                    setSelectedFormat(format);
-                    setMaxPlayers(getDefaultMaxPlayersForFormat(format));
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
-                    {format}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
-          <Text style={styles.label}>Max players</Text>
-          <TextInput
-            style={[styles.input, isPickup && { opacity: 0.75 }]}
-            value={isPickup ? 'Unlimited' : maxPlayers}
-            onChangeText={setMaxPlayers}
-            keyboardType="numeric"
-            placeholder={getDefaultMaxPlayersForFormat(selectedFormat)}
-            placeholderTextColor={Colors.textMuted}
-            editable={!isPickup}
-          />
-          <Text style={styles.helperText}>
-            {isPickup
-              ? 'Pickup runs do not have a player cap.'
-              : 'We’ll use this to show how full the game is.'}
-          </Text>
-
-          <View style={styles.sectionDivider} />
-
-          <Text style={styles.label}>Entry fee</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-            {PRICE_OPTIONS.map((opt) => {
-              const isSelected = selectedPriceCents === opt.value;
-              return (
-                <TouchableOpacity
-                  key={opt.value}
-                  style={[styles.chip, isSelected && styles.chipSelected]}
-                  onPress={() => { mediumHaptic(); setSelectedPriceCents(opt.value); }}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-          <Text style={styles.helperText}>
-            {selectedPriceCents === 0
-              ? 'This run will appear as free to players.'
-              : 'Players must pay this amount before joining.'}
-          </Text>
+              <ScrollView style={styles.facilityList} nestedScrollEnabled>
+                {groupedFacilities.map((section) => (
+                  <View key={section.key} style={styles.sectionGroup}>
+                    <View style={styles.sectionHeader}>
+                      <Ionicons
+                        name={
+                          section.key === 'favorites'
+                            ? 'heart'
+                            : section.key === 'recent'
+                              ? 'time'
+                              : section.key === 'nearby'
+                                ? 'navigate'
+                                : 'business'
+                        }
+                        size={14}
+                        color={Colors.textMuted}
+                      />
+                      <Text style={styles.sectionTitle}>{section.title}</Text>
+                    </View>
+                    {section.data.map((facility) => {
+                      const isSelected = selectedFacility?.id === facility.id;
+                      return (
+                        <TouchableOpacity
+                          key={facility.id}
+                          style={[styles.facilityItem, isSelected && styles.facilityItemSelected]}
+                          onPress={() => {
+                            mediumHaptic();
+                            setSelectedFacility(facility);
+                            setFacilityPickerOpen(false);
+                            setSearchQuery('');
+                          }}
+                          activeOpacity={0.7}
+                        >
+                          <View style={styles.facilityItemLeft}>
+                            <View style={[styles.facilityIcon, isSelected && styles.facilityIconSelected]}>
+                              <Ionicons
+                                name="location"
+                                size={16}
+                                color={isSelected ? '#fff' : Colors.accent}
+                              />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <Text style={[styles.facilityName, isSelected && styles.facilityNameSelected]}>
+                                {facility.name}
+                              </Text>
+                              <Text style={styles.facilityType}>{facility.sport_type}</Text>
+                            </View>
+                          </View>
+                          {isSelected && (
+                            <Ionicons name="checkmark-circle" size={22} color={Colors.accent} />
+                          )}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                ))}
+                {groupedFacilities.length === 0 && (
+                  <View style={styles.emptyFacilities}>
+                    <Ionicons name="search-outline" size={28} color={Colors.textMuted} />
+                    <Text style={styles.emptyFacilitiesText}>No facilities found</Text>
+                  </View>
+                )}
+              </ScrollView>
+            </>
+          )}
         </View>
 
-        {/* Schedule card */}
+        {/* When */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
             <View style={styles.sectionHeaderPill}>
               <Ionicons name="time-outline" size={14} color="#5ac8fa" />
-              <Text style={styles.sectionHeaderPillText}>Schedule</Text>
+              <Text style={styles.sectionHeaderPillText}>When</Text>
             </View>
-            <Text style={styles.sectionHeaderSubtitle}>When everyone should pull up</Text>
+            <Text style={styles.sectionHeaderSubtitle}>Pick a time and post</Text>
           </View>
 
           <Text style={styles.labelSmall}>Quick picks</Text>
@@ -806,144 +783,165 @@ function CreateRunScreenContent() {
           </Pressable>
         </Modal>
 
-        {/* ── Step 3: Format ───────────────────────────────── */}
-        <View style={styles.stepRow}>
-          <View style={styles.stepBadge}>
-            <Text style={styles.stepBadgeText}>3</Text>
-          </View>
-          <Text style={styles.stepLabel}>Format</Text>
-        </View>
+        {/* More details */}
+        <View style={styles.sectionCard}>
+          <TouchableOpacity
+            style={styles.moreDetailsToggle}
+            onPress={() => {
+              mediumHaptic();
+              setMoreDetailsExpanded((v) => !v);
+            }}
+            activeOpacity={0.85}
+          >
+            <View style={styles.moreDetailsToggleLeft}>
+              <Ionicons name="options-outline" size={16} color={Colors.accent} />
+              <Text style={styles.moreDetailsTitle}>More details</Text>
+            </View>
+            <Text style={styles.moreDetailsSummary}>
+              {selectedFormat} · {isPickup ? 'Unlimited' : `${maxPlayersPreview}`} ·{' '}
+              {selectedPriceCents === 0 ? 'Free' : `$${(selectedPriceCents / 100).toFixed(0)}`}
+            </Text>
+            <Ionicons
+              name={moreDetailsExpanded ? 'chevron-up' : 'chevron-down'}
+              size={18}
+              color="rgba(255,255,255,0.45)"
+            />
+          </TouchableOpacity>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-          {FORMATS.map((format) => {
-            const isSelected = selectedFormat === format;
-            return (
-              <TouchableOpacity
-                key={format}
-                style={[styles.chip, isSelected && styles.chipSelected]}
-                onPress={() => {
-                  mediumHaptic();
-                  setSelectedFormat(format);
-                  setMaxPlayers(getDefaultMaxPlayersForFormat(format));
-                }}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
-                  {format}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        <Text style={styles.label}>Max players</Text>
-        <TextInput
-          style={[styles.input, isPickup && { opacity: 0.75 }]}
-          value={isPickup ? 'Unlimited' : maxPlayers}
-          onChangeText={setMaxPlayers}
-          keyboardType="numeric"
-          placeholder={getDefaultMaxPlayersForFormat(selectedFormat)}
-          placeholderTextColor={Colors.textMuted}
-          editable={!isPickup}
-        />
-
-        {/* ── Step 4: Duration ─────────────────────────────── */}
-        <View style={styles.stepRow}>
-          <View style={styles.stepBadge}>
-            <Text style={styles.stepBadgeText}>4</Text>
-          </View>
-          <Text style={styles.stepLabel}>Expected Duration</Text>
-        </View>
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-          {DURATIONS.map((duration) => {
-            const isSelected = selectedDuration === duration.value;
-            return (
-              <TouchableOpacity
-                key={duration.value}
-                style={[styles.chip, isSelected && styles.chipSelected]}
-                onPress={() => { mediumHaptic(); setSelectedDuration(duration.value); }}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
-                  {duration.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        {/* End time preview */}
-        <View style={styles.endTimePreview}>
-          <Ionicons name="time-outline" size={16} color={Colors.accent} />
-          <Text style={styles.endTimeText}>
-            Ends around{' '}
-            {new Date(selectedDate.getTime() + selectedDuration * 60000).toLocaleTimeString('en-US', {
-              hour: 'numeric',
-              minute: '2-digit',
-              hour12: true,
-            })}
-          </Text>
-        </View>
-
-        {/* ── Step 5: Tags ─────────────────────────────────── */}
-        <View style={styles.stepRow}>
-          <View style={[styles.stepBadge, { backgroundColor: 'rgba(255,255,255,0.06)' }]}>
-            <Ionicons name="pricetags-outline" size={12} color={Colors.textMuted} />
-          </View>
-          <Text style={styles.stepLabel}>Tags</Text>
-          <Text style={styles.optionalLabel}>Optional</Text>
-        </View>
-
-        <Text style={styles.tagHint}>Help players find your run by adding relevant tags</Text>
-
-        {(Object.keys(tagSuggestions) as RunTagCategory[]).map((category) => {
-          const tags = tagSuggestions[category];
-          if (tags.length === 0) return null;
-
-          return (
-            <View key={category} style={styles.tagCategory}>
-              <Text style={styles.tagCategoryLabel}>{getCategoryDisplayName(category)}</Text>
-              <View style={styles.tagGrid}>
-                {tags.map((tag) => {
-                  const isSelected = selectedTags.includes(tag.tag_name);
+          {moreDetailsExpanded ? (
+            <View style={styles.moreDetailsBody}>
+              <Text style={styles.label}>Format</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+                {FORMATS.map((format) => {
+                  const isSelected = selectedFormat === format;
                   return (
                     <TouchableOpacity
-                      key={tag.tag_name}
-                      style={[
-                        styles.tagChip,
-                        isSelected && { backgroundColor: tag.color, borderColor: tag.color },
-                      ]}
-                      onPress={() => toggleTag(tag.tag_name)}
+                      key={format}
+                      style={[styles.chip, isSelected && styles.chipSelected]}
+                      onPress={() => {
+                        mediumHaptic();
+                        setSelectedFormat(format);
+                        setMaxPlayers(getDefaultMaxPlayersForFormat(format));
+                      }}
                       activeOpacity={0.7}
                     >
-                      {tag.icon && (
-                        <Ionicons
-                          name={tag.icon as any}
-                          size={13}
-                          color={isSelected ? '#fff' : tag.color}
-                          style={styles.tagIcon}
-                        />
-                      )}
-                      <Text style={[styles.tagText, isSelected && styles.tagTextSelected]}>
-                        {tag.display_name}
+                      <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
+                        {format}
                       </Text>
                     </TouchableOpacity>
                   );
                 })}
-              </View>
-            </View>
-          );
-        })}
+              </ScrollView>
 
-        {selectedTags.length > 0 && (
-          <View style={styles.selectedTagsPreview}>
-            <Ionicons name="checkmark-circle" size={14} color={Colors.accent} />
-            <Text style={styles.selectedTagsLabel}>
-              {selectedTags.length} tag{selectedTags.length !== 1 ? 's' : ''} selected
-            </Text>
-          </View>
-        )}
+              <Text style={styles.label}>Max players</Text>
+              <TextInput
+                style={[styles.input, isPickup && { opacity: 0.75 }]}
+                value={isPickup ? 'Unlimited' : maxPlayers}
+                onChangeText={setMaxPlayers}
+                keyboardType="numeric"
+                placeholder={getDefaultMaxPlayersForFormat(selectedFormat)}
+                placeholderTextColor={Colors.textMuted}
+                editable={!isPickup}
+              />
+
+              <Text style={styles.label}>Entry fee</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+                {PRICE_OPTIONS.map((opt) => {
+                  const isSelected = selectedPriceCents === opt.value;
+                  return (
+                    <TouchableOpacity
+                      key={opt.value}
+                      style={[styles.chip, isSelected && styles.chipSelected]}
+                      onPress={() => {
+                        mediumHaptic();
+                        setSelectedPriceCents(opt.value);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
+              <Text style={styles.label}>Duration</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+                {DURATIONS.map((duration) => {
+                  const isSelected = selectedDuration === duration.value;
+                  return (
+                    <TouchableOpacity
+                      key={duration.value}
+                      style={[styles.chip, isSelected && styles.chipSelected]}
+                      onPress={() => {
+                        mediumHaptic();
+                        setSelectedDuration(duration.value);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
+                        {duration.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
+              <View style={styles.endTimePreview}>
+                <Ionicons name="time-outline" size={16} color={Colors.accent} />
+                <Text style={styles.endTimeText}>
+                  Ends around{' '}
+                  {new Date(selectedDate.getTime() + selectedDuration * 60000).toLocaleTimeString(
+                    'en-US',
+                    { hour: 'numeric', minute: '2-digit', hour12: true }
+                  )}
+                </Text>
+              </View>
+
+              <Text style={styles.label}>
+                Tags <Text style={styles.optionalLabel}>Optional</Text>
+              </Text>
+              {(Object.keys(tagSuggestions) as RunTagCategory[]).map((category) => {
+                const tags = tagSuggestions[category];
+                if (tags.length === 0) return null;
+                return (
+                  <View key={category} style={styles.tagCategory}>
+                    <Text style={styles.tagCategoryLabel}>{getCategoryDisplayName(category)}</Text>
+                    <View style={styles.tagGrid}>
+                      {tags.map((tag) => {
+                        const isSelected = selectedTags.includes(tag.tag_name);
+                        return (
+                          <TouchableOpacity
+                            key={tag.tag_name}
+                            style={[
+                              styles.tagChip,
+                              isSelected && { backgroundColor: tag.color, borderColor: tag.color },
+                            ]}
+                            onPress={() => toggleTag(tag.tag_name)}
+                            activeOpacity={0.7}
+                          >
+                            {tag.icon ? (
+                              <Ionicons
+                                name={tag.icon as any}
+                                size={13}
+                                color={isSelected ? '#fff' : tag.color}
+                                style={styles.tagIcon}
+                              />
+                            ) : null}
+                            <Text style={[styles.tagText, isSelected && styles.tagTextSelected]}>
+                              {tag.display_name}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
 
         <View style={styles.previewCard}>
           <View style={styles.previewHeader}>
@@ -1561,6 +1559,50 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.surfaceCardBorder,
     backgroundColor: Colors.surfaceCard,
+  },
+  selectedFacilityChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    backgroundColor: 'rgba(52,199,89,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.28)',
+  },
+  changeFacilityText: {
+    color: Colors.accent,
+    fontSize: FontSize.bodySmall,
+    fontWeight: FontWeight.bold,
+  },
+  moreDetailsToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  moreDetailsToggleLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  moreDetailsTitle: {
+    color: '#fff',
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.bold,
+  },
+  moreDetailsSummary: {
+    flex: 1,
+    textAlign: 'right',
+    color: 'rgba(255,255,255,0.45)',
+    fontSize: FontSize.bodySmall,
+    fontWeight: FontWeight.semiBold,
+  },
+  moreDetailsBody: {
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.08)',
   },
   sectionHeaderRow: {
     flexDirection: 'row',

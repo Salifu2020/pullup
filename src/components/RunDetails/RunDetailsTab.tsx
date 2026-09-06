@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -6,14 +6,12 @@ import {
   ActivityIndicator,
   StyleSheet,
 } from 'react-native';
-import { ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Run } from '../../types';
 import { User } from '../../types';
-import { WaitlistParticipant, RunTagSuggestion, RunTagCategory } from '../../types';
+import { WaitlistParticipant, RunTagSuggestion } from '../../types';
 import { RunPlaylist } from '../../services/musicIntegration';
 import { WeatherAlert, WeatherAtTime } from '../../services/weather';
 import { MusicPlaylistCard } from '../MusicPlaylistCard';
@@ -25,7 +23,6 @@ import { showAppError } from '../../utils/appAlert';
 import { REMINDER_MINUTE_OPTIONS } from '../../constants/reminders';
 import { CHECK_IN_DISTANCE_NEAR_THRESHOLD_MILES } from '../../constants/checkIn';
 import { Colors } from '../../styles/typography';
-import { getCategoryDisplayName } from '../../services/runTags';
 import { formatNextWeekLabel } from '../../utils/nextWeekRun';
 import { mediumHaptic } from '../../utils/haptics';
 
@@ -98,7 +95,7 @@ export function RunDetailsTab({
   isJoined,
   checkedIn,
   friendsGoing,
-  friendsNotGoing,
+  friendsNotGoing: _friendsNotGoing,
   statusInfo,
   status,
   countdown,
@@ -135,19 +132,15 @@ export function RunDetailsTab({
   formatTime,
 }: RunDetailsTabProps) {
   const router = useRouter();
+  const [tagsExpanded, setTagsExpanded] = useState(false);
   const isHost = !!user && run.created_by === user.id;
   const showHostNextWeek =
     isHost && run.status !== 'cancelled' && run.status !== 'completed' && !!run.id;
   const nextWeekLabel = formatNextWeekLabel(run.start_time);
-  const tagsByCategory = useMemo(() => {
-    const order: RunTagCategory[] = ['intensity', 'skill', 'social', 'equipment', 'special'];
-    return order
-      .map((category) => ({
-        category,
-        tags: tagDetails.filter((t) => t.category === category),
-      }))
-      .filter((g) => g.tags.length > 0);
-  }, [tagDetails]);
+  const visibleTags = useMemo(() => {
+    if (tagsExpanded || tagDetails.length <= 4) return tagDetails;
+    return tagDetails.slice(0, 4);
+  }, [tagDetails, tagsExpanded]);
   const durationLabel = (() => {
     if (!run.duration_minutes) return null;
     const m = run.duration_minutes;
@@ -269,30 +262,34 @@ export function RunDetailsTab({
           </View>
         </View>
 
-        {tagsByCategory.length > 0 ? (
+        {tagDetails.length > 0 ? (
           <View style={styles.tagsBlock}>
-            {tagsByCategory.map((group) => (
-              <View key={group.category} style={styles.tagGroup}>
-                <Text style={styles.tagGroupLabel}>{getCategoryDisplayName(group.category)}</Text>
-                <View style={styles.tagsContainer}>
-                  {group.tags.map((tag) => (
-                    <View
-                      key={tag.tag_name}
-                      style={[styles.tagBadge, { backgroundColor: tag.color + '22' }]}
-                    >
-                      {tag.icon ? <Ionicons name={tag.icon as any} size={12} color={tag.color} /> : null}
-                      <Text style={[styles.tagBadgeText, { color: tag.color }]}>{tag.display_name}</Text>
-                    </View>
-                  ))}
+            <View style={styles.tagsContainer}>
+              {visibleTags.map((tag) => (
+                <View
+                  key={tag.tag_name}
+                  style={[styles.tagBadge, { backgroundColor: tag.color + '22' }]}
+                >
+                  {tag.icon ? <Ionicons name={tag.icon as any} size={12} color={tag.color} /> : null}
+                  <Text style={[styles.tagBadgeText, { color: tag.color }]}>{tag.display_name}</Text>
                 </View>
-              </View>
-            ))}
+              ))}
+              {tagDetails.length > 4 ? (
+                <TouchableOpacity
+                  style={styles.tagMoreChip}
+                  onPress={() => {
+                    mediumHaptic();
+                    setTagsExpanded((v) => !v);
+                  }}
+                >
+                  <Text style={styles.tagMoreText}>
+                    {tagsExpanded ? 'Less' : `+${tagDetails.length - 4} more`}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
           </View>
         ) : null}
-
-        <View style={{ marginTop: 12 }}>
-          <FillProbabilityBadge runId={run.id} variant="compact" />
-        </View>
 
         {distance !== null ? (
           <TouchableOpacity
@@ -340,64 +337,15 @@ export function RunDetailsTab({
         </View>
       ) : null}
 
-      {/* Friends Going Callout */}
-      {friendsGoing.length > 0 ? (
-        <View style={styles.friendsGoingCard}>
-          <View style={styles.friendsGoingHeader}>
-            <Ionicons name="people" size={16} color="#34C759" />
-            <Text style={styles.friendsGoingTitle}>
-              {friendsGoing.length} {friendsGoing.length === 1 ? 'Friend' : 'Friends'} Going
-            </Text>
-          </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.friendsGoingScroll}
-          >
-            {friendsGoing.map((friend) => (
-              <TouchableOpacity
-                key={friend.id}
-                style={styles.friendGoingChip}
-                onPress={() => router.push(`/player/${friend.id}`)}
-              >
-                {friend.avatar_url ? (
-                  <Image
-                    source={{ uri: friend.avatar_url }}
-                    style={styles.friendGoingAvatar}
-                    contentFit="cover"
-                  />
-                ) : (
-                  <View style={styles.friendGoingAvatarPlaceholder}>
-                    <Text style={styles.friendGoingInitial}>
-                      {(friend.name || '?')[0].toUpperCase()}
-                    </Text>
-                  </View>
-                )}
-                <Text style={styles.friendGoingName} numberOfLines={1}>
-                  {friend.name?.split(' ')[0] || 'Friend'}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-          {friendsNotGoing.length > 0 && (
-            <TouchableOpacity style={styles.inviteFriendsBtn} onPress={onShareRun}>
-              <Ionicons name="person-add-outline" size={14} color="#34C759" />
-              <Text style={styles.inviteFriendsBtnText}>
-                Invite {friendsNotGoing.length} more
-              </Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      ) : friendsNotGoing.length > 0 && isJoined ? (
-        <TouchableOpacity style={styles.inviteFriendsCardEmpty} onPress={onShareRun}>
-          <Ionicons name="people-outline" size={20} color="#667" />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.inviteFriendsEmptyTitle}>No friends in this game yet</Text>
-            <Text style={styles.inviteFriendsEmptySubtitle}>
-              Invite {friendsNotGoing.length} friends to join!
-            </Text>
-          </View>
-          <Ionicons name="share-outline" size={18} color="#34C759" />
+      {isJoined ? (
+        <TouchableOpacity style={styles.inviteLightRow} onPress={onShareRun} activeOpacity={0.8}>
+          <Ionicons name="person-add-outline" size={16} color="#34C759" />
+          <Text style={styles.inviteLightText}>
+            {friendsGoing.length > 0
+              ? `${friendsGoing.length} friend${friendsGoing.length === 1 ? '' : 's'} going · Invite more`
+              : 'Invite friends'}
+          </Text>
+          <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.35)" />
         </TouchableOpacity>
       ) : null}
 
@@ -422,10 +370,10 @@ export function RunDetailsTab({
         >
           <View style={styles.toolsHeaderLeft}>
             <Ionicons name="options-outline" size={16} color="#666" />
-            <Text style={styles.label}>Options</Text>
+            <Text style={styles.label}>More</Text>
           </View>
           <View style={styles.toolsHeaderRight}>
-            <Text style={styles.toolsHintText}>Weather • Calendar • Reminders • Playlist</Text>
+            <Text style={styles.toolsHintText}>Weather · Calendar · Reminders</Text>
             <Ionicons
               name={toolsExpanded ? 'chevron-up' : 'chevron-down'}
               size={18}
@@ -436,6 +384,11 @@ export function RunDetailsTab({
 
         {toolsExpanded ? (
           <View style={styles.toolsBody}>
+            <View style={styles.toolsBlock}>
+              <Text style={styles.toolsBlockTitle}>Fill outlook</Text>
+              <FillProbabilityBadge runId={run.id} variant="compact" />
+            </View>
+
             {/* Weather */}
             {run.facility ? (
               <View style={styles.toolsBlock}>
@@ -866,14 +819,6 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.06)',
-    gap: 12,
-  },
-  tagGroup: { gap: 6 },
-  tagGroupLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: 'rgba(255,255,255,0.38)',
-    letterSpacing: 0.3,
   },
   tagsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tagBadge: {
@@ -885,6 +830,26 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   tagBadgeText: { fontSize: 12, fontWeight: '700' },
+  tagMoreChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  tagMoreText: { fontSize: 12, fontWeight: '700', color: 'rgba(255,255,255,0.55)' },
+  inviteLightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  inviteLightText: { flex: 1, color: '#fff', fontSize: 14, fontWeight: '600' },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -20,7 +20,6 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import MapView, { Marker } from 'react-native-maps';
 import { Facility, Run } from '../../src/types';
 import { supabase } from '../../src/services/supabase';
 import { useAuth } from '../../src/contexts/AuthContext';
@@ -34,7 +33,6 @@ import {
   filterRunsByDateTime,
   isSameDay,
   type TimeFilterOption,
-  getTimeFilterLabel,
 } from '../../src/utils/dateFilters';
 import { Colors } from '../../src/styles/typography';
 import { ScrollToTopButton } from '../../src/components/ScrollToTopButton';
@@ -45,7 +43,7 @@ import { FacilityRunCard } from '../../src/components/FacilityRunCard';
 import { ChatPitchBackground, CHAT_PITCH_BASE } from '../../src/components/ChatPitchBackground';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const GALLERY_HEIGHT = 280;
+const GALLERY_HEIGHT = 200;
 
 export default function FacilityScreen() {
   const { facilityId } = useLocalSearchParams<{ facilityId: string }>();
@@ -69,9 +67,10 @@ export default function FacilityScreen() {
   const [submittingReview, setSubmittingReview] = useState(false);
   const runsListRef = useRef<SectionList<any> | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
-  const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [aboutExpanded, setAboutExpanded] = useState(false);
   const [reviewsExpanded, setReviewsExpanded] = useState(false);
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const [galleryExpanded, setGalleryExpanded] = useState(false);
 
   useEffect(() => {
     if (!facilityId) return;
@@ -351,14 +350,13 @@ export default function FacilityScreen() {
 
   const gallerySlides = useMemo(() => {
     if (!facility) return [];
-    const slides: { type: 'image' | 'map'; uri?: string }[] = [];
+    const slides: { type: 'image'; uri: string }[] = [];
     const imageUrls = facility.image_urls?.length
       ? facility.image_urls
       : facility.image_url
         ? [facility.image_url]
         : [];
     imageUrls.forEach((uri) => slides.push({ type: 'image', uri }));
-    slides.push({ type: 'map' });
     return slides;
   }, [facility]);
 
@@ -379,24 +377,37 @@ export default function FacilityScreen() {
   }, [reviews]);
 
   const openCloseStatus = useMemo(() => facility ? getOpenCloseStatus(facility) : null, [facility]);
+  const moreFilterCount =
+    (timeFilter !== 'all' ? 1 : 0) + (friendsFilter ? 1 : 0);
 
   const header = useMemo(() => {
     if (!facility) return null;
+    const heroUri = gallerySlides[0]?.uri;
 
     return (
       <View>
-        {/* ── Photo Gallery ─────────────────────────────── */}
-        <View style={styles.galleryContainer}>
-          <ScrollView
-            ref={galleryScrollRef}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            onScroll={onGalleryScroll}
-            scrollEventThrottle={16}
-          >
-            {gallerySlides.map((slide, idx) =>
-              slide.type === 'image' ? (
+        {/* ── Hero ─────────────────────────────────────── */}
+        <TouchableOpacity
+          style={styles.galleryContainer}
+          activeOpacity={gallerySlides.length > 1 ? 0.92 : 1}
+          onPress={() => {
+            if (gallerySlides.length > 1) {
+              mediumHaptic();
+              setGalleryExpanded((v) => !v);
+            }
+          }}
+          disabled={gallerySlides.length <= 1}
+        >
+          {galleryExpanded && gallerySlides.length > 1 ? (
+            <ScrollView
+              ref={galleryScrollRef}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              onScroll={onGalleryScroll}
+              scrollEventThrottle={16}
+            >
+              {gallerySlides.map((slide, idx) => (
                 <View key={`img-${idx}`} style={styles.gallerySlide}>
                   <Image
                     source={{ uri: slide.uri }}
@@ -411,56 +422,52 @@ export default function FacilityScreen() {
                     style={styles.galleryGradient}
                   />
                 </View>
-              ) : (
-                <View key="map-slide" style={styles.gallerySlide}>
-                  <MapView
-                    style={styles.galleryImage}
-                    initialRegion={{
-                      latitude: facility.latitude,
-                      longitude: facility.longitude,
-                      latitudeDelta: 0.008,
-                      longitudeDelta: 0.008,
-                    }}
-                    scrollEnabled={false}
-                    zoomEnabled={false}
-                    pitchEnabled={false}
-                    rotateEnabled={false}
-                  >
-                    <Marker
-                      coordinate={{ latitude: facility.latitude, longitude: facility.longitude }}
-                      title={facility.name}
-                    />
-                  </MapView>
-                  <LinearGradient
-                    colors={['transparent', 'rgba(10,26,16,0.85)']}
-                    style={styles.galleryGradient}
-                  />
-                </View>
-              )
-            )}
-          </ScrollView>
+              ))}
+            </ScrollView>
+          ) : heroUri ? (
+            <View style={styles.gallerySlide}>
+              <Image
+                source={{ uri: heroUri }}
+                style={styles.galleryImage}
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                transition={200}
+                placeholder={{ blurhash: 'LGF5]+Yk^6#M@-5c,1J5@[or[Q6.' }}
+              />
+              <LinearGradient
+                colors={['transparent', 'rgba(10,26,16,0.85)']}
+                style={styles.galleryGradient}
+              />
+            </View>
+          ) : (
+            <View style={[styles.gallerySlide, styles.galleryPlaceholder]}>
+              <Ionicons name="image-outline" size={36} color="rgba(255,255,255,0.25)" />
+              <LinearGradient
+                colors={['transparent', 'rgba(10,26,16,0.85)']}
+                style={styles.galleryGradient}
+              />
+            </View>
+          )}
 
-          {gallerySlides.length > 1 && (
+          {galleryExpanded && gallerySlides.length > 1 ? (
             <View style={styles.dotsRow}>
               {gallerySlides.map((_, i) => (
                 <View key={i} style={[styles.dot, i === galleryIndex && styles.dotActive]} />
               ))}
             </View>
-          )}
+          ) : null}
 
-          <View style={styles.slideLabelContainer}>
-            <Ionicons
-              name={gallerySlides[galleryIndex]?.type === 'map' ? 'map' : 'image'}
-              size={12}
-              color="#fff"
-            />
-            <Text style={styles.slideLabelText}>
-              {gallerySlides[galleryIndex]?.type === 'map'
-                ? 'Map'
-                : `${galleryIndex + 1}/${gallerySlides.filter((s) => s.type === 'image').length}`}
-            </Text>
-          </View>
-        </View>
+          {gallerySlides.length > 1 ? (
+            <View style={styles.slideLabelContainer}>
+              <Ionicons name="images-outline" size={12} color="#fff" />
+              <Text style={styles.slideLabelText}>
+                {galleryExpanded
+                  ? `${galleryIndex + 1}/${gallerySlides.length}`
+                  : `${gallerySlides.length} photos`}
+              </Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
 
         {/* ── Identity ──────────────────────────────────── */}
         <View style={styles.facilityHeader}>
@@ -515,37 +522,17 @@ export default function FacilityScreen() {
           </View>
 
           {facility.address ? (
-            <View style={styles.addressRow}>
-              <Ionicons name="location-outline" size={14} color="rgba(255,255,255,0.5)" />
+            <TouchableOpacity style={styles.addressRow} onPress={openDirections} activeOpacity={0.75}>
+              <Ionicons name="navigate-outline" size={14} color="#34C759" />
               <Text style={styles.addressText}>{facility.address}</Text>
-            </View>
-          ) : null}
-
-          {/* ── Actions ─────────────────────────────────── */}
-          <View style={styles.actionRow}>
-            <TouchableOpacity style={styles.actionPrimary} activeOpacity={0.85} onPress={openDirections}>
-              <Ionicons name="navigate" size={16} color="#fff" />
-              <Text style={styles.actionPrimaryText}>Directions</Text>
+              <Text style={styles.directionsLink}>Directions</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.actionSecondary, isFavorited && styles.actionSecondaryActive]}
-              onPress={handleToggleFavorite}
-              accessibilityLabel={isFavorited ? 'Remove favorite' : 'Add favorite'}
-            >
-              <Ionicons
-                name={isFavorited ? 'heart' : 'heart-outline'}
-                size={18}
-                color={isFavorited ? '#FF3B30' : '#fff'}
-              />
+          ) : (
+            <TouchableOpacity style={styles.addressRow} onPress={openDirections} activeOpacity={0.75}>
+              <Ionicons name="navigate-outline" size={14} color="#34C759" />
+              <Text style={styles.directionsLink}>Open directions</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.actionSecondary}
-              onPress={handleShareFacility}
-              accessibilityLabel="Share facility"
-            >
-              <Ionicons name="share-outline" size={18} color="#fff" />
-            </TouchableOpacity>
-          </View>
+          )}
         </View>
 
         {/* ── Upcoming Runs ─────────────────────────────── */}
@@ -560,10 +547,9 @@ export default function FacilityScreen() {
     );
   }, [
     facility,
-    isFavorited,
-    user,
     gallerySlides,
     galleryIndex,
+    galleryExpanded,
     filteredRuns.length,
     openCloseStatus,
   ]);
@@ -982,14 +968,24 @@ export default function FacilityScreen() {
         </TouchableOpacity>
         <Text style={styles.topTitle}>Facility</Text>
         <View style={styles.topBarRight}>
-          {user && (
-            <TouchableOpacity
-              onPress={openReviewModal}
-              style={styles.reviewButton}
-            >
-              <Ionicons name="star-outline" size={20} color="#fff" />
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            onPress={handleToggleFavorite}
+            style={styles.reviewButton}
+            accessibilityLabel={isFavorited ? 'Remove favorite' : 'Add favorite'}
+          >
+            <Ionicons
+              name={isFavorited ? 'heart' : 'heart-outline'}
+              size={20}
+              color={isFavorited ? '#FF3B30' : '#fff'}
+            />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleShareFacility}
+            style={styles.reviewButton}
+            accessibilityLabel="Share facility"
+          >
+            <Ionicons name="share-outline" size={20} color="#fff" />
+          </TouchableOpacity>
           {isAdmin ? (
             <TouchableOpacity
               onPress={() =>
@@ -1015,7 +1011,7 @@ export default function FacilityScreen() {
         </View>
       </View>
 
-      {/* Sticky Filters */}
+      {/* Sticky Filters — date row + More */}
       <View style={styles.stickyFilters}>
         <ScrollView
           horizontal
@@ -1037,41 +1033,60 @@ export default function FacilityScreen() {
               </TouchableOpacity>
             );
           })}
+          <TouchableOpacity
+            style={[styles.dateChip, moreFilterCount > 0 && styles.dateChipSelected]}
+            onPress={() => {
+              mediumHaptic();
+              setMoreFiltersOpen((v) => !v);
+            }}
+          >
+            <Ionicons
+              name="options-outline"
+              size={14}
+              color={moreFilterCount > 0 ? Colors.accent : Colors.textIconMuted}
+              style={{ marginRight: 4 }}
+            />
+            <Text style={[styles.dateChipText, moreFilterCount > 0 && styles.dateChipTextSelected]}>
+              More{moreFilterCount > 0 ? ` · ${moreFilterCount}` : ''}
+            </Text>
+          </TouchableOpacity>
         </ScrollView>
 
-        <View style={styles.timeFiltersContainer}>
-          {(['all', 'morning', 'afternoon', 'evening'] as TimeFilterOption[]).map((filter) => {
-            const isSelected = timeFilter === filter;
-            return (
+        {moreFiltersOpen ? (
+          <View style={styles.timeFiltersContainer}>
+            {(['all', 'morning', 'afternoon', 'evening'] as TimeFilterOption[]).map((filter) => {
+              const isSelected = timeFilter === filter;
+              return (
+                <TouchableOpacity
+                  key={filter}
+                  style={[styles.timeChip, isSelected && styles.timeChipSelected]}
+                  onPress={() => setTimeFilter(filter)}
+                >
+                  <Text style={[styles.timeChipText, isSelected && styles.timeChipTextSelected]}>
+                    {filter === 'all' ? 'All day' : `${filter.charAt(0).toUpperCase()}${filter.slice(1)}`}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+            {friends.length > 0 ? (
               <TouchableOpacity
-                key={filter}
-                style={[styles.timeChip, isSelected && styles.timeChipSelected]}
-                onPress={() => setTimeFilter(filter)}
+                style={[styles.timeChip, friendsFilter && styles.timeChipSelected]}
+                onPress={() => {
+                  mediumHaptic();
+                  setFriendsFilter(!friendsFilter);
+                }}
               >
-                <Text style={[styles.timeChipText, isSelected && styles.timeChipTextSelected]}>
-                  {filter === 'all' ? 'All' : `${filter.charAt(0).toUpperCase()}${filter.slice(1)}`}
-                </Text>
+                <Ionicons
+                  name={friendsFilter ? 'people' : 'people-outline'}
+                  size={14}
+                  color={friendsFilter ? Colors.accent : Colors.textIconMuted}
+                  style={{ marginRight: 4 }}
+                />
+                <Text style={[styles.timeChipText, friendsFilter && styles.timeChipTextSelected]}>Friends</Text>
               </TouchableOpacity>
-            );
-          })}
-          {friends.length > 0 ? (
-            <TouchableOpacity
-              style={[styles.timeChip, friendsFilter && styles.timeChipSelected]}
-              onPress={() => {
-                mediumHaptic();
-                setFriendsFilter(!friendsFilter);
-              }}
-            >
-              <Ionicons
-                name={friendsFilter ? 'people' : 'people-outline'}
-                size={14}
-                color={friendsFilter ? Colors.accent : Colors.textIconMuted}
-                style={{ marginRight: 4 }}
-              />
-              <Text style={[styles.timeChipText, friendsFilter && styles.timeChipTextSelected]}>Friends</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
+            ) : null}
+          </View>
+        ) : null}
       </View>
 
       <SectionList
@@ -1091,10 +1106,7 @@ export default function FacilityScreen() {
         }
         onScroll={(e) => {
           const y = e.nativeEvent.contentOffset.y;
-          const layoutH = e.nativeEvent.layoutMeasurement.height;
-          const contentH = e.nativeEvent.contentSize.height;
           setShowScrollTop(y > 400);
-          setShowScrollBottom(contentH - (y + layoutH) > 400);
         }}
         scrollEventThrottle={16}
         ListFooterComponent={runsFooter}
@@ -1124,25 +1136,6 @@ export default function FacilityScreen() {
           })
         }
         style={{ bottom: 100 }}
-      />
-
-      <ScrollToTopButton
-        visible={showScrollBottom}
-        theme="dark"
-        direction="bottom"
-        onPress={() => {
-          if (runSections.length === 0) return;
-          const lastSection = runSections[runSections.length - 1];
-          const lastItemIndex = Math.max(0, lastSection.data.length - 1);
-          runsListRef.current?.scrollToLocation({
-            sectionIndex: runSections.length - 1,
-            itemIndex: lastItemIndex,
-            viewPosition: 1,
-            viewOffset: -200,
-            animated: true,
-          });
-        }}
-        style={{ bottom: 160 }}
       />
 
       {/* Sticky action rail */}
@@ -1245,6 +1238,7 @@ const styles = StyleSheet.create({
   galleryContainer: { position: 'relative', width: SCREEN_WIDTH, height: GALLERY_HEIGHT },
   gallerySlide: { width: SCREEN_WIDTH, height: GALLERY_HEIGHT, position: 'relative' },
   galleryImage: { width: '100%', height: '100%', backgroundColor: 'rgba(255,255,255,0.06)' },
+  galleryPlaceholder: { backgroundColor: 'rgba(255,255,255,0.04)', alignItems: 'center', justifyContent: 'center' },
   galleryGradient: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 100 },
   dotsRow: { position: 'absolute', bottom: 14, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.35)' },
@@ -1264,43 +1258,13 @@ const styles = StyleSheet.create({
   noRatingText: { color: 'rgba(255,255,255,0.4)', fontSize: 12, fontStyle: 'italic' },
   addressRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 14 },
   addressText: { color: 'rgba(255,255,255,0.55)', fontSize: 13, flex: 1 },
+  directionsLink: { color: '#34C759', fontSize: 13, fontWeight: '700' },
   openCloseBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
   openCloseBadgeOpen: { backgroundColor: 'rgba(52,199,89,0.15)' },
   openCloseBadgeClosed: { backgroundColor: 'rgba(142,142,147,0.15)' },
   openCloseBadgeText: { fontSize: 12, fontWeight: '700' },
   openCloseBadgeTextOpen: { color: '#34C759' },
   openCloseBadgeTextClosed: { color: '#8e8e93' },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 4,
-  },
-  actionPrimary: {
-    flex: 1,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#34C759',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  actionPrimaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  actionSecondary: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: Colors.surfaceCard,
-    borderWidth: 1,
-    borderColor: Colors.surfaceCardBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionSecondaryActive: {
-    borderColor: 'rgba(255,59,48,0.35)',
-    backgroundColor: 'rgba(255,59,48,0.12)',
-  },
   descriptionText: { color: 'rgba(255,255,255,0.8)', fontSize: 14, lineHeight: 22, marginBottom: 12 },
   contactRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
   contactChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(52,199,89,0.12)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, maxWidth: '100%' },
@@ -1381,7 +1345,7 @@ const styles = StyleSheet.create({
   // ── Sticky Filters ─────────────────────────────
   stickyFilters: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: Colors.surfaceCardBorder, backgroundColor: Colors.surfaceCard },
   dateFiltersContainer: { flexDirection: 'row', gap: 8, paddingVertical: 8 },
-  dateChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
+  dateChip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
   dateChipSelected: { backgroundColor: '#fff', borderColor: '#fff' },
   dateChipText: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '600' },
   dateChipTextSelected: { color: '#0a1a10', fontWeight: '700' },

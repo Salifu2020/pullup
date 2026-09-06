@@ -9,7 +9,8 @@ import {
   TouchableOpacity,
   RefreshControl,
   TextInput,
-  ScrollView,
+  Modal,
+  Pressable,
 } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -147,22 +148,21 @@ function HomeScreenContent() {
   const [sortBy, setSortBy] = useState<SortOption>('distance');
   const [selectedSportTypes, setSelectedSportTypes] = useState<Set<string>>(new Set());
   const [openNowFilter, setOpenNowFilter] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const listRef = useRef<FlatList<FacilityWithDistance> | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
-  const [showScrollBottom, setShowScrollBottom] = useState(false);
 
   // ── Animated header scroll values ──
   const scrollY = useSharedValue(0);
 
-  const updateScrollButtons = (y: number, layoutH: number, contentH: number) => {
+  const updateScrollButtons = (y: number) => {
     setShowScrollTop(y > 400);
-    setShowScrollBottom(contentH - (y + layoutH) > 400);
   };
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
       scrollY.value = event.contentOffset.y;
-      runOnJS(updateScrollButtons)(event.contentOffset.y, event.layoutMeasurement.height, event.contentSize.height);
+      runOnJS(updateScrollButtons)(event.contentOffset.y);
     },
   });
 
@@ -355,8 +355,24 @@ function HomeScreenContent() {
     s.has(sportType) ? s.delete(sportType) : s.add(sportType);
     setSelectedSportTypes(s);
   };
-  const clearFilters = () => { mediumHaptic(); setQuery(''); setSelectedSportTypes(new Set()); setOpenNowFilter(false); };
-  const hasActiveFilters = query.trim().length > 0 || selectedSportTypes.size > 0 || openNowFilter;
+  const clearSheetFilters = () => {
+    mediumHaptic();
+    setSelectedSportTypes(new Set());
+    setOpenNowFilter(false);
+    setSortBy('distance');
+  };
+  const clearFilters = () => {
+    mediumHaptic();
+    setQuery('');
+    setSelectedSportTypes(new Set());
+    setOpenNowFilter(false);
+    setSortBy('distance');
+  };
+  const sheetFilterCount =
+    selectedSportTypes.size +
+    (openNowFilter ? 1 : 0) +
+    (location && sortBy !== 'distance' ? 1 : 0);
+  const hasActiveFilters = query.trim().length > 0 || sheetFilterCount > 0;
 
   const renderItem = ({ item, index }: { item: FacilityWithDistance; index: number }) => (
     <AnimatedListItem index={index}>
@@ -453,63 +469,126 @@ function HomeScreenContent() {
                 </TouchableOpacity>
               )}
             </View>
-
-            {location && (
-              <View style={styles.sortContainer}>
-                <TouchableOpacity style={[styles.sortBtn, sortBy === 'distance' && styles.sortBtnActive]} onPress={() => { mediumHaptic(); setSortBy('distance'); }}>
-                  <Ionicons name="locate" size={16} color={sortBy === 'distance' ? '#fff' : 'rgba(255,255,255,0.6)'} />
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.sortBtn, sortBy === 'name' && styles.sortBtnActive]} onPress={() => { mediumHaptic(); setSortBy('name'); }}>
-                  <Ionicons name="text" size={16} color={sortBy === 'name' ? '#fff' : 'rgba(255,255,255,0.6)'} />
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-
-          <View style={styles.filterChipsRow}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.sportFiltersContainer}
-              style={styles.sportFiltersScrollView}
+            <TouchableOpacity
+              style={[styles.filtersBtn, sheetFilterCount > 0 && styles.filtersBtnActive]}
+              onPress={() => {
+                mediumHaptic();
+                setFiltersOpen(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Open filters"
             >
-              <AnimatedPressable
-                haptic
-                scaleValue={0.96}
-                style={[styles.openNowChip, openNowFilter && styles.openNowChipSelected]}
-                onPress={() => { setOpenNowFilter(!openNowFilter); }}
-              >
-                <Ionicons name="time" size={14} color={openNowFilter ? '#fff' : '#34C759'} />
-                <Text style={[styles.openNowChipText, openNowFilter && styles.openNowChipTextSelected]}>Open Now</Text>
-              </AnimatedPressable>
-              {availableSportTypes.map((sportType) => {
-                if (!sportType || typeof sportType !== 'string') return null;
-                const isSelected = selectedSportTypes.has(sportType);
-                return (
-                  <AnimatedPressable
-                    haptic
-                    scaleValue={0.96}
-                    key={sportType}
-                    style={[styles.sportChip, isSelected && styles.sportChipSelected]}
-                    onPress={() => toggleSportType(sportType)}
-                  >
-                    <Text style={[styles.sportChipText, isSelected && styles.sportChipTextSelected]}>
-                      {`${sportType.charAt(0).toUpperCase()}${sportType.slice(1)}`}
-                    </Text>
-                  </AnimatedPressable>
-                );
-              })}
-            </ScrollView>
-          </View>
-
-          {hasActiveFilters && (
-            <TouchableOpacity onPress={clearFilters} style={styles.clearFiltersButton}>
-              <Ionicons name="close-circle" size={14} color="#34C759" />
-              <Text style={styles.clearFiltersButtonText}>Clear filters</Text>
+              <Ionicons
+                name="options-outline"
+                size={18}
+                color={sheetFilterCount > 0 ? '#fff' : 'rgba(255,255,255,0.75)'}
+              />
+              {sheetFilterCount > 0 ? (
+                <View style={styles.filtersBadge}>
+                  <Text style={styles.filtersBadgeText}>{sheetFilterCount}</Text>
+                </View>
+              ) : null}
             </TouchableOpacity>
-          )}
+          </View>
         </View>
       </View>
+
+      <Modal
+        visible={filtersOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setFiltersOpen(false)}
+      >
+        <Pressable style={styles.filtersBackdrop} onPress={() => setFiltersOpen(false)}>
+          <Pressable style={styles.filtersSheet} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.filtersSheetHeader}>
+              <Text style={styles.filtersSheetTitle}>Filters</Text>
+              <TouchableOpacity onPress={() => setFiltersOpen(false)} hitSlop={12}>
+                <Ionicons name="close" size={20} color="rgba(255,255,255,0.6)" />
+              </TouchableOpacity>
+            </View>
+
+            {location ? (
+              <View style={styles.filtersSection}>
+                <Text style={styles.filtersSectionLabel}>Sort</Text>
+                <View style={styles.filtersChipRow}>
+                  <TouchableOpacity
+                    style={[styles.sportChip, sortBy === 'distance' && styles.sportChipSelected]}
+                    onPress={() => {
+                      mediumHaptic();
+                      setSortBy('distance');
+                    }}
+                  >
+                    <Text style={[styles.sportChipText, sortBy === 'distance' && styles.sportChipTextSelected]}>
+                      Distance
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.sportChip, sortBy === 'name' && styles.sportChipSelected]}
+                    onPress={() => {
+                      mediumHaptic();
+                      setSortBy('name');
+                    }}
+                  >
+                    <Text style={[styles.sportChipText, sortBy === 'name' && styles.sportChipTextSelected]}>
+                      Name
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : null}
+
+            <View style={styles.filtersSection}>
+              <Text style={styles.filtersSectionLabel}>Availability</Text>
+              <View style={styles.filtersChipRow}>
+                <AnimatedPressable
+                  haptic
+                  scaleValue={0.96}
+                  style={[styles.openNowChip, openNowFilter && styles.openNowChipSelected]}
+                  onPress={() => setOpenNowFilter(!openNowFilter)}
+                >
+                  <Ionicons name="time" size={14} color={openNowFilter ? '#fff' : '#34C759'} />
+                  <Text style={[styles.openNowChipText, openNowFilter && styles.openNowChipTextSelected]}>
+                    Open Now
+                  </Text>
+                </AnimatedPressable>
+              </View>
+            </View>
+
+            {availableSportTypes.length > 0 ? (
+              <View style={styles.filtersSection}>
+                <Text style={styles.filtersSectionLabel}>Sport</Text>
+                <View style={styles.filtersChipRow}>
+                  {availableSportTypes.map((sportType) => {
+                    if (!sportType || typeof sportType !== 'string') return null;
+                    const isSelected = selectedSportTypes.has(sportType);
+                    return (
+                      <AnimatedPressable
+                        haptic
+                        scaleValue={0.96}
+                        key={sportType}
+                        style={[styles.sportChip, isSelected && styles.sportChipSelected]}
+                        onPress={() => toggleSportType(sportType)}
+                      >
+                        <Text style={[styles.sportChipText, isSelected && styles.sportChipTextSelected]}>
+                          {`${sportType.charAt(0).toUpperCase()}${sportType.slice(1)}`}
+                        </Text>
+                      </AnimatedPressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
+
+            {sheetFilterCount > 0 ? (
+              <TouchableOpacity onPress={clearSheetFilters} style={styles.clearFiltersButton}>
+                <Ionicons name="close-circle" size={14} color="#34C759" />
+                <Text style={styles.clearFiltersButtonText}>Clear filters</Text>
+              </TouchableOpacity>
+            ) : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* ── Content ──────────────────────────────────── */}
       {error ? (
@@ -530,27 +609,11 @@ function HomeScreenContent() {
           scrollEventThrottle={16}
           ListHeaderComponent={
             <View>
-              {showForYou && (
+              {showForYou && quickJoinRun ? (
                 <View style={styles.forYouBlock}>
-                  <View style={styles.sectionHeaderRow}>
-                    <Text style={styles.sectionTitle}>For you</Text>
-                  </View>
-
-                  {quickJoinRun && (
-                    <QuickJoinCard run={quickJoinRun} router={router} />
-                  )}
-
-                  {location && <WeatherSuggestions />}
-
-                  {user && (
-                    <SmartSuggestions
-                      hideHeader
-                      userId={user.id}
-                      userLocation={location ? { latitude: location.coords.latitude, longitude: location.coords.longitude } : undefined}
-                    />
-                  )}
+                  <QuickJoinCard run={quickJoinRun} router={router} />
                 </View>
-              )}
+              ) : null}
 
               {sorted.length > 0 && (
                 <View style={styles.sectionHeaderRow}>
@@ -559,6 +622,27 @@ function HomeScreenContent() {
                 </View>
               )}
             </View>
+          }
+          ListFooterComponent={
+            showForYou && (location || user) ? (
+              <View style={styles.forYouFooter}>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={styles.sectionTitle}>For you</Text>
+                </View>
+                {location ? <WeatherSuggestions /> : null}
+                {user ? (
+                  <SmartSuggestions
+                    hideHeader
+                    userId={user.id}
+                    userLocation={
+                      location
+                        ? { latitude: location.coords.latitude, longitude: location.coords.longitude }
+                        : undefined
+                    }
+                  />
+                ) : null}
+              </View>
+            ) : null
           }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
@@ -590,8 +674,7 @@ function HomeScreenContent() {
         />
       )}
 
-      <ScrollToTopButton visible={showScrollTop} theme="dark" direction="top" onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })} style={{ bottom: 76 }} />
-      <ScrollToTopButton visible={showScrollBottom} theme="dark" direction="bottom" onPress={() => listRef.current?.scrollToEnd({ animated: true })} style={{ bottom: 24 }} />
+      <ScrollToTopButton visible={showScrollTop} theme="dark" direction="top" onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })} style={{ bottom: 24 }} />
     </View>
   );
 }
@@ -624,11 +707,11 @@ const styles = StyleSheet.create({
     borderColor: Colors.surfaceCardBorder,
     borderRadius: 18,
     paddingTop: 12,
-    paddingBottom: 10,
+    paddingBottom: 12,
     paddingHorizontal: 10,
     marginBottom: 4,
   },
-  searchAndSortRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, paddingBottom: 10, gap: 8 },
+  searchAndSortRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, gap: 8 },
   searchInputContainer: {
     flex: 1, flexDirection: 'row', alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
@@ -637,16 +720,61 @@ const styles = StyleSheet.create({
   searchIcon: { marginRight: 8 },
   search: { flex: 1, color: '#fff', paddingVertical: 0, fontSize: FontSize.body },
   clearBtn: { marginLeft: 8, padding: 6 },
-  sortContainer: { flexDirection: 'row', gap: 6, flexShrink: 0 },
-  sortBtn: {
-    width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center',
+  filtersBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  sortBtnActive: { backgroundColor: '#34C759', borderColor: '#34C759' },
-
-  filterChipsRow: { paddingHorizontal: 2 },
-  sportFiltersScrollView: { flexGrow: 0 },
-  sportFiltersContainer: { flexDirection: 'row', gap: 8, paddingRight: 4 },
+  filtersBtnActive: { backgroundColor: '#34C759', borderColor: '#34C759' },
+  filtersBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  filtersBadgeText: { color: '#0a1a10', fontSize: 10, fontWeight: FontWeight.bold },
+  filtersBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'flex-end',
+  },
+  filtersSheet: {
+    backgroundColor: '#0d2618',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 32,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+  },
+  filtersSheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  filtersSheetTitle: { color: '#fff', fontSize: 17, fontWeight: FontWeight.bold },
+  filtersSection: { marginTop: 10, gap: 8 },
+  filtersSectionLabel: {
+    color: 'rgba(255,255,255,0.45)',
+    fontSize: 11,
+    fontWeight: FontWeight.bold,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  filtersChipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   sportChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
   sportChipSelected: { backgroundColor: '#34C759', borderColor: '#34C759' },
   sportChipText: { ...T.bodySmall, color: 'rgba(255,255,255,0.8)' },
@@ -655,12 +783,17 @@ const styles = StyleSheet.create({
   openNowChipSelected: { backgroundColor: '#34C759', borderColor: '#34C759' },
   openNowChipText: { color: '#34C759', fontSize: FontSize.bodySmall, fontWeight: FontWeight.semiBold },
   openNowChipTextSelected: { color: Colors.textPrimary, fontWeight: FontWeight.bold },
-  clearFiltersButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingTop: 8, paddingBottom: 2 },
+  clearFiltersButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingTop: 14, paddingBottom: 2 },
   clearFiltersButtonText: { color: Colors.accent, fontSize: FontSize.bodySmall, fontWeight: FontWeight.semiBold },
 
   forYouBlock: {
     marginTop: 6,
     marginBottom: 4,
+    gap: 8,
+  },
+  forYouFooter: {
+    marginTop: 12,
+    marginBottom: 8,
     gap: 8,
   },
 
