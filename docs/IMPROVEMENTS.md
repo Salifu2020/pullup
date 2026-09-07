@@ -55,7 +55,7 @@ Ordered by product leverage for the wedge: **fill calendars → help people pull
 - Confirm `waitlist-push` rejects unauthenticated calls in production logs.
 
 ### Design craft
-- Discover Filters sheet: remember last sport preference locally.
+- *(none open)*
 
 ---
 
@@ -76,7 +76,7 @@ Ordered by product leverage for the wedge: **fill calendars → help people pull
 - Run details People: roster first; carpool / team balancer under More  
 - Sparse first viewports: place/type first; demote chip chrome (Facility, Run, Create, Activity)  
 - Facility hero map peek (tap for directions; no promo action row)  
-
+- Discover Filters: remember last sport preference locally  
 
 ---
 

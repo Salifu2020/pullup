@@ -42,6 +42,9 @@ import { getFacilityUpcomingSummary, FacilityNextRun } from '../../src/services/
 import { T, Colors, FontSize, FontWeight } from '../../src/styles/typography';
 import { NotificationBell } from '../../src/components/NotificationBell';
 import { useBottomTabBarHeight } from 'expo-router/js-tabs';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const DISCOVER_SPORT_FILTER_KEY = '@pullup_discover_sport_types';
 
 type SortOption = 'name' | 'distance';
 
@@ -144,6 +147,7 @@ function HomeScreenContent() {
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('distance');
   const [selectedSportTypes, setSelectedSportTypes] = useState<Set<string>>(new Set());
+  const [sportFilterHydrated, setSportFilterHydrated] = useState(false);
   const [openNowFilter, setOpenNowFilter] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const listRef = useRef<FlatList<FacilityWithDistance> | null>(null);
@@ -152,6 +156,40 @@ function HomeScreenContent() {
   const onListScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     setShowScrollTop(event.nativeEvent.contentOffset.y > 400);
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(DISCOVER_SPORT_FILTER_KEY)
+      .then((raw) => {
+        if (cancelled || !raw) return;
+        try {
+          const parsed = JSON.parse(raw);
+          if (
+            Array.isArray(parsed) &&
+            parsed.every((item): item is string => typeof item === 'string')
+          ) {
+            setSelectedSportTypes(new Set(parsed.map((s) => s.toLowerCase())));
+          }
+        } catch {
+          // ignore corrupt preference
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setSportFilterHydrated(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!sportFilterHydrated) return;
+    AsyncStorage.setItem(
+      DISCOVER_SPORT_FILTER_KEY,
+      JSON.stringify(Array.from(selectedSportTypes))
+    ).catch(() => {});
+  }, [selectedSportTypes, sportFilterHydrated]);
 
   useEffect(() => {
     if (!user) return;
