@@ -23,6 +23,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Facility, Run } from '../../src/types';
 import { supabase } from '../../src/services/supabase';
 import { useAuth } from '../../src/contexts/AuthContext';
+import { useModeSwitchOptional, enterStaffToolsFallback } from '../../src/components/ModeSwitchFeedback';
 import { isFacilityFavorited, toggleFavorite } from '../../src/services/facilityFavorites';
 import { getFacilityReviews, getUserReview, upsertReview } from '../../src/services/facilityReviews';
 import { successHaptic, mediumHaptic } from '../../src/utils/haptics';
@@ -50,6 +51,7 @@ export default function FacilityScreen() {
   const { facilityId } = useLocalSearchParams<{ facilityId: string }>();
   const router = useRouter();
   const { user } = useAuth();
+  const modeSwitch = useModeSwitchOptional();
   const [facility, setFacility] = useState<Facility | null>(null);
   const [allRuns, setAllRuns] = useState<Run[]>([]);
   const [loading, setLoading] = useState(true);
@@ -184,6 +186,15 @@ export default function FacilityScreen() {
       Alert.alert('Error', 'Failed to update favorite status.');
     }
   };
+
+  const openAdminAddMatch = useCallback(() => {
+    const target = {
+      pathname: '/admin/add-run',
+      params: facilityId ? { facilityId } : undefined,
+    };
+    if (modeSwitch) modeSwitch.enterStaffTools(target);
+    else enterStaffToolsFallback(router, target);
+  }, [facilityId, modeSwitch, router]);
 
   const openReviewModal = () => {
     if (userReview) {
@@ -709,16 +720,11 @@ export default function FacilityScreen() {
             {isAdmin ? (
               <TouchableOpacity
                 style={styles.discoveryPrimaryBtn}
-                onPress={() =>
-                  router.push({
-                    pathname: '/admin/add-run',
-                    params: { facilityId: facility?.id },
-                  })
-                }
+                onPress={openAdminAddMatch}
                 activeOpacity={0.85}
               >
                 <Ionicons name="add" size={18} color="#fff" />
-                <Text style={styles.discoveryPrimaryBtnText}>Add match</Text>
+                <Text style={styles.discoveryPrimaryBtnText}>Post a match</Text>
               </TouchableOpacity>
             ) : null}
             <TouchableOpacity
@@ -1064,14 +1070,9 @@ export default function FacilityScreen() {
           </TouchableOpacity>
           {isAdmin ? (
             <TouchableOpacity
-              onPress={() =>
-                router.push({
-                  pathname: '/admin/add-run',
-                  params: { facilityId: facility?.id },
-                })
-              }
+              onPress={openAdminAddMatch}
               style={styles.adminBtn}
-              accessibilityLabel="Add run as admin"
+              accessibilityLabel="Post a match as admin"
             >
               <Ionicons name="add" size={18} color="#0a1a10" />
             </TouchableOpacity>
@@ -1136,10 +1137,7 @@ export default function FacilityScreen() {
             if (primaryRun) {
               router.push({ pathname: '/run-details', params: { runId: primaryRun.id } });
             } else if (isAdmin) {
-              router.push({
-                pathname: '/admin/add-run',
-                params: { facilityId: facility?.id },
-              });
+              openAdminAddMatch();
             } else {
               handleToggleFavorite();
             }
@@ -1155,7 +1153,7 @@ export default function FacilityScreen() {
             {primaryRun
               ? `Pull up · ${primaryRun.format}${primaryRunTimeLabel ? ` · ${primaryRunTimeLabel}` : ''}`
               : isAdmin
-                ? 'Add the first match'
+                ? 'Post the first match'
                 : isFavorited
                   ? 'You’re locked in for updates'
                   : 'Notify me about matches'}

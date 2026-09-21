@@ -255,11 +255,8 @@ export default function SignUpScreen() {
       }
     }
 
-    if (isAdminUser) {
-      router.replace('/admin/dashboard');
-    } else {
-      router.replace('/(tabs)');
-    }
+    // Always land in player mode; staff tools are entered deliberately from Profile / Settings.
+    router.replace('/(tabs)');
   };
 
   const handleGoogleSignUp = async () => {

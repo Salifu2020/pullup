@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { mediumHaptic } from '../utils/haptics';
+import { useModeSwitchOptional, exitToPlayerModeFallback } from './ModeSwitchFeedback';
 import { AdminColors } from '../styles/adminTheme';
 
 /**
@@ -12,10 +12,11 @@ import { AdminColors } from '../styles/adminTheme';
 export function AdminModeBanner() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const modeSwitch = useModeSwitchOptional();
 
   const exitToPlayerApp = () => {
-    mediumHaptic();
-    router.replace('/(tabs)');
+    if (modeSwitch) modeSwitch.exitToPlayerMode();
+    else exitToPlayerModeFallback(router);
   };
 
   return (
@@ -26,20 +27,22 @@ export function AdminModeBanner() {
       <View style={styles.row}>
         <View style={styles.left}>
           <Ionicons name="shield-checkmark" size={17} color={AdminColors.accentStrong} />
-          <Text style={styles.title}>Staff tools active</Text>
+          <Text style={styles.title}>Staff tools</Text>
         </View>
         <TouchableOpacity
           style={styles.exitBtn}
           onPress={exitToPlayerApp}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          accessibilityLabel="Exit admin mode and return to player mode"
+          accessibilityLabel="Exit staff tools and return to player mode"
           accessibilityRole="button"
         >
           <Text style={styles.exitLabel}>Player mode</Text>
           <Ionicons name="exit-outline" size={18} color={AdminColors.textSecondary} />
         </TouchableOpacity>
       </View>
-      <Text style={styles.sub}>Operational workspace. Player profile, joins, and social tabs are outside this mode.</Text>
+      <Text style={styles.sub}>
+        You’re scheduling matches and courts here. Tap Player mode for Discover and joins.
+      </Text>
     </View>
   );
 }

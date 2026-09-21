@@ -267,7 +267,7 @@ export default function LoginScreen() {
       }
     }
 
-    await playSuccessTransition(isAdminUser ? '/admin/dashboard' : '/(tabs)');
+    await playSuccessTransition('/(tabs)');
   };
 
   const offerBiometricSetup = async (loginEmail: string, loginPassword: string) => {

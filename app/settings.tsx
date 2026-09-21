@@ -20,13 +20,11 @@ import { SKILL_LEVEL_OPTIONS } from '../src/constants/skillLevels';
 import { PositionSelector } from '../src/components/PositionSelector';
 import { isVoiceAssistantAvailable, getVoiceAssistantName } from '../src/services/voiceAssistant';
 import { CONTACT } from '../src/constants/contact';
-import { AdminColors } from '../src/styles/adminTheme';
 import { useSettingsScreen } from '../src/hooks/useSettingsScreen';
 
 export default function SettingsScreen() {
   const {
     authUser,
-    isAdmin,
     router,
     loading,
     skillLevel,
@@ -286,38 +284,7 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        {/* ── Admin ──────────────────────────────── */}
-        {isAdmin && (
-          <>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>Mode switch</Text>
-            </View>
-            <TouchableOpacity
-              style={styles.modeSwitchCard}
-              onPress={() => router.push('/admin/dashboard')}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel="Enter staff tools"
-            >
-              <View style={styles.modeSwitchTop}>
-                <View style={styles.modeShield}>
-                  <Ionicons name="shield-checkmark" size={22} color={AdminColors.accentStrong} />
-                </View>
-                <View style={styles.modeCopy}>
-                  <Text style={styles.adminMenuTitle}>Enter staff tools</Text>
-                  <Text style={styles.adminRowSub}>Switch from player mode to operations</Text>
-                </View>
-                <Ionicons name="swap-horizontal" size={20} color={AdminColors.accentStrong} />
-              </View>
-              <View style={styles.modeMetaRow}>
-                <Text style={styles.modeMeta}>Moderation</Text>
-                <Text style={styles.modeMeta}>Facilities</Text>
-                <Text style={styles.modeMeta}>Runs</Text>
-                <Text style={styles.modeMeta}>Templates</Text>
-              </View>
-            </TouchableOpacity>
-          </>
-        )}
+        {/* Mode switch lives on Profile for admins — single entry point. */}
 
         {/* ── Danger Zone ────────────────────────── */}
         <View style={styles.sectionHeaderRow}>
@@ -355,51 +322,6 @@ const styles = StyleSheet.create({
   // Section Headers
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 32, marginBottom: 8, paddingHorizontal: 4 },
   sectionTitle: { ...T.sectionHeaderMuted },
-  adminMenuTitle: { ...T.bodyStrong, color: AdminColors.accentStrong },
-  adminRowSub: { ...T.caption, color: AdminColors.textMuted, marginTop: 2 },
-  modeSwitchCard: {
-    backgroundColor: AdminColors.surface,
-    borderWidth: 1,
-    borderColor: AdminColors.border,
-    borderRadius: 16,
-    padding: 14,
-  },
-  modeSwitchTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  modeShield: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: AdminColors.accentSoft,
-    borderWidth: 1,
-    borderColor: AdminColors.border,
-  },
-  modeCopy: {
-    flex: 1,
-  },
-  modeMetaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    paddingTop: 12,
-    marginTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: AdminColors.borderMuted,
-  },
-  modeMeta: {
-    ...T.caption,
-    color: AdminColors.accentStrong,
-    backgroundColor: AdminColors.accentSoft,
-    borderRadius: 999,
-    overflow: 'hidden',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
 
   // Section Cards
   sectionCard: {

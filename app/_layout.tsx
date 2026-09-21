@@ -22,7 +22,7 @@ import {
 } from '../src/services/analytics';
 import { PostHogProvider } from 'posthog-react-native';
 import { useFonts } from 'expo-font';
-import * as SplashScreen from 'expo-splash-screen';
+import { ModeSwitchProvider } from '../src/components/ModeSwitchFeedback';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -115,6 +115,7 @@ export default function RootLayout() {
             <AuthProvider>
               <NotificationProvider>
                 <NotificationCenterProvider>
+                  <ModeSwitchProvider>
                   <StatusBar style="light" />
                   <AuthGuard />
                   <GeofenceMonitor />
@@ -127,6 +128,7 @@ export default function RootLayout() {
                     }}
                   />
                   <NotificationSheet />
+                  </ModeSwitchProvider>
                 </NotificationCenterProvider>
               </NotificationProvider>
             </AuthProvider>

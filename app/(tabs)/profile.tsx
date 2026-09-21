@@ -28,6 +28,7 @@ import { getFriendsCount } from '../../src/services/userConnections';
 import { getPlayerRatingSummary } from '../../src/services/playerRatings';
 import { Colors, FontSize, FontWeight, T } from '../../src/styles/typography';
 import { useBottomTabBarHeight } from 'expo-router/js-tabs';
+import { useModeSwitchOptional, enterStaffToolsFallback } from '../../src/components/ModeSwitchFeedback';
 
 type NextRun = Run & {
   facility?: Facility | null;
@@ -67,7 +68,8 @@ function formatNextRunWhen(startTimeISO: string): string {
 }
 
 export default function ProfileTabScreen() {
-  const { user: authUser } = useAuth();
+  const { user: authUser, isAdmin } = useAuth();
+  const modeSwitch = useModeSwitchOptional();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const bottomTabBarHeight = useBottomTabBarHeight();
@@ -387,6 +389,12 @@ export default function ProfileTabScreen() {
                 <Text style={styles.name}>{user?.name || 'Add your name'}</Text>
               </TouchableOpacity>
               {user?.email ? <Text style={styles.email}>{user.email}</Text> : null}
+              {isAdmin ? (
+                <View style={styles.adminBadge}>
+                  <Ionicons name="shield-checkmark" size={12} color="#F5A524" />
+                  <Text style={styles.adminBadgeText}>Staff · player mode</Text>
+                </View>
+              ) : null}
               {(user?.skill_level || ratingLabel) && (
                 <View style={styles.metaRow}>
                   {user?.skill_level ? (
@@ -478,6 +486,30 @@ export default function ProfileTabScreen() {
             </View>
           )}
         </View>
+
+        {isAdmin ? (
+          <TouchableOpacity
+            style={styles.staffToolsCard}
+            onPress={() => {
+              if (modeSwitch) modeSwitch.enterStaffTools();
+              else enterStaffToolsFallback(router);
+            }}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Enter staff tools"
+          >
+            <View style={styles.staffToolsIcon}>
+              <Ionicons name="shield-checkmark" size={22} color="#F5A524" />
+            </View>
+            <View style={styles.staffToolsCopy}>
+              <Text style={styles.staffToolsTitle}>Enter staff tools</Text>
+              <Text style={styles.staffToolsSub}>
+                Post matches, courts, and templates. Leave anytime with Player mode.
+              </Text>
+            </View>
+            <Ionicons name="swap-horizontal" size={20} color="#F5A524" />
+          </TouchableOpacity>
+        ) : null}
 
         {/* ── Links ──────────────────────────────────── */}
         <View style={styles.linksSection}>
@@ -720,6 +752,58 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.1)',
   },
   nextEmptySecondaryText: { color: '#fff', fontWeight: FontWeight.semibold },
+
+  staffToolsCard: {
+    marginTop: 18,
+    marginHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: 'rgba(245,165,36,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(245,165,36,0.35)',
+  },
+  staffToolsIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(245,165,36,0.18)',
+  },
+  staffToolsCopy: { flex: 1, minWidth: 0 },
+  staffToolsTitle: {
+    color: '#F5A524',
+    fontSize: 15,
+    fontWeight: FontWeight.bold,
+  },
+  staffToolsSub: {
+    color: 'rgba(255,255,255,0.55)',
+    fontSize: 12,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  adminBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    marginTop: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: 'rgba(245,165,36,0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(245,165,36,0.3)',
+  },
+  adminBadgeText: {
+    color: '#F5A524',
+    fontSize: 11,
+    fontWeight: FontWeight.bold,
+    letterSpacing: 0.2,
+  },
 
   linksSection: {
     marginTop: 22,

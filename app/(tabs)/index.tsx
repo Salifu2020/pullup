@@ -33,6 +33,7 @@ import { T, Colors, FontSize, FontWeight } from '../../src/styles/typography';
 import { NotificationBell } from '../../src/components/NotificationBell';
 import { useBottomTabBarHeight } from 'expo-router/js-tabs';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useModeSwitchOptional, enterStaffToolsFallback } from '../../src/components/ModeSwitchFeedback';
 
 const DISCOVER_WHEN_KEY = '@pullup_discover_when_window';
 const DISCOVER_SORT_KEY = '@pullup_discover_sort';
@@ -72,9 +73,10 @@ function isSoccerFacility(facility?: Facility | null): boolean {
 }
 
 function HomeScreenContent() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { location } = useLocation();
   const router = useRouter();
+  const modeSwitch = useModeSwitchOptional();
   const insets = useSafeAreaInsets();
   const bottomTabBarHeight = useBottomTabBarHeight();
   const [matches, setMatches] = useState<DiscoverMatch[]>([]);
@@ -521,12 +523,35 @@ function HomeScreenContent() {
               <Text style={styles.emptySubtext}>
                 {hasActiveFilters
                   ? 'Try another day or clear filters.'
-                  : 'New soccer matches land here when PullUp posts them. Check back soon.'}
+                  : isAdmin
+                    ? 'Post the next soccer match to fill Discover.'
+                    : 'New soccer matches land here when PullUp posts them. Check back soon.'}
               </Text>
               {hasActiveFilters ? (
                 <TouchableOpacity onPress={clearFilters} style={styles.emptyButton}>
                   <Text style={styles.emptyButtonText}>Clear filters</Text>
                 </TouchableOpacity>
+              ) : isAdmin ? (
+                <View style={styles.emptyActions}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      if (modeSwitch) {
+                        modeSwitch.enterStaffTools({ pathname: '/admin/add-run' });
+                      } else {
+                        enterStaffToolsFallback(router, { pathname: '/admin/add-run' });
+                      }
+                    }}
+                    style={[styles.emptyButton, styles.emptyButtonInStack]}
+                  >
+                    <Text style={styles.emptyButtonText}>Post a match</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => router.push('/map-browse')}
+                    style={styles.emptyButtonSecondary}
+                  >
+                    <Text style={styles.emptyButtonSecondaryText}>Browse courts</Text>
+                  </TouchableOpacity>
+                </View>
               ) : (
                 <TouchableOpacity
                   onPress={() => router.push('/map-browse')}
@@ -727,6 +752,30 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   emptyButtonText: { ...T.button },
+  emptyActions: {
+    marginTop: 16,
+    alignItems: 'center',
+    gap: 10,
+    width: '100%',
+    paddingHorizontal: 24,
+  },
+  emptyButtonInStack: {
+    marginTop: 0,
+    alignSelf: 'stretch',
+    alignItems: 'center',
+  },
+  emptyButtonSecondary: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+  },
+  emptyButtonSecondaryText: {
+    ...T.button,
+    color: 'rgba(255,255,255,0.85)',
+  },
 });
 
 export default function HomeScreen() {
