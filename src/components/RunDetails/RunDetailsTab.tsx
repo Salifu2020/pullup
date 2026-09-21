@@ -25,6 +25,7 @@ import { CHECK_IN_DISTANCE_NEAR_THRESHOLD_MILES } from '../../constants/checkIn'
 import { Colors } from '../../styles/typography';
 import { formatNextWeekLabel } from '../../utils/nextWeekRun';
 import { mediumHaptic } from '../../utils/haptics';
+import { useAuth } from '../../contexts/AuthContext';
 
 interface StatusInfo {
   label: string;
@@ -134,10 +135,10 @@ export function RunDetailsTab({
   formatTime,
 }: RunDetailsTabProps) {
   const router = useRouter();
+  const { isAdmin } = useAuth();
   const [tagsExpanded, setTagsExpanded] = useState(false);
-  const isHost = !!user && run.created_by === user.id;
   const showHostNextWeek =
-    isHost && run.status !== 'cancelled' && run.status !== 'completed' && !!run.id;
+    isAdmin && run.status !== 'cancelled' && run.status !== 'completed' && !!run.id;
   const nextWeekLabel = formatNextWeekLabel(run.start_time);
   const visibleTags = useMemo(() => {
     if (tagsExpanded || tagDetails.length <= 4) return tagDetails;

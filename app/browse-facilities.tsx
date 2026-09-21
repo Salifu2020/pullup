@@ -345,12 +345,12 @@ function BrowseFacilitiesContent() {
             subtitle={
               hasActiveFilters
                 ? 'Try adjusting your search or filters.'
-                : 'Host a run and give the map something to show.'
+                : 'Browse the map or check Discover for upcoming matches.'
             }
             action={
               hasActiveFilters
                 ? { label: 'Clear filters', icon: 'close-circle', onPress: clearFilters }
-                : { label: 'Host a run', icon: 'add', onPress: () => router.push('/create-run') }
+                : { label: 'Open Discover', icon: 'football-outline', onPress: () => router.push('/(tabs)') }
             }
           />
         }

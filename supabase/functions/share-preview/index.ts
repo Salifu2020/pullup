@@ -16,7 +16,7 @@ const SITE_NAME = 'PullUp';
 const DEFAULT_APP_ORIGIN = 'https://pullup.app';
 /** Matches marketing copy: hosted sports only */
 const HOSTED_SPORTS_BLURB =
-  'Soccer, basketball, volleyball, beach volleyball, tennis, and table tennis. Discover local runs on PullUp.';
+  'Soccer pickup near you. Discover local matches on PullUp.';
 const IOS_STORE = 'https://apps.apple.com/app/pullup';
 const ANDROID_STORE = 'https://play.google.com/store/apps/details?id=com.pullup.app';
 

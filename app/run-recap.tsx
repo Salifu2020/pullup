@@ -24,7 +24,7 @@ interface ParticipantWithUser extends RunParticipant {
 }
 
 export default function RunRecapScreen() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const router = useRouter();
   const { runId } = useLocalSearchParams<{ runId: string }>();
 
@@ -278,10 +278,12 @@ export default function RunRecapScreen() {
 
         {/* Actions */}
         <View style={styles.actionsSection}>
-          <TouchableOpacity style={styles.playAgainButton} onPress={handleQuickRematch}>
-            <Ionicons name="refresh" size={20} color="#fff" />
-            <Text style={styles.playAgainText}>Post this game again next week</Text>
-          </TouchableOpacity>
+          {isAdmin ? (
+            <TouchableOpacity style={styles.playAgainButton} onPress={handleQuickRematch}>
+              <Ionicons name="refresh" size={20} color="#fff" />
+              <Text style={styles.playAgainText}>Post this game again next week</Text>
+            </TouchableOpacity>
+          ) : null}
 
           <TouchableOpacity
             style={styles.doneButton}

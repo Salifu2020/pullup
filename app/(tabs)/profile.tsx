@@ -466,19 +466,13 @@ export default function ProfileTabScreen() {
           ) : (
             <View style={styles.nextEmpty}>
               <Text style={styles.nextEmptyTitle}>Nothing on your calendar</Text>
-              <Text style={styles.nextEmptySub}>Pull up to a game, or host one.</Text>
+              <Text style={styles.nextEmptySub}>Join a match from Discover when one’s up.</Text>
               <View style={styles.nextEmptyActions}>
                 <TouchableOpacity
                   style={styles.nextEmptyPrimary}
                   onPress={() => router.push('/(tabs)')}
                 >
-                  <Text style={styles.nextEmptyPrimaryText}>Find a run</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.nextEmptySecondary}
-                  onPress={() => router.push('/create-run')}
-                >
-                  <Text style={styles.nextEmptySecondaryText}>Host</Text>
+                  <Text style={styles.nextEmptyPrimaryText}>Find a match</Text>
                 </TouchableOpacity>
               </View>
             </View>

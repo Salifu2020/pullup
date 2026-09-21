@@ -104,7 +104,7 @@ export default function OnboardingScreen() {
   const flatListRef = useRef<FlatList>(null);
 
   const [currentStep, setCurrentStep] = useState(0);
-  const [selectedSports, setSelectedSports] = useState<Set<string>>(new Set());
+  const [selectedSports, setSelectedSports] = useState<Set<string>>(new Set(['soccer']));
   const [skillLevel, setSkillLevel] = useState<SkillLevel | null>(null);
   const [locationGranted, setLocationGranted] = useState(false);
   const [notificationsGranted, setNotificationsGranted] = useState(false);
@@ -249,8 +249,10 @@ export default function OnboardingScreen() {
         return (
           <View style={styles.stepContainer}>
             <View style={styles.stepContent}>
-              <Text style={styles.stepTitle}>Pick your sports</Text>
-              <Text style={styles.stepDescription}>Select the sports you like to play.{'\n'}We'll personalize your feed.</Text>
+              <Text style={styles.stepTitle}>Soccer first</Text>
+              <Text style={styles.stepDescription}>
+                PullUp is built around pickup soccer for now.{'\n'}Confirm soccer to personalize your feed.
+              </Text>
               <View style={styles.sportGrid}>
                 {ONBOARDING_SPORT_OPTIONS.map((sport) => {
                   const sel = selectedSports.has(sport.key);

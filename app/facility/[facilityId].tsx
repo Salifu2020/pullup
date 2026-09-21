@@ -185,12 +185,6 @@ export default function FacilityScreen() {
     }
   };
 
-  const openHostRun = () => {
-    if (!facilityId) return;
-    mediumHaptic();
-    router.push({ pathname: '/create-run', params: { facilityId } });
-  };
-
   const openReviewModal = () => {
     if (userReview) {
       setReviewRating(userReview.rating);
@@ -658,8 +652,8 @@ export default function FacilityScreen() {
     if (filteredRuns.length === 0) {
       const message =
         allRuns.length === 0
-          ? 'Quiet court. Host a run, or tap Notify me so you don’t miss the next one.'
-          : 'Nothing matches. Host one anyway, or clear filters and see what’s live.';
+          ? 'Quiet court. Tap Notify me so you don’t miss the next match.'
+          : 'Nothing matches these filters. Clear them to see what’s live.';
       return [
         {
           title: 'Pull up',
@@ -710,12 +704,23 @@ export default function FacilityScreen() {
       if (item.discovery) {
         return (
           <View style={styles.discoveryEmptyCard}>
-            <Text style={styles.discoveryEmptyTitle}>Be the first to pull up</Text>
+            <Text style={styles.discoveryEmptyTitle}>No matches here yet</Text>
             <Text style={styles.discoveryEmptyText}>{item.message}</Text>
-            <TouchableOpacity style={styles.discoveryPrimaryBtn} onPress={openHostRun} activeOpacity={0.85}>
-              <Ionicons name="add" size={18} color="#fff" />
-              <Text style={styles.discoveryPrimaryBtnText}>Host a run</Text>
-            </TouchableOpacity>
+            {isAdmin ? (
+              <TouchableOpacity
+                style={styles.discoveryPrimaryBtn}
+                onPress={() =>
+                  router.push({
+                    pathname: '/admin/add-run',
+                    params: { facilityId: facility?.id },
+                  })
+                }
+                activeOpacity={0.85}
+              >
+                <Ionicons name="add" size={18} color="#fff" />
+                <Text style={styles.discoveryPrimaryBtnText}>Add match</Text>
+              </TouchableOpacity>
+            ) : null}
             <TouchableOpacity
               style={styles.discoveryNotifyBtn}
               onPress={handleToggleFavorite}
@@ -1070,15 +1075,7 @@ export default function FacilityScreen() {
             >
               <Ionicons name="add" size={18} color="#0a1a10" />
             </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              onPress={openHostRun}
-              style={styles.adminBtn}
-              accessibilityLabel="Host a run"
-            >
-              <Ionicons name="add" size={18} color="#0a1a10" />
-            </TouchableOpacity>
-          )}
+          ) : null}
         </View>
       </View>
 
@@ -1138,17 +1135,30 @@ export default function FacilityScreen() {
           onPress={() => {
             if (primaryRun) {
               router.push({ pathname: '/run-details', params: { runId: primaryRun.id } });
+            } else if (isAdmin) {
+              router.push({
+                pathname: '/admin/add-run',
+                params: { facilityId: facility?.id },
+              });
             } else {
-              openHostRun();
+              handleToggleFavorite();
             }
           }}
           activeOpacity={0.85}
         >
-          <Ionicons name={primaryRun ? 'flash' : 'add'} size={16} color="#fff" />
+          <Ionicons
+            name={primaryRun ? 'flash' : isAdmin ? 'add' : isFavorited ? 'notifications' : 'notifications-outline'}
+            size={16}
+            color="#fff"
+          />
           <Text style={styles.railButtonText}>
             {primaryRun
               ? `Pull up · ${primaryRun.format}${primaryRunTimeLabel ? ` · ${primaryRunTimeLabel}` : ''}`
-              : 'Host the first run'}
+              : isAdmin
+                ? 'Add the first match'
+                : isFavorited
+                  ? 'You’re locked in for updates'
+                  : 'Notify me about matches'}
           </Text>
         </TouchableOpacity>
       </View>

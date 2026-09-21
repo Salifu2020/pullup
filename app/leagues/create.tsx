@@ -103,7 +103,7 @@ export default function CreateLeagueScreen() {
             <Text style={styles.label}>League Name *</Text>
             <TextInput
               style={styles.input}
-              placeholder="e.g., Downtown Basketball League"
+              placeholder="e.g., Saturday Pickup League"
               placeholderTextColor={Colors.textMuted}
               value={name}
               onChangeText={setName}

@@ -28,6 +28,7 @@ import { isRematchRunShape, isFacility } from '../src/utils/validation';
 import { nextWeekStartFrom, findRunNearFacilityTime } from '../src/utils/nextWeekRun';
 import { Colors, FontSize, FontWeight } from '../src/styles/typography';
 import { mediumHaptic, successHaptic } from '../src/utils/haptics';
+import { isSoccerSportType } from '../src/constants/sportTypes';
 import { calculateDistance } from '../src/utils/distance';
 import { ChatPitchBackground, CHAT_PITCH_BASE } from '../src/components/ChatPitchBackground';
 import { AnimatedPressable } from '../src/components/AnimatedPressable';
@@ -67,7 +68,7 @@ function formatWhenPreview(d: Date): string {
 function CreateRunScreenContent() {
   const router = useRouter();
   const { rematchRunId, facilityId } = useLocalSearchParams<{ rematchRunId?: string; facilityId?: string }>();
-  const { user } = useAuth();
+  const { user, isAdmin, adminLoading } = useAuth();
   const { location } = useLocation();
   const [selectedFacility, setSelectedFacility] = useState<Facility | null>(null);
   const [facilities, setFacilities] = useState<Facility[]>([]);
@@ -96,13 +97,25 @@ function CreateRunScreenContent() {
   const [existingNextRunId, setExistingNextRunId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (adminLoading) return;
+    if (!isAdmin) {
+      Alert.alert(
+        'Admin only',
+        'Match schedule is managed by PullUp. You can join games from Discover.',
+        [{ text: 'OK', onPress: () => router.replace('/(tabs)') }]
+      );
+    }
+  }, [isAdmin, adminLoading, router]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
     fetchFacilities();
     fetchTagSuggestions();
     if (user) {
       fetchFavorites();
       fetchRecentlyUsed();
     }
-  }, [user]);
+  }, [user, isAdmin]);
 
   // Same time next week: pre-fill from previous run
   useEffect(() => {
@@ -383,6 +396,12 @@ function CreateRunScreenContent() {
       }
     });
 
+    const soccerFirst = (a: Facility, b: Facility) => {
+      const aSoccer = isSoccerSportType(a.sport_type) ? 0 : 1;
+      const bSoccer = isSoccerSportType(b.sport_type) ? 0 : 1;
+      return aSoccer - bSoccer;
+    };
+
     const withDistance = facilities
       .filter((f) => !usedIds.has(f.id) && matchesSearch(f))
       .map((f) => ({
@@ -396,12 +415,22 @@ function CreateRunScreenContent() {
             )
           : Infinity,
       }))
-      .sort((a, b) => a._distance - b._distance);
+      .sort((a, b) => {
+        const sportCmp = soccerFirst(a, b);
+        if (sportCmp !== 0) return sportCmp;
+        return a._distance - b._distance;
+      });
 
     const rest = withDistance.map(({ _distance, ...f }) => f);
     const nearby: Facility[] = location ? rest : [];
     const all: Facility[] = !location
-      ? facilities.filter((f) => !usedIds.has(f.id) && matchesSearch(f)).sort((a, b) => a.name.localeCompare(b.name))
+      ? facilities
+          .filter((f) => !usedIds.has(f.id) && matchesSearch(f))
+          .sort((a, b) => {
+            const sportCmp = soccerFirst(a, b);
+            if (sportCmp !== 0) return sportCmp;
+            return a.name.localeCompare(b.name);
+          })
       : [];
 
     const sections: { key: SectionKey; title: string; data: Facility[] }[] = [];
@@ -427,6 +456,15 @@ function CreateRunScreenContent() {
     if (!Number.isNaN(mp) && mp > 0) return mp;
     return parseInt(getDefaultMaxPlayersForFormat(selectedFormat), 10);
   })();
+
+  if (adminLoading || !isAdmin) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ChatPitchBackground />
+        <ActivityIndicator size="large" color="#34C759" />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
