@@ -27,6 +27,7 @@ const SHEET_HEIGHT = SCREEN_HEIGHT * 0.7;
 function getNotificationIcon(type: string): string {
   switch (type) {
     case 'run_starting': return 'time-outline';
+    case 'friend_hosted_run': return 'people-outline';
     case 'participant_joined': return 'person-add-outline';
     case 'run_cancelled': return 'close-circle-outline';
     case 'check_in_success': return 'checkmark-circle-outline';
@@ -45,6 +46,7 @@ function getNotificationIcon(type: string): string {
 function getNotificationColor(type: string): string {
   switch (type) {
     case 'run_starting': return '#5ac8fa';
+    case 'friend_hosted_run': return '#34C759';
     case 'participant_joined': return '#34C759';
     case 'run_cancelled': return '#FF3B30';
     case 'check_in_success': return '#34C759';
@@ -148,6 +150,7 @@ export function NotificationSheet() {
         }
         break;
       case 'run_starting':
+      case 'friend_hosted_run':
       case 'participant_joined':
       case 'run_cancelled':
       case 'check_in_success':

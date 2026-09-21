@@ -9,6 +9,7 @@ export interface NotificationPrefs {
   almost_full: boolean;
   comment_reply: boolean;
   weather_alert: boolean;
+  friend_hosted_run: boolean;
 }
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
@@ -20,6 +21,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   almost_full: true,
   comment_reply: true,
   weather_alert: true,
+  friend_hosted_run: true,
 };
 
 export async function getNotificationPrefs(
@@ -28,7 +30,7 @@ export async function getNotificationPrefs(
   const { data, error } = await supabase
     .from('user_notification_preferences')
     .select(
-      'run_starting, participant_joined, run_cancelled, check_in_success, run_full, almost_full, comment_reply, weather_alert'
+      'run_starting, participant_joined, run_cancelled, check_in_success, run_full, almost_full, comment_reply, weather_alert, friend_hosted_run'
     )
     .eq('user_id', userId)
     .maybeSingle();

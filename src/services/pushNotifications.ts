@@ -5,6 +5,7 @@ import { supabase } from './supabase';
  * Actual delivery uses the Expo Push API from Edge Functions (see
  * `supabase/functions/send-waitlist-push`) after `device_tokens` is populated
  * by the app (`registerDeviceToken` in `notifications.ts`).
+ * Covered types: waitlist auto-fill, run_starting, friend_hosted_run.
  */
 
 export interface NotificationPayload {

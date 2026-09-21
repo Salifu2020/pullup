@@ -137,7 +137,8 @@ export type NotificationType =
   | 'weather_alert'
   | 'payment_failed'
   | 'payment_refunded'
-  | 'payment_disputed';
+  | 'payment_disputed'
+  | 'friend_hosted_run';
 
 export interface Notification {
   id: string;

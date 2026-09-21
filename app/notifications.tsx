@@ -46,6 +46,7 @@ export default function NotificationsScreen() {
         break;
 
       case 'run_starting':
+      case 'friend_hosted_run':
       case 'participant_joined':
       case 'run_cancelled':
       case 'check_in_success':
@@ -93,6 +94,8 @@ export default function NotificationsScreen() {
     switch (type) {
       case 'run_starting':
         return 'time-outline';
+      case 'friend_hosted_run':
+        return 'people-outline';
       case 'participant_joined':
         return 'person-add-outline';
       case 'run_cancelled':
@@ -122,6 +125,8 @@ export default function NotificationsScreen() {
     switch (type) {
       case 'run_starting':
         return '#5ac8fa';
+      case 'friend_hosted_run':
+        return '#34C759';
       case 'participant_joined':
         return '#34C759';
       case 'run_cancelled':

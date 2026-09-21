@@ -1,5 +1,8 @@
-// Sends push notifications when a waitlist user gets a spot (participant_joined with auto_filled)
-// Invoked by Database Webhook on notifications INSERT when type = 'participant_joined'
+// Sends Expo push for high-signal notification inserts:
+// - waitlist auto-fill (participant_joined + auto_filled)
+// - run_starting (server enqueue)
+// - friend_hosted_run (friend hosted nearby)
+// Invoked by DB trigger notify_waitlist_push via pg_net.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -22,6 +25,8 @@ function secretsMatch(provided: string | null, expected: string): boolean {
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
+type PrefKey = 'participant_joined' | 'run_starting' | 'friend_hosted_run';
+
 interface WebhookPayload {
   type: 'INSERT' | 'UPDATE' | 'DELETE';
   table: string;
@@ -35,6 +40,42 @@ interface WebhookPayload {
     data?: Record<string, unknown>;
   };
   old_record?: unknown;
+}
+
+function resolvePushIntent(record: WebhookPayload['record']): {
+  prefKey: PrefKey;
+  title: string;
+  body: string;
+} | null {
+  const data = (record.data || {}) as Record<string, unknown>;
+
+  if (record.type === 'participant_joined' && data.auto_filled === true) {
+    return {
+      prefKey: 'participant_joined',
+      title: record.title || 'Spot Available!',
+      body:
+        record.message ||
+        "A spot opened up in a run you were waiting for. You've been automatically added!",
+    };
+  }
+
+  if (record.type === 'run_starting') {
+    return {
+      prefKey: 'run_starting',
+      title: record.title || 'Run starting soon',
+      body: record.message || 'A run you joined is about to start.',
+    };
+  }
+
+  if (record.type === 'friend_hosted_run') {
+    return {
+      prefKey: 'friend_hosted_run',
+      title: record.title || 'Friend hosted nearby',
+      body: record.message || 'A friend just hosted a run near you.',
+    };
+  }
+
+  return null;
 }
 
 Deno.serve(async (req) => {
@@ -77,17 +118,9 @@ Deno.serve(async (req) => {
     }
 
     const { record } = payload;
-    if (record.type !== 'participant_joined') {
-      return new Response(JSON.stringify({ received: true, skipped: 'wrong_type' }), {
-        status: 200,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    // Only send push for waitlist auto-fill (spot opened, user was promoted from waitlist)
-    const data = (record.data || {}) as Record<string, unknown>;
-    if (data.auto_filled !== true) {
-      return new Response(JSON.stringify({ received: true, skipped: 'not_waitlist_auto_fill' }), {
+    const intent = resolvePushIntent(record);
+    if (!intent) {
+      return new Response(JSON.stringify({ received: true, skipped: 'unsupported_type' }), {
         status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
@@ -112,34 +145,33 @@ Deno.serve(async (req) => {
 
     const { data: prefs } = await supabase
       .from('user_notification_preferences')
-      .select('participant_joined')
+      .select('participant_joined, run_starting, friend_hosted_run')
       .eq('user_id', record.user_id)
       .maybeSingle();
 
-    if (prefs?.participant_joined === false) {
+    if (prefs && prefs[intent.prefKey] === false) {
       return new Response(
-        JSON.stringify({ received: true, skipped: 'pref_disabled_participant_joined' }),
+        JSON.stringify({ received: true, skipped: `pref_disabled_${intent.prefKey}` }),
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    const title = record.title || 'Spot Available!';
-    const body = record.message || "A spot opened up in a run you were waiting for. You've been automatically added!";
-
+    const data = (record.data || {}) as Record<string, unknown>;
     const runId = data.run_id as string | undefined;
 
     const messages = tokens.map((row: { token: string }) => ({
       to: row.token,
       sound: 'default' as const,
-      title,
-      body,
+      title: intent.title,
+      body: intent.body,
       priority: 'high' as const,
       channelId: 'default',
       data: {
-        type: 'participant_joined',
+        type: record.type,
         run_id: runId,
         runId,
         notification_id: record.id,
+        facility_id: data.facility_id,
       },
     }));
 
@@ -147,7 +179,7 @@ Deno.serve(async (req) => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Accept': 'application/json',
+        Accept: 'application/json',
         'Accept-Encoding': 'gzip, deflate',
       },
       body: JSON.stringify(messages),
@@ -158,6 +190,7 @@ Deno.serve(async (req) => {
     return new Response(
       JSON.stringify({
         received: true,
+        kind: intent.prefKey,
         pushed: messages.length,
         expo_response: expoData,
       }),

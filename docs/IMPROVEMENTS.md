@@ -32,7 +32,8 @@ Ordered by product leverage for the wedge: **fill calendars → help people pull
 
 ### Ops hygiene
 - **Waitlist push** — confirm `WAITLIST_PUSH_SECRET` matches `push_webhook_config.waitlist_push_secret` (migrations 055/056 already applied).
-- **Redeploy edge functions** after secret changes: `send-waitlist-push`, payment functions if touched.
+- **Redeploy edge functions** after secret changes: `send-waitlist-push` (now also run_starting + friend_hosted_run), payment functions if touched.
+- **Apply migration 057** — friend hosted nearby + run-starting enqueue; enable `pg_cron` if the schedule didn’t attach.
 - **Typecheck cleanup** — `tsc` still noisy (Jest types, Deno edge funcs, older screens); not blocking ship, but slows confidence.
 
 ---
@@ -47,7 +48,6 @@ Ordered by product leverage for the wedge: **fill calendars → help people pull
 ### Platform
 - Admin delete/ban for comments/DMs beyond soft-remove (hard delete + audit).
 - Rate limits / abuse signals on report spam and create-run spam.
-- Push coverage beyond waitlist auto-fill (run starting, friend hosted nearby).
 
 ### Security follow-ups (if still open)
 - Review whether `admins` table SELECT is broader than needed.
@@ -78,6 +78,7 @@ Ordered by product leverage for the wedge: **fill calendars → help people pull
 - Facility hero map peek (tap for directions; no promo action row)  
 - Discover Filters: remember last sport preference locally  
 - One-tap share run to all friends via DM (skips friends already going)  
+- Push beyond waitlist: run starting + friend hosted nearby (migration 057; redeploy send-waitlist-push)  
 
 ---
 
