@@ -4,6 +4,7 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,6 +23,7 @@ export interface RunPeopleTabProps {
   waitlistStatus: WaitlistParticipant | null;
   isJoined: boolean;
   onShareRun: () => void;
+  invitingFriends?: boolean;
   onUpdate: () => void;
 }
 
@@ -31,6 +33,8 @@ export function RunPeopleTab({
   friendsGoing,
   waitlistList,
   isJoined,
+  onShareRun,
+  invitingFriends = false,
   onUpdate,
 }: RunPeopleTabProps) {
   const router = useRouter();
@@ -43,6 +47,29 @@ export function RunPeopleTab({
 
   return (
     <>
+      {isJoined ? (
+        <TouchableOpacity
+          style={styles.shareAllRow}
+          onPress={onShareRun}
+          activeOpacity={0.8}
+          disabled={invitingFriends}
+          accessibilityRole="button"
+          accessibilityLabel="Share this game with all friends"
+        >
+          {invitingFriends ? (
+            <ActivityIndicator size="small" color="#34C759" />
+          ) : (
+            <Ionicons name="people-outline" size={16} color="#34C759" />
+          )}
+          <Text style={styles.shareAllText}>
+            {invitingFriends ? 'Sharing with friends…' : 'Share with all friends'}
+          </Text>
+          {!invitingFriends ? (
+            <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.35)" />
+          ) : null}
+        </TouchableOpacity>
+      ) : null}
+
       {friendsGoing.length > 0 ? (
         <View style={styles.section}>
           <Text style={styles.label}>Friends going</Text>
@@ -281,6 +308,24 @@ export function RunPeopleTab({
 }
 
 const styles = StyleSheet.create({
+  shareAllRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    marginBottom: 20,
+    borderRadius: 12,
+    backgroundColor: 'rgba(52,199,89,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,199,89,0.25)',
+  },
+  shareAllText: {
+    flex: 1,
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
   section: { marginBottom: 24 },
   label: { fontSize: 14, fontWeight: '700', color: '#667', marginBottom: 4 },
   emptyText: { fontSize: 13, color: '#667' },

@@ -42,7 +42,8 @@ import { cancelAllRunNotifications } from '../src/contexts/NotificationContext';
 import { scheduleRunReminderNotifications } from '../src/services/notifications';
 import { syncProactiveAlertsForJoinedRun } from '../src/services/proactiveNotifications';
 import { mediumHaptic, successHaptic } from '../src/utils/haptics';
-import { getRunShareContent, shareRun } from '../src/utils/shareRun';
+import { getRunShareContent } from '../src/utils/shareRun';
+import { shareRunToFriends } from '../src/utils/shareRunToFriends';
 import { ShareContent } from '../src/services/socialShare';
 import { ScrollToTopButton } from '../src/components/ScrollToTopButton';
 import { openDirections } from '../src/utils/directions';
@@ -164,6 +165,7 @@ function RunDetailsScreenContent() {
   const [toolsExpanded, setToolsExpanded] = useState(false);
   const [showShareSheet, setShowShareSheet] = useState(false);
   const [shareContent, setShareContent] = useState<ShareContent | null>(null);
+  const [invitingFriends, setInvitingFriends] = useState(false);
   const [reportRunOpen, setReportRunOpen] = useState(false);
   const [reportComment, setReportComment] = useState<RunCommentWithMeta | null>(null);
   const [showAddPlaylistModal, setShowAddPlaylistModal] = useState(false);
@@ -214,21 +216,54 @@ function RunDetailsScreenContent() {
   };
 
   const handleInviteFriends = async () => {
-    if (!run) return;
+    if (!run || !user || invitingFriends) return;
     mediumHaptic();
 
+    if (allFriends.length === 0) {
+      showAlert('No friends yet', 'Add friends to share this game in one tap.', [
+        { text: 'Not now', style: 'cancel' },
+        {
+          text: 'Find players',
+          onPress: () => router.push('/discover-players'),
+        },
+      ]);
+      return;
+    }
+
+    const targets = allFriends.filter((f) => !friendsGoing.some((fg) => fg.id === f.id));
+    if (targets.length === 0) {
+      showAlert('All set', 'All your friends are already going to this game.');
+      return;
+    }
+
+    setInvitingFriends(true);
     try {
-      await shareRun({
-        run,
-        facilityName: run.facility?.name || 'Unknown Facility',
-        address: run.facility?.address || undefined,
-        playerCount: run.participants?.length || 0,
-        isHost: run.created_by === user?.id,
+      const result = await shareRunToFriends({
+        userId: user.id,
+        runId: run.id,
+        friendIds: targets.map((f) => f.id),
       });
+
+      if (result.sent === 0) {
+        showError(undefined, 'Couldn’t share with friends. Please try again.');
+        return;
+      }
+
+      successHaptic();
+      const failNote =
+        result.failed > 0 ? ` ${result.failed} couldn’t be reached.` : '';
+      if (result.sent === 1) {
+        const name = targets[0]?.name?.trim() || 'your friend';
+        showAlert('Shared', `Sent this game to ${name}.${failNote}`);
+      } else {
+        showAlert('Shared', `Sent this game to ${result.sent} friends.${failNote}`);
+      }
     } catch (error: unknown) {
       console.error('Error sharing run to friends:', error);
       const msg = error instanceof Error ? error.message : undefined;
       showError(msg, 'Failed to share this run. Please try again.');
+    } finally {
+      setInvitingFriends(false);
     }
   };
 
@@ -463,6 +498,7 @@ function RunDetailsScreenContent() {
     savingRunReminders,
     playlists,
     onShareRun: handleInviteFriends,
+    invitingFriends,
     onSetActiveTab: setActiveTab,
     onToggleTools: () => setToolsExpanded((v) => !v),
     onAddToCalendar: handleAddToCalendar,
@@ -485,6 +521,7 @@ function RunDetailsScreenContent() {
     waitlistStatus,
     isJoined,
     onShareRun: handleInviteFriends,
+    invitingFriends,
     onUpdate: fetchRunDetails,
   };
 

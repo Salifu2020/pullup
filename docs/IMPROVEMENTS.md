@@ -77,6 +77,7 @@ Ordered by product leverage for the wedge: **fill calendars → help people pull
 - Sparse first viewports: place/type first; demote chip chrome (Facility, Run, Create, Activity)  
 - Facility hero map peek (tap for directions; no promo action row)  
 - Discover Filters: remember last sport preference locally  
+- One-tap share run to all friends via DM (skips friends already going)  
 
 ---
 

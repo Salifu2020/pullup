@@ -74,6 +74,7 @@ export interface RunDetailsTabProps {
   savingRunReminders: boolean;
   playlists: RunPlaylist[];
   onShareRun: () => void;
+  invitingFriends?: boolean;
   onSetActiveTab: (tab: 'details' | 'people' | 'discussion') => void;
   onToggleTools: () => void;
   onAddToCalendar: () => void;
@@ -118,6 +119,7 @@ export function RunDetailsTab({
   savingRunReminders,
   playlists,
   onShareRun,
+  invitingFriends = false,
   onSetActiveTab,
   onToggleTools,
   onAddToCalendar,
@@ -338,14 +340,29 @@ export function RunDetailsTab({
       ) : null}
 
       {isJoined ? (
-        <TouchableOpacity style={styles.inviteLightRow} onPress={onShareRun} activeOpacity={0.8}>
-          <Ionicons name="person-add-outline" size={16} color="#34C759" />
+        <TouchableOpacity
+          style={styles.inviteLightRow}
+          onPress={onShareRun}
+          activeOpacity={0.8}
+          disabled={invitingFriends}
+          accessibilityRole="button"
+          accessibilityLabel="Share this game with all friends"
+        >
+          {invitingFriends ? (
+            <ActivityIndicator size="small" color="#34C759" />
+          ) : (
+            <Ionicons name="people-outline" size={16} color="#34C759" />
+          )}
           <Text style={styles.inviteLightText}>
-            {friendsGoing.length > 0
-              ? `${friendsGoing.length} friend${friendsGoing.length === 1 ? '' : 's'} going · Invite more`
-              : 'Invite friends'}
+            {invitingFriends
+              ? 'Sharing with friends…'
+              : friendsGoing.length > 0
+                ? `${friendsGoing.length} friend${friendsGoing.length === 1 ? '' : 's'} going · Share with all`
+                : 'Share with all friends'}
           </Text>
-          <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.35)" />
+          {!invitingFriends ? (
+            <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.35)" />
+          ) : null}
         </TouchableOpacity>
       ) : null}
 
