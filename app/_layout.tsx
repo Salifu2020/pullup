@@ -22,6 +22,7 @@ import {
 } from '../src/services/analytics';
 import { PostHogProvider } from 'posthog-react-native';
 import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import { ModeSwitchProvider } from '../src/components/ModeSwitchFeedback';
 
 SplashScreen.preventAutoHideAsync();

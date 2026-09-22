@@ -1,10 +1,9 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Facility, Run } from '../types';
 import { formatDistance } from '../utils/formatDistance';
 import { AnimatedPressable } from './AnimatedPressable';
-import { Colors, FontSize, FontWeight, T } from '../styles/typography';
+import { Colors, FontSize, FontWeight, Fonts } from '../styles/typography';
 
 export interface DiscoverMatch extends Run {
   facility: Facility;
@@ -23,6 +22,7 @@ function getTiming(startTime: string): {
   dayLabel: string;
   isLive: boolean;
   isSoon: boolean;
+  statusHint: string | null;
 } {
   const start = new Date(startTime);
   const now = new Date();
@@ -41,66 +41,82 @@ function getTiming(startTime: string): {
     start.getMonth() === tomorrow.getMonth() &&
     start.getDate() === tomorrow.getDate();
 
-  const dayLabel = isLive
-    ? 'Now'
-    : isSoon
-      ? `In ${diffMin}m`
-      : sameDay
-        ? 'Today'
-        : isTomorrow
-          ? 'Tomorrow'
-          : start.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const dayLabel = sameDay
+    ? 'Today'
+    : isTomorrow
+      ? 'Tomorrow'
+      : start.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
-  const timeLabel = isLive
-    ? 'Happening now'
-    : start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const timeLabel = start.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 
-  return { timeLabel, dayLabel, isLive, isSoon };
+  const statusHint = isLive ? 'Live' : isSoon ? `In ${diffMin}m` : null;
+
+  return { timeLabel, dayLabel, isLive, isSoon, statusHint };
 }
 
 export function DiscoverMatchRow({ match, onPress, onLongPress }: DiscoverMatchRowProps) {
-  const { timeLabel, dayLabel, isLive, isSoon } = useMemo(
+  const { timeLabel, dayLabel, isLive, isSoon, statusHint } = useMemo(
     () => getTiming(match.start_time),
     [match.start_time]
   );
 
   const spotsLeft = Math.max(0, match.max_players - (match.participant_count || 0));
-  const spotsLabel = spotsLeft > 0 ? `${spotsLeft} spot${spotsLeft === 1 ? '' : 's'}` : 'Full';
-  const meta = [match.format, spotsLabel].filter(Boolean).join(' · ');
+  const spotsLabel = spotsLeft > 0 ? `${spotsLeft} left` : 'Full';
+  const distanceLabel =
+    match.distance !== undefined ? formatDistance(match.distance) : null;
 
   return (
     <AnimatedPressable
       haptic
-      scaleValue={0.98}
-      style={[
-        styles.row,
-        isLive && styles.rowLive,
-        isSoon && !isLive && styles.rowSoon,
-      ]}
+      scaleValue={0.985}
+      style={[styles.row, isLive && styles.rowLive, isSoon && !isLive && styles.rowSoon]}
       activeOpacity={1}
       onPress={onPress}
       onLongPress={onLongPress}
       accessibilityRole="button"
-      accessibilityLabel={`${match.facility?.name || 'Match'} ${timeLabel}`}
+      accessibilityLabel={`${match.facility?.name || 'Match'} ${dayLabel} ${timeLabel}`}
     >
-      <View style={styles.timeCol}>
-        <Text style={[styles.dayLabel, (isLive || isSoon) && styles.dayLabelAccent]}>{dayLabel}</Text>
+      <View style={styles.timeBlock}>
+        <Text style={styles.dayLabel}>{dayLabel}</Text>
         <Text style={styles.timeLabel}>{timeLabel}</Text>
+        {statusHint ? (
+          <View style={[styles.statusPill, isLive ? styles.statusLive : styles.statusSoon]}>
+            {isLive ? <View style={styles.liveDot} /> : null}
+            <Text style={[styles.statusText, isLive ? styles.statusTextLive : styles.statusTextSoon]}>
+              {statusHint}
+            </Text>
+          </View>
+        ) : null}
       </View>
+
+      <View style={styles.divider} />
 
       <View style={styles.body}>
         <Text style={styles.courtName} numberOfLines={1}>
           {match.facility?.name || 'Court'}
         </Text>
-        <Text style={styles.meta} numberOfLines={1}>
-          {meta}
-        </Text>
-        {match.distance !== undefined ? (
-          <Text style={styles.distance}>{formatDistance(match.distance)} away</Text>
-        ) : null}
+        <View style={styles.metaRow}>
+          {match.format ? (
+            <Text style={styles.metaChip} numberOfLines={1}>
+              {match.format}
+            </Text>
+          ) : null}
+          <Text
+            style={[styles.metaChip, spotsLeft <= 0 ? styles.metaFull : styles.metaSpots]}
+            numberOfLines={1}
+          >
+            {spotsLabel}
+          </Text>
+          {distanceLabel ? (
+            <Text style={styles.metaDistance} numberOfLines={1}>
+              {distanceLabel}
+            </Text>
+          ) : null}
+        </View>
       </View>
-
-      <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.28)" />
     </AnimatedPressable>
   );
 }
@@ -109,60 +125,120 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
     paddingVertical: 14,
     paddingHorizontal: 14,
-    marginBottom: 8,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    marginBottom: 10,
+    borderRadius: 18,
+    backgroundColor: Colors.surfaceCard,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    borderLeftWidth: 3,
-    borderLeftColor: 'rgba(52,199,89,0.45)',
+    borderColor: Colors.surfaceCardBorder,
   },
   rowSoon: {
-    borderLeftColor: Colors.accentWarm,
-    backgroundColor: 'rgba(255,149,0,0.06)',
+    borderColor: 'rgba(245,158,11,0.28)',
+    backgroundColor: 'rgba(245,158,11,0.07)',
   },
   rowLive: {
-    borderLeftColor: Colors.error,
+    borderColor: 'rgba(255,59,48,0.32)',
     backgroundColor: 'rgba(255,59,48,0.08)',
   },
-  timeCol: {
-    width: 72,
+  timeBlock: {
+    width: 78,
+    alignItems: 'flex-start',
   },
   dayLabel: {
-    color: 'rgba(255,255,255,0.45)',
-    fontSize: 11,
-    fontWeight: FontWeight.bold,
-    letterSpacing: 0.4,
+    fontFamily: Fonts.bold,
+    color: 'rgba(255,255,255,0.42)',
+    fontSize: 10,
+    letterSpacing: 0.7,
     textTransform: 'uppercase',
-    marginBottom: 2,
-  },
-  dayLabelAccent: {
-    color: Colors.accent,
+    marginBottom: 3,
   },
   timeLabel: {
-    ...T.cardTitle,
-    fontSize: FontSize.body,
+    fontFamily: Fonts.extraBold,
+    color: '#fff',
+    fontSize: 17,
+    letterSpacing: -0.3,
+    lineHeight: 22,
+  },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  statusSoon: {
+    backgroundColor: 'rgba(245,158,11,0.18)',
+  },
+  statusLive: {
+    backgroundColor: 'rgba(255,59,48,0.2)',
+  },
+  liveDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: '#FF3B30',
+  },
+  statusText: {
+    fontFamily: Fonts.bold,
+    fontSize: 10,
+    letterSpacing: 0.2,
+  },
+  statusTextSoon: {
+    color: '#F5A524',
+  },
+  statusTextLive: {
+    color: '#FF6B63',
+  },
+  divider: {
+    width: StyleSheet.hairlineWidth,
+    alignSelf: 'stretch',
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    marginVertical: 2,
   },
   body: {
     flex: 1,
     minWidth: 0,
+    paddingRight: 2,
   },
   courtName: {
+    fontFamily: Fonts.semiBold,
     color: '#fff',
     fontSize: FontSize.body,
-    fontWeight: FontWeight.semiBold,
+    letterSpacing: -0.2,
   },
-  meta: {
-    ...T.bodySmall,
-    color: Colors.textSecondary,
-    marginTop: 2,
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
   },
-  distance: {
-    ...T.caption,
+  metaChip: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.72)',
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  metaSpots: {
+    color: Colors.accent,
+    backgroundColor: 'rgba(52,199,89,0.14)',
+  },
+  metaFull: {
+    color: 'rgba(255,255,255,0.45)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
+  },
+  metaDistance: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 12,
     color: 'rgba(255,255,255,0.4)',
-    marginTop: 2,
+    marginLeft: 2,
   },
 });
